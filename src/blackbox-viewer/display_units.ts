@@ -19,26 +19,127 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { useDisplayUnits } from "../composables/useDisplayUnits";
+import { useDisplayUnits, type DisplayUnitSystem } from "../composables/useDisplayUnits";
 import { useSettingsStore } from "./stores/settings";
+import type { GraphPanelConfig } from "./graph_config";
+import { toRaw } from "vue";
 
 /** How the viewer shows GPS speed: 1 m/s, 2 km/h, 3 mph. */
 export type SpeedUnits = 1 | 2 | 3;
 /** How the viewer shows altitude: 1 metres, 2 feet. */
 export type AltitudeUnits = 1 | 2;
 
-/**
- * Speed in the app-wide display units: km/h for metric, mph for imperial and british. The viewer's
- * own "Speed in m/s" switch overrides both, for reading speeds against physics or other tools.
- */
-export function viewerSpeedUnits(): SpeedUnits {
-    if (useSettingsStore().userSettings.speedInMetersPerSecond) {
-        return 1;
-    }
-    return useDisplayUnits().isMetric.value ? 2 : 3;
+/** The units speed and altitude are charted and shown in; graph bounds are stored in them. */
+export interface ChartUnits {
+    speedUnits: SpeedUnits;
+    altitudeUnits: AltitudeUnits;
 }
 
-/** Altitude in the app-wide display units: feet for imperial, metres for metric and british. */
+/** The units every version before the app-wide display units charted in, unless the user chose others. */
+export const LEGACY_CHART_UNITS: ChartUnits = { speedUnits: 1, altitudeUnits: 1 };
+
+/** m/s times this: 3.6 for km/h, 2.2369 for mph, 1 for m/s. */
+export function speedFactor(speedUnits: number): number {
+    switch (speedUnits) {
+        case 2:
+            return 3.6;
+        case 3:
+            return 2.2369;
+        default:
+            return 1;
+    }
+}
+
+/** Metres times this: 3.28 for feet, 1 for metres. */
+export function altitudeFactor(altitudeUnits: number): number {
+    return altitudeUnits === 2 ? 3.28 : 1;
+}
+
+/**
+ * Speed in the app-wide display units: km/h for metric, mph for imperial and british; altitude in feet
+ * for imperial, else metres. The viewer's own "Speed in m/s" switch overrides the speed unit.
+ */
+export function chartUnitsFor(system: DisplayUnitSystem, speedInMetersPerSecond: boolean): ChartUnits {
+    let speedUnits: SpeedUnits = 3;
+    if (speedInMetersPerSecond) {
+        speedUnits = 1;
+    } else if (system === "metric") {
+        speedUnits = 2;
+    }
+    return { speedUnits, altitudeUnits: system === "imperial" ? 2 : 1 };
+}
+
+export function currentChartUnits(): ChartUnits {
+    return chartUnitsFor(
+        useDisplayUnits().unitSystem.value,
+        Boolean(useSettingsStore().userSettings.speedInMetersPerSecond),
+    );
+}
+
+export function viewerSpeedUnits(): SpeedUnits {
+    return currentChartUnits().speedUnits;
+}
+
 export function viewerAltitudeUnits(): AltitudeUnits {
-    return useDisplayUnits().usesMetricLength.value ? 1 : 2;
+    return currentChartUnits().altitudeUnits;
+}
+
+export function sameChartUnits(a: ChartUnits, b: ChartUnits): boolean {
+    return a.speedUnits === b.speedUnits && a.altitudeUnits === b.altitudeUnits;
+}
+
+/** Whether a stored value is a ChartUnits, so a malformed pref is not trusted. */
+export function isChartUnits(value: unknown): value is ChartUnits {
+    const units = value as Partial<ChartUnits> | null;
+    return (
+        units != null &&
+        [1, 2, 3].includes(units.speedUnits as number) &&
+        [1, 2].includes(units.altitudeUnits as number)
+    );
+}
+
+/** What a field's chart value is multiplied by in the given units, for the fields whose unit is a preference. */
+const UNIT_FACTORS: Record<string, (units: ChartUnits) => number> = {
+    GPS_speed: (units) => speedFactor(units.speedUnits),
+    baroAlt: (units) => altitudeFactor(units.altitudeUnits),
+    GPS_altitude: (units) => altitudeFactor(units.altitudeUnits),
+};
+
+/**
+ * Graph bounds are stored in chart units, and the grapher turns them back into raw values with the current
+ * units. When those change, convert the stored bounds so they keep the raw range they stood for. Configs
+ * share field objects (a saved workspace is the active config), so each range is converted only once.
+ */
+export function rescaleGraphBounds(
+    configs: ReadonlyArray<GraphPanelConfig[] | null | undefined>,
+    from: ChartUnits,
+    to: ChartUnits,
+): void {
+    const seen = new WeakSet<object>();
+    const rescale = (range: { min?: number; max?: number } | undefined, ratio: number) => {
+        // The stores hold reactive proxies of the same objects; compare what is behind them.
+        if (!range || seen.has(toRaw(range))) {
+            return;
+        }
+        seen.add(toRaw(range));
+        if (typeof range.min === "number") {
+            range.min *= ratio;
+        }
+        if (typeof range.max === "number") {
+            range.max *= ratio;
+        }
+    };
+    for (const graphs of configs) {
+        for (const graph of graphs ?? []) {
+            for (const field of graph.fields ?? []) {
+                const factor = UNIT_FACTORS[field.name];
+                if (!factor) {
+                    continue;
+                }
+                const ratio = factor(to) / factor(from);
+                rescale(field.curve?.MinMax, ratio);
+                rescale(field.default?.MinMax, ratio);
+            }
+        }
+    }
 }

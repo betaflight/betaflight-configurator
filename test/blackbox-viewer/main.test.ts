@@ -90,6 +90,8 @@ const lifecycle = await import("../../src/blackbox-viewer/log_lifecycle");
 const videoHandler = await import("../../src/blackbox-viewer/video_handler");
 const { cancelActiveVideoExport } = await import("../../src/blackbox-viewer/video_export");
 const { bootstrapViewer } = await import("../../src/blackbox-viewer/main");
+const { useSettingsStore } = await import("../../src/blackbox-viewer/stores/settings");
+const { useDisplayUnits } = await import("../../src/composables/useDisplayUnits");
 
 function mountTemplate() {
     document.body.innerHTML = `
@@ -244,5 +246,54 @@ describe("bootstrapViewer", () => {
             ["wheel", false],
         ]);
         expect(removedFromWindow.mock.calls.map(([type]) => type)).toContain("resize");
+    });
+});
+
+describe("graph bounds across a change of units", () => {
+    let teardown: (() => void) | null = null;
+    const speedGraph = (max: number) => [
+        { label: "GPS", fields: [{ name: "GPS_speed", curve: { MinMax: { min: 0, max } } }] },
+    ];
+    const savedSpeedMax = () =>
+        JSON.parse(localStorage.getItem("workspaceGraphConfigs")!)[1].graphConfig[0].fields[0].curve.MinMax.max;
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.useFakeTimers();
+        localStorage.clear();
+        mountTemplate();
+        // Saved by an older version, which charted speed in m/s.
+        localStorage.setItem(
+            "workspaceGraphConfigs",
+            JSON.stringify([null, { title: "Speed", graphConfig: speedGraph(10) }]),
+        );
+        useSettingsStore(pinia).userSettings.speedInMetersPerSecond = false;
+        useDisplayUnits().setUnitSystem("metric");
+        teardown = bootstrapViewer();
+    });
+
+    afterEach(() => {
+        teardown?.();
+        teardown = null;
+        vi.useRealTimers();
+    });
+
+    it("converts the saved bounds to the current units at startup, keeping their raw range", () => {
+        expect(
+            useWorkspaceStore(pinia).workspaceGraphConfigs[1]?.graphConfig?.[0].fields[0].curve?.MinMax?.max,
+        ).toBeCloseTo(36, 9);
+        expect(savedSpeedMax()).toBeCloseTo(36, 9);
+        expect(JSON.parse(localStorage.getItem("workspaceChartUnits")!)).toEqual({ speedUnits: 2, altitudeUnits: 1 });
+    });
+
+    it("converts them again when the units change while the viewer is open", async () => {
+        useDisplayUnits().setUnitSystem("imperial");
+        await Promise.resolve();
+        expect(savedSpeedMax()).toBeCloseTo(22.369, 9);
+
+        useSettingsStore(pinia).userSettings.speedInMetersPerSecond = true;
+        await Promise.resolve();
+        expect(savedSpeedMax()).toBeCloseTo(10, 9);
+        expect(JSON.parse(localStorage.getItem("workspaceChartUnits")!)).toEqual({ speedUnits: 1, altitudeUnits: 2 });
     });
 });

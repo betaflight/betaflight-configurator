@@ -21,7 +21,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { useSettingsStore } from "../../src/blackbox-viewer/stores/settings";
+import { CHART_UNITS_PREF, useSettingsStore } from "../../src/blackbox-viewer/stores/settings";
 import { defaultUserSettings } from "../../src/blackbox-viewer/user_settings_data";
 
 const stored = () => JSON.parse(localStorage.getItem("userSettings") ?? "null");
@@ -63,6 +63,23 @@ describe("blackbox settings store", () => {
         expect(stored()).not.toHaveProperty("speedUnits");
         expect(stored()).not.toHaveProperty("altitudeUnits");
         expect(stored().stickMode).toBe(1);
+    });
+
+    it("records the units the saved graph bounds were in when it drops the old unit settings", () => {
+        localStorage.setItem("userSettings", JSON.stringify({ speedUnits: 2, altitudeUnits: 2 }));
+
+        useSettingsStore();
+
+        expect(JSON.parse(localStorage.getItem(CHART_UNITS_PREF)!)).toEqual({ speedUnits: 2, altitudeUnits: 2 });
+    });
+
+    it("keeps the recorded graph units if they are already there", () => {
+        localStorage.setItem(CHART_UNITS_PREF, JSON.stringify({ speedUnits: 3, altitudeUnits: 1 }));
+        localStorage.setItem("userSettings", JSON.stringify({ speedUnits: 2 }));
+
+        useSettingsStore();
+
+        expect(JSON.parse(localStorage.getItem(CHART_UNITS_PREF)!)).toEqual({ speedUnits: 3, altitudeUnits: 1 });
     });
 
     it("does not let a stored setting change the defaults", () => {

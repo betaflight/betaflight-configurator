@@ -30,7 +30,14 @@ import {
     FIRMWARE_TYPE_CLEANFLIGHT,
 } from "./flightlog_fielddefs";
 import { formatTime } from "./tools";
-import { viewerAltitudeUnits, viewerSpeedUnits, type AltitudeUnits, type SpeedUnits } from "./display_units";
+import {
+    altitudeFactor,
+    speedFactor,
+    viewerAltitudeUnits,
+    viewerSpeedUnits,
+    type AltitudeUnits,
+    type SpeedUnits,
+} from "./display_units";
 import type { FlightLog } from "./flightlog";
 import {
     type DebugContext,
@@ -509,9 +516,9 @@ const FIELD_DECODERS = fieldTable<FieldDecoder>([
                 case 1:
                     return `${(value / 100).toFixed(2)} m/s`;
                 case 2:
-                    return `${((value / 100) * 3.6).toFixed(2)} km/h`;
+                    return `${((value / 100) * speedFactor(2)).toFixed(2)} km/h`;
                 case 3:
-                    return `${((value / 100) * 2.2369).toFixed(2)} mph`;
+                    return `${((value / 100) * speedFactor(3)).toFixed(2)} mph`;
                 default:
                     return `${(value / 100).toFixed(2)} m/s`;
             }
@@ -599,18 +606,6 @@ function amperageDivisor(flightLog: PresentedFlightLog): number {
         isFirmwareFrom(flightLog, FIRMWARE_TYPE_BETAFLIGHT, "3.1.0") ||
         isFirmwareFrom(flightLog, FIRMWARE_TYPE_CLEANFLIGHT, "2.0.0");
     return centiamps ? 100 : 1000;
-}
-
-/** The logged cm/s in m/s, times this: 3.6 for km/h, 2.2369 for mph, 1 for m/s and any other setting. */
-function speedFactor(speedUnits: number): number {
-    switch (speedUnits) {
-        case 2:
-            return 3.6;
-        case 3:
-            return 2.2369;
-        default:
-            return 1;
-    }
 }
 
 /** ConvertFieldValue() for each field it scales; any other field (flags, enums, counts) is passed through. */
@@ -872,7 +867,7 @@ export class FlightLogFieldPresenter {
             case 1: // Keep it in meters.
                 return `${altitude.toFixed(2)} m`;
             case 2: // Translate it into feet.
-                return `${(altitude * 3.28).toFixed(2)} ft`;
+                return `${(altitude * altitudeFactor(altitudeUnits)).toFixed(2)} ft`;
         }
     }
 
@@ -882,7 +877,7 @@ export class FlightLogFieldPresenter {
             case 1: // Keep it in meters.
                 return altitude;
             case 2: // Translate it into feet.
-                return altitude * 3.28;
+                return altitude * altitudeFactor(altitudeUnits);
         }
     }
 

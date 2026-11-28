@@ -75,7 +75,15 @@ import { useGraphStore } from "./stores/graph";
 import { usePlaybackStore, GRAPH_STATE_PAUSED, type OffsetCacheEntry } from "./stores/playback";
 import { useWorkspaceStore, type WorkspaceList } from "./stores/workspace";
 import { useAppStore } from "./stores/app";
-import { useSettingsStore } from "./stores/settings";
+import { CHART_UNITS_PREF, useSettingsStore } from "./stores/settings";
+import {
+    currentChartUnits,
+    isChartUnits,
+    LEGACY_CHART_UNITS,
+    rescaleGraphBounds,
+    sameChartUnits,
+    type ChartUnits,
+} from "./display_units";
 import { watch } from "vue";
 import { useDisplayUnits } from "@/composables/useDisplayUnits";
 
@@ -386,6 +394,37 @@ export function bootstrapViewer(): () => void {
         prefs.set("graphConfig", newConfig);
     }
 
+    /** The units the graph bounds in memory and in storage are in; set from storage at startup. */
+    let chartUnits: ChartUnits = LEGACY_CHART_UNITS;
+
+    /**
+     * Graph bounds are stored in chart units, which follow the app-wide display units. When those differ
+     * from the units the bounds were saved in (changed now, or in Options while the viewer was closed),
+     * convert every copy of the bounds so each keeps the raw range it stood for.
+     */
+    function syncChartUnits() {
+        const units = currentChartUnits();
+        if (sameChartUnits(chartUnits, units)) {
+            return;
+        }
+        rescaleGraphBounds(
+            [
+                activeGraphConfig.getGraphs(),
+                graphStore.graphConfig,
+                graphStore.lastGraphConfig,
+                ...workspaceStore.workspaceGraphConfigs.map((workspace) => workspace?.graphConfig),
+            ],
+            chartUnits,
+            units,
+        );
+        chartUnits = units;
+        prefs.set(CHART_UNITS_PREF, units);
+        prefs.set("workspaceGraphConfigs", workspaceStore.workspaceGraphConfigs);
+        if (graphStore.graphConfig) {
+            prefs.set("graphConfig", graphStore.graphConfig);
+        }
+    }
+
     // Store to local cache and update Workspace Selector control
     function onSwitchWorkspace(newWorkspaces: WorkspaceList, newActiveId: number) {
         prefs.set("activeWorkspace", newActiveId);
@@ -445,6 +484,11 @@ export function bootstrapViewer(): () => void {
                 workspaceStore.workspaceGraphConfigs = structuredClone(DEFAULT_WORKSPACES.ctzsnooze);
             }
         });
+
+        prefs.get(CHART_UNITS_PREF, function (units) {
+            chartUnits = isChartUnits(units) ? units : LEGACY_CHART_UNITS;
+        });
+        syncChartUnits();
 
         prefs.get("activeWorkspace", function (id) {
             if (id) {
@@ -561,6 +605,7 @@ export function bootstrapViewer(): () => void {
         // The speed and altitude units are the app-wide preference, which Options can change at any time,
         // or speed in m/s from the viewer's own settings.
         const stopUnitsWatch = watch([displayUnits.unitSystem, () => userSettings.speedInMetersPerSecond], () => {
+            syncChartUnits();
             if (graph) {
                 graph.refreshGraphConfig();
                 invalidateGraph();
