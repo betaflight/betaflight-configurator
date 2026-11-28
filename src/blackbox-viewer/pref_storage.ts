@@ -20,18 +20,7 @@
  */
 
 const LOCALSTORAGE = 0;
-const CHROME_STORAGE_LOCAL = 1;
-const MEMORY = 2;
-
-/** The part of the Chrome Apps storage API this uses; absent everywhere else. */
-interface ChromeStorageLocal {
-    get(name: string, callback: (data: Record<string, unknown>) => void): void;
-    set(data: Record<string, unknown>): void;
-}
-
-function chromeStorageLocal(): ChromeStorageLocal | undefined {
-    return (globalThis as { chrome?: { storage?: { local?: ChromeStorageLocal } } }).chrome?.storage?.local;
-}
+const MEMORY = 1;
 
 /**
  * localStorage if this page may use it, else null. Where storage is blocked, reading the
@@ -60,31 +49,28 @@ function usableLocalStorage(): Storage | null {
 }
 
 /**
- * A local key/value store for JSON-encodable values. Supports localStorage, chrome.storage.local, and in-memory backends.
+ * A local key/value store for JSON-encodable values, in localStorage, or in memory where that is blocked.
+ * Both read synchronously, and the viewer's startup relies on it: get() calls its handler before it returns.
  *
  * Supply keyPrefix if you want it automatically prepended to key names.
  */
 export class PrefStorage {
     private readonly keyPrefix: string;
-    private readonly mode: typeof LOCALSTORAGE | typeof CHROME_STORAGE_LOCAL | typeof MEMORY;
+    private readonly mode: typeof LOCALSTORAGE | typeof MEMORY;
     private readonly memoryStorage: Record<string, unknown> = {};
     /** Acquired once, safely; only set in LOCALSTORAGE mode. */
     private readonly localStorage: Storage | null = null;
 
     constructor(keyPrefix?: string) {
-        // Determine which storage backend to use, falling back to in-memory storage
-        if (chromeStorageLocal()) {
-            this.mode = CHROME_STORAGE_LOCAL;
-        } else {
-            this.localStorage = usableLocalStorage();
-            this.mode = this.localStorage ? LOCALSTORAGE : MEMORY;
-        }
+        // Use localStorage, falling back to in-memory storage
+        this.localStorage = usableLocalStorage();
+        this.mode = this.localStorage ? LOCALSTORAGE : MEMORY;
 
         this.keyPrefix = keyPrefix || "";
     }
 
     /**
-     * Fetch the value with the given name, calling the onGet handler (possibly asynchronously) with the retrieved
+     * Fetch the value with the given name, calling the onGet handler (before returning) with the retrieved
      * value, or null if the value didn't exist. The value is whatever JSON was stored, so the caller checks its shape.
      */
     get(name: string, onGet: (value: unknown) => void): void {
@@ -103,11 +89,6 @@ export class PrefStorage {
                 onGet(parsed);
                 break;
             }
-            case CHROME_STORAGE_LOCAL:
-                chromeStorageLocal()!.get(name, function (data) {
-                    onGet(data[name]);
-                });
-                break;
             case MEMORY:
                 onGet(this.memoryStorage[name] ?? null);
                 break;
@@ -129,14 +110,6 @@ export class PrefStorage {
                     console.warn("Failed to save to localStorage:", (e as { message?: unknown }).message);
                 }
                 break;
-            case CHROME_STORAGE_LOCAL: {
-                const data: Record<string, unknown> = {};
-
-                data[name] = value;
-
-                chromeStorageLocal()!.set(data);
-                break;
-            }
             case MEMORY:
                 this.memoryStorage[name] = value;
                 break;
