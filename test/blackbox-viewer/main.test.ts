@@ -267,6 +267,7 @@ describe("graph bounds across a change of units", () => {
             "workspaceGraphConfigs",
             JSON.stringify([null, { title: "Speed", graphConfig: speedGraph(10) }]),
         );
+        localStorage.setItem("graphConfig", JSON.stringify(speedGraph(20)));
         useSettingsStore(pinia).userSettings.speedInMetersPerSecond = false;
         useDisplayUnits().setUnitSystem("metric");
         teardown = bootstrapViewer();
@@ -283,6 +284,9 @@ describe("graph bounds across a change of units", () => {
             useWorkspaceStore(pinia).workspaceGraphConfigs[1]?.graphConfig?.[0].fields[0].curve?.MinMax?.max,
         ).toBeCloseTo(36, 9);
         expect(savedSpeedMax()).toBeCloseTo(36, 9);
+        // The config last on screen is saved apart from the workspaces and loaded later at startup.
+        expect(useGraphStore(pinia).graphConfig?.[0].fields[0].curve?.MinMax?.max).toBeCloseTo(72, 9);
+        expect(JSON.parse(localStorage.getItem("graphConfig")!)[0].fields[0].curve.MinMax.max).toBeCloseTo(72, 9);
         expect(JSON.parse(localStorage.getItem("workspaceChartUnits")!)).toEqual({ speedUnits: 2, altitudeUnits: 1 });
     });
 

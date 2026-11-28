@@ -485,11 +485,6 @@ export function bootstrapViewer(): () => void {
             }
         });
 
-        prefs.get(CHART_UNITS_PREF, function (units) {
-            chartUnits = isChartUnits(units) ? units : LEGACY_CHART_UNITS;
-        });
-        syncChartUnits();
-
         prefs.get("activeWorkspace", function (id) {
             if (id) {
                 workspaceStore.activeWorkspace = id as number;
@@ -739,6 +734,13 @@ export function bootstrapViewer(): () => void {
                 graphStore.graphConfig = saved;
             }
         });
+
+        // Only once the workspaces and the saved graphConfig are in: converting before either loads would
+        // record the current units for bounds still in the old ones.
+        prefs.get(CHART_UNITS_PREF, function (units) {
+            chartUnits = isChartUnits(units) ? units : LEGACY_CHART_UNITS;
+        });
+        syncChartUnits();
 
         // Get the offsetCache buffer
         prefs.get("offsetCache", function (item) {
