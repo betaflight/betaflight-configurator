@@ -313,8 +313,9 @@ const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
         close();
     } else if (showMainContent.value && !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
-        // Emergency stop on any non-navigation key
-        cleanup();
+        // Emergency stop on any non-navigation key. Closes like Escape: only resetting dropped the
+        // user back on the risk notice as if the dialog had just been opened.
+        close();
     }
 };
 

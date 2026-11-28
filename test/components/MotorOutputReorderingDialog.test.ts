@@ -68,9 +68,12 @@ describe("MotorOutputReorderingDialog", () => {
         canvasMock.instances.length = 0;
         vi.useFakeTimers();
         setActivePinia(createPinia());
-        // jsdom has no showModal; the keydown handler only acts while the dialog is open.
+        // jsdom has no showModal / close; the keydown handler only acts while the dialog is open.
         HTMLDialogElement.prototype.showModal = function () {
             this.setAttribute("open", "");
+        };
+        HTMLDialogElement.prototype.close = function () {
+            this.removeAttribute("open");
         };
     });
 
@@ -86,11 +89,13 @@ describe("MotorOutputReorderingDialog", () => {
         await agreeAndStart(wrapper);
         expect(canvasMock.instances).toHaveLength(1);
 
-        // Any non-arrow key is an emergency stop: it hides the main content and so removes the canvas.
+        // Any non-navigation key is an emergency stop: it closes the dialog and so removes the canvas.
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
         await wrapper.vm.$nextTick();
+        expect(wrapper.emitted("close")).toHaveLength(1);
         expect(wrapper.find("canvas").exists()).toBe(false);
 
+        (wrapper.vm as unknown as { show: () => void }).show();
         await agreeAndStart(wrapper);
 
         expect(canvasMock.instances).toHaveLength(2);
