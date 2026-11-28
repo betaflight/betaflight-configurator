@@ -289,7 +289,7 @@ export function bootstrapViewer(): () => void {
             } else if (kind === "video") {
                 loadVideo(file);
             } else {
-                void loadWorkspaces(file, workspaceStore, onSwitchWorkspace, chartUnits);
+                void loadWorkspaces(file, workspaceStore, onSwitchWorkspace, () => chartUnits);
             }
         }
 

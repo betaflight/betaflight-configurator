@@ -49,13 +49,27 @@ function isHeaderLayout(value: unknown): value is HeaderLayout | undefined {
     );
 }
 
-// Shallow, as it always was: a slot needs a graphConfig array, whose panels are trusted.
+/**
+ * A graph config: panels that are objects, each with its fields (if any) as objects. Deeper than this the
+ * contents are trusted; the unit conversion and the workspace upgrade walk this far.
+ */
+function isGraphConfig(value: unknown): value is GraphPanelConfig[] {
+    return (
+        Array.isArray(value) &&
+        value.every(
+            (panel: unknown) =>
+                isPlainObject(panel) &&
+                (panel.fields === undefined || (Array.isArray(panel.fields) && panel.fields.every(isPlainObject))),
+        )
+    );
+}
+
 function isWorkspaceList(value: unknown): value is WorkspaceList {
     return (
         Array.isArray(value) &&
         value.every(
             (workspace: unknown) =>
-                workspace === null || (isPlainObject(workspace) && Array.isArray(workspace.graphConfig)),
+                workspace === null || (isPlainObject(workspace) && isGraphConfig(workspace.graphConfig)),
         )
     );
 }
@@ -101,6 +115,19 @@ export async function saveWorkspaces(
         return;
     }
 
+    // Built before the first await: while the dialog is open the units can change, which rescales the
+    // bounds in place, and the file must record the units its bounds are in.
+    const data = JSON.stringify(
+        {
+            version: WORKSPACE_EXPORT_VERSION,
+            workspaces: workspaceGraphConfigs,
+            headerLayout: loadHeaderLayout(),
+            ...(chartUnits && { chartUnits }),
+        },
+        undefined,
+        4,
+    );
+
     // Open the save dialog first to keep the export button's user gesture, then
     // write through the shared FileSystem wrapper. The blackbox-viewer subsystem
     // is English-only for now, so the description is a plain string.
@@ -124,16 +151,6 @@ export async function saveWorkspaces(
         return;
     }
 
-    const data = JSON.stringify(
-        {
-            version: WORKSPACE_EXPORT_VERSION,
-            workspaces: workspaceGraphConfigs,
-            headerLayout: loadHeaderLayout(),
-            ...(chartUnits && { chartUnits }),
-        },
-        undefined,
-        4,
-    );
     try {
         await FileSystem.writeFile(handle, data);
     } catch (error) {
@@ -142,14 +159,15 @@ export async function saveWorkspaces(
 }
 
 /**
- * `chartUnits` are the units the viewer keeps graph bounds in; given, the imported bounds are converted
- * to them from the units the file records, or from the old defaults for a file that records none.
+ * `chartUnits` gives the units the viewer keeps graph bounds in; given, the imported bounds are converted
+ * to them from the units the file records, or from the old defaults for a file that records none. It is
+ * read once the file is in, as the units can change while it is read.
  */
 export async function loadWorkspaces(
     file: Pick<File, "text">,
     workspaceStore: { workspaceGraphConfigs: WorkspaceList },
     onSwitchWorkspace: (workspaces: WorkspaceList, id: number) => void,
-    chartUnits?: ChartUnits,
+    chartUnits?: () => ChartUnits,
 ): Promise<void> {
     let parsed: unknown;
     try {
@@ -182,7 +200,7 @@ export async function loadWorkspaces(
     }
     if (
         isLegacy &&
-        !(tmp.graphConfig as unknown[]).every((graphConfig) => graphConfig === null || Array.isArray(graphConfig))
+        !(tmp.graphConfig as unknown[]).every((graphConfig) => graphConfig === null || isGraphConfig(graphConfig))
     ) {
         reportInvalidWorkspace(new Error("Invalid original workspace file structure"));
         return;
@@ -206,7 +224,7 @@ export async function loadWorkspaces(
         rescaleGraphBounds(
             (workspaces as WorkspaceList).map((workspace) => workspace?.graphConfig),
             fileUnits,
-            chartUnits,
+            chartUnits(),
         );
     }
     workspaceStore.workspaceGraphConfigs = workspaces as WorkspaceList;

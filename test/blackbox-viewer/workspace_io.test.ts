@@ -205,6 +205,19 @@ describe("Blackbox workspace import", () => {
                 headerLayout: "invalid",
             },
         ],
+        [
+            "a null graph panel, with a header layout that must not be applied",
+            {
+                version: 2,
+                workspaces: [null, { title: "Bad", graphConfig: [null] }],
+                headerLayout: { hiddenGroups: ["PID Settings"], hiddenFields: [], paneOrder: [] },
+            },
+        ],
+        [
+            "graph fields that are not a list of objects",
+            { version: 2, workspaces: [null, { title: "Bad", graphConfig: [{ label: "x", fields: [null] }] }] },
+        ],
+        ["a null panel in the original graphConfig format", { graphConfig: [[null]] }],
         ["malformed chart units", { version: 2, workspaces: [null], chartUnits: { speedUnits: 9, altitudeUnits: 1 } }],
         ["unsupported object payloads", { title: "Not a workspace file" }],
         ["malformed raw workspace slots", [null, { title: "Bad", graphConfig: {} }]],
@@ -379,11 +392,42 @@ describe("Blackbox workspace units", () => {
         expect(JSON.parse(serialized as string)).toMatchObject({ version: 2, chartUnits: KMH_M });
     });
 
+    it("writes the bounds and units as they were when export was asked for, whatever changes in the dialog", async () => {
+        const workspaces = speedWorkspaces(36);
+        fileSystem.pickSaveFile.mockImplementation(async () => {
+            // The units change while the dialog is open, rescaling the bounds in place.
+            workspaces[1]!.graphConfig[0].fields[0].curve.MinMax.max = 22.369;
+            return { name: "workspaces.json" };
+        });
+
+        await saveWorkspaces(workspaces, undefined, KMH_M);
+
+        const [, serialized] = fileSystem.writeFile.mock.calls[0];
+        const written = JSON.parse(serialized as string);
+        expect(written.chartUnits).toEqual(KMH_M);
+        expect(speedMax(written.workspaces)).toBe(36);
+    });
+
+    it("converts to the units in force once the file is read, not when the import began", async () => {
+        const workspaceStore = emptyStore();
+        let units: typeof KMH_M | typeof MPH_FT = KMH_M;
+        const file = {
+            text: async () => {
+                units = MPH_FT; // changed in Options while the file was read
+                return JSON.stringify({ version: 2, workspaces: speedWorkspaces(36), chartUnits: KMH_M });
+            },
+        };
+
+        await loadWorkspaces(file, workspaceStore, vi.fn(), () => units);
+
+        expect(speedMax(workspaceStore.workspaceGraphConfigs)).toBeCloseTo(22.369, 9);
+    });
+
     it("converts imported bounds from the file's units to the viewer's", async () => {
         const workspaceStore = emptyStore();
         const file = textFile(JSON.stringify({ version: 2, workspaces: speedWorkspaces(36), chartUnits: KMH_M }));
 
-        await loadWorkspaces(file, workspaceStore, vi.fn(), MPH_FT);
+        await loadWorkspaces(file, workspaceStore, vi.fn(), () => MPH_FT);
 
         // 36 km/h is 10 m/s, which is 22.369 mph.
         expect(speedMax(workspaceStore.workspaceGraphConfigs)).toBeCloseTo(22.369, 9);
@@ -393,7 +437,7 @@ describe("Blackbox workspace units", () => {
         for (const payload of [{ version: 2, workspaces: speedWorkspaces(10) }, speedWorkspaces(10)]) {
             const workspaceStore = emptyStore();
 
-            await loadWorkspaces(textFile(JSON.stringify(payload)), workspaceStore, vi.fn(), KMH_M);
+            await loadWorkspaces(textFile(JSON.stringify(payload)), workspaceStore, vi.fn(), () => KMH_M);
 
             expect(speedMax(workspaceStore.workspaceGraphConfigs)).toBeCloseTo(36, 9);
         }
