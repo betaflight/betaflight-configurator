@@ -138,6 +138,8 @@ export interface UserSettings {
     stickTrails: boolean;
     stickInvertYaw: boolean;
     legendUnits: boolean;
+    /** GPS speed in m/s, whatever the app-wide display units; else km/h or mph from those. */
+    speedInMetersPerSecond: boolean;
     darkMode: number;
     gapless: boolean;
     /** "3D" by default; the toolbar toggle stores a boolean. Read for truthiness. */
@@ -184,6 +186,7 @@ export const defaultUserSettings: UserSettings = {
     stickTrails: false,
     stickInvertYaw: false,
     legendUnits: true,
+    speedInMetersPerSecond: false,
     darkMode: 2,
     gapless: false,
     drawCraft: "3D",

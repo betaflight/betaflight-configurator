@@ -558,8 +558,9 @@ export function bootstrapViewer(): () => void {
         );
         cleanupFns.push(stopSticksWatch);
 
-        // The speed and altitude units are the app-wide preference, which Options can change at any time.
-        const stopUnitsWatch = watch(displayUnits.unitSystem, () => {
+        // The speed and altitude units are the app-wide preference, which Options can change at any time,
+        // or speed in m/s from the viewer's own settings.
+        const stopUnitsWatch = watch([displayUnits.unitSystem, () => userSettings.speedInMetersPerSecond], () => {
             if (graph) {
                 graph.refreshGraphConfig();
                 invalidateGraph();

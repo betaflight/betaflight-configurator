@@ -20,14 +20,21 @@
  */
 
 import { useDisplayUnits } from "../composables/useDisplayUnits";
+import { useSettingsStore } from "./stores/settings";
 
 /** How the viewer shows GPS speed: 1 m/s, 2 km/h, 3 mph. */
 export type SpeedUnits = 1 | 2 | 3;
 /** How the viewer shows altitude: 1 metres, 2 feet. */
 export type AltitudeUnits = 1 | 2;
 
-/** Speed in the app-wide display units: km/h for metric, mph for imperial and british. */
+/**
+ * Speed in the app-wide display units: km/h for metric, mph for imperial and british. The viewer's
+ * own "Speed in m/s" switch overrides both, for reading speeds against physics or other tools.
+ */
 export function viewerSpeedUnits(): SpeedUnits {
+    if (useSettingsStore().userSettings.speedInMetersPerSecond) {
+        return 1;
+    }
     return useDisplayUnits().isMetric.value ? 2 : 3;
 }
 

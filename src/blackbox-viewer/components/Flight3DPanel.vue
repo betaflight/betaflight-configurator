@@ -414,8 +414,11 @@ function onPointerUp(event: PointerEvent) {
 }
 
 watch(groundSource, (source) => scene?.setGroundSource(source));
-// The HUD and legend are in the app-wide units, which Options can change while the view is open.
-watch(useDisplayUnits().unitSystem, () => setCurrentTime(logStore.currentBlackboxTime));
+// The HUD and legend are in the app-wide units, which Options can change while the view is open,
+// and speed may be in m/s from the viewer's own settings.
+watch([useDisplayUnits().unitSystem, () => userSettings.speedInMetersPerSecond], () =>
+    setCurrentTime(logStore.currentBlackboxTime),
+);
 watch(terrain, (enabled) => scene?.setTerrain(enabled));
 watch(altitudeSource, () => {
     const rebuilt = buildDisplayTrack();

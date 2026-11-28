@@ -23,6 +23,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { FlightLog } from "../../src/blackbox-viewer/flightlog";
 import { useDisplayUnits } from "../../src/composables/useDisplayUnits";
+import { useSettingsStore } from "../../src/blackbox-viewer/stores/settings";
 import { mixedLog } from "./syntheticLog";
 import { FlightLogFieldPresenter } from "../../src/blackbox-viewer/flightlog_fields_presenter";
 import {
@@ -164,6 +165,19 @@ describe("decodeFieldToFriendly", () => {
         setUnitSystem("british");
         expect(present("baroAlt", 1000)).toBe("10.00 m");
         expect(present("GPS_speed", 1000)).toBe("22.37 mph");
+    });
+
+    it("shows speed in m/s when the viewer asks for it, whatever the app-wide units", () => {
+        const flightLog = log();
+        useSettingsStore().userSettings.speedInMetersPerSecond = true;
+
+        for (const system of ["metric", "imperial", "british"] as const) {
+            useDisplayUnits().setUnitSystem(system);
+            expect(FlightLogFieldPresenter.decodeFieldToFriendly(flightLog, "GPS_speed", 1000)).toBe("10.00 m/s");
+            expect(FlightLogFieldPresenter.ConvertFieldValue(flightLog, "GPS_speed", true, 1000)).toBeCloseTo(10, 9);
+        }
+        // Altitude still follows the app.
+        expect(FlightLogFieldPresenter.decodeFieldToFriendly(flightLog, "baroAlt", 1000)).toBe("10.00 m");
     });
 
     it("converts to chart units and back", () => {

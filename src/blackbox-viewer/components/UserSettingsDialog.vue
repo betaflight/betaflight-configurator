@@ -86,6 +86,9 @@
                                 class="min-w-24"
                             />
                         </SettingRow>
+                        <SettingRow label="Speed in m/s" help="Show GPS speed in m/s instead of km/h or mph">
+                            <USwitch v-model="local.speedInMetersPerSecond" size="sm" />
+                        </SettingRow>
                     </UiBox>
                 </div>
 

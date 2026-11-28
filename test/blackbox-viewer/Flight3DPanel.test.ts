@@ -294,6 +294,10 @@ describe("Flight3DPanel", () => {
             await wrapper.vm.$nextTick();
             expect(legend()).toMatch(/^Speed 0\s*27\.96 mph$/);
 
+            useSettingsStore().userSettings.speedInMetersPerSecond = true;
+            await wrapper.vm.$nextTick();
+            expect(legend()).toMatch(/^Speed 0\s*12\.50 m\/s$/);
+
             button.vm.$emit("click");
             await wrapper.vm.$nextTick();
             expect(scenes[0].coloring).toBe("altitude");

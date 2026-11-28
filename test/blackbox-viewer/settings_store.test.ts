@@ -51,6 +51,20 @@ describe("blackbox settings store", () => {
         expect((userSettings as unknown as Record<string, unknown>).retiredSetting).toBe(true);
     });
 
+    it("drops the speed and altitude units older versions stored, which now follow the app", () => {
+        localStorage.setItem("userSettings", JSON.stringify({ speedUnits: 1, altitudeUnits: 2, stickMode: 1 }));
+
+        const { userSettings } = useSettingsStore();
+
+        expect(userSettings).not.toHaveProperty("speedUnits");
+        expect(userSettings).not.toHaveProperty("altitudeUnits");
+        expect(userSettings.speedInMetersPerSecond).toBe(false);
+        expect(userSettings.stickMode).toBe(1);
+        expect(stored()).not.toHaveProperty("speedUnits");
+        expect(stored()).not.toHaveProperty("altitudeUnits");
+        expect(stored().stickMode).toBe(1);
+    });
+
     it("does not let a stored setting change the defaults", () => {
         localStorage.setItem("userSettings", JSON.stringify({ craft: { left: "1%" } }));
 
