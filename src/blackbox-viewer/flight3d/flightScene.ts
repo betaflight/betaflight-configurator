@@ -215,7 +215,7 @@ export class FlightScene {
         }
     }
 
-    /** What the colours run up to, red at the top: meters above the ground level, or m/s. */
+    /** What the colours run up to, red at the top: meters above the ground level, or m/s (the legend converts to the display units). */
     get colorScale(): { coloring: PathColoring; max: number } {
         const track = this.track;
         if (this.coloring === "speed" || !track) {

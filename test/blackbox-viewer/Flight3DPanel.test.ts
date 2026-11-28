@@ -28,6 +28,7 @@ import Flight3DPanel from "../../src/blackbox-viewer/components/Flight3DPanel.vu
 import { useGraphStore } from "../../src/blackbox-viewer/stores/graph";
 import { useLogStore } from "../../src/blackbox-viewer/stores/log";
 import { useSettingsStore } from "../../src/blackbox-viewer/stores/settings";
+import { useDisplayUnits } from "../../src/composables/useDisplayUnits";
 import type { FlightTrack } from "../../src/blackbox-viewer/flight3d/flightTrack";
 
 // WebGL is not available here; the fake records what the panel hands the scene.
@@ -93,6 +94,7 @@ vi.mock("../../src/blackbox-viewer/playback_controls", () => ({ setCurrentBlackb
 describe("Flight3DPanel", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
+        useDisplayUnits().setUnitSystem("metric");
         scenes.length = 0;
         vi.stubGlobal(
             "ResizeObserver",
@@ -270,7 +272,7 @@ describe("Flight3DPanel", () => {
             wrapper.unmount();
         });
 
-        it("switches the path between altitude and speed colours, with a legend in the user's units", async () => {
+        it("switches the path between altitude and speed colours, with a legend in the app-wide display units", async () => {
             const graphStore = useGraphStore();
             const wrapper = mountPanel();
             graphStore.flight3d!.setFlightLog(fakeLog(ALL_FIELDS));
@@ -285,7 +287,12 @@ describe("Flight3DPanel", () => {
             button.vm.$emit("click");
             await wrapper.vm.$nextTick();
             expect(scenes[0].coloring).toBe("speed");
-            expect(legend()).toMatch(/^Speed 0\s*12\.50 m\/s$/);
+            expect(legend()).toMatch(/^Speed 0\s*45\.00 km\/h$/);
+
+            // The app-wide units can change in Options while the view is open.
+            useDisplayUnits().setUnitSystem("imperial");
+            await wrapper.vm.$nextTick();
+            expect(legend()).toMatch(/^Speed 0\s*27\.96 mph$/);
 
             button.vm.$emit("click");
             await wrapper.vm.$nextTick();

@@ -77,6 +77,7 @@ import { useWorkspaceStore, type WorkspaceList } from "./stores/workspace";
 import { useAppStore } from "./stores/app";
 import { useSettingsStore } from "./stores/settings";
 import { watch } from "vue";
+import { useDisplayUnits } from "@/composables/useDisplayUnits";
 
 type OverrideSetting = "graphSmoothOverride" | "graphExpoOverride" | "graphGridOverride";
 
@@ -153,6 +154,7 @@ export function bootstrapViewer(): () => void {
     const workspaceStore = useWorkspaceStore(pinia);
     const appStore = useAppStore(pinia);
     const settingsStore = useSettingsStore(pinia);
+    const displayUnits = useDisplayUnits();
     const userSettings = settingsStore.userSettings;
     graphStore.activeGraphConfig = activeGraphConfig;
     graphStore.mapGrapher = mapGrapher;
@@ -555,6 +557,15 @@ export function bootstrapViewer(): () => void {
             },
         );
         cleanupFns.push(stopSticksWatch);
+
+        // The speed and altitude units are the app-wide preference, which Options can change at any time.
+        const stopUnitsWatch = watch(displayUnits.unitSystem, () => {
+            if (graph) {
+                graph.refreshGraphConfig();
+                invalidateGraph();
+            }
+        });
+        cleanupFns.push(stopUnitsWatch);
 
         function handleGraphCanvasWheel(e: WheelEvent, delta: number) {
             const zoomStep = 10 + (e.altKey ? 15 : 0);

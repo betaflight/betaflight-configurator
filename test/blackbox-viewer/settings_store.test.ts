@@ -39,14 +39,14 @@ describe("blackbox settings store", () => {
     it("merges stored settings over the defaults, one level deep", () => {
         localStorage.setItem(
             "userSettings",
-            JSON.stringify({ speedUnits: 3, craft: { left: "1%" }, retiredSetting: true }),
+            JSON.stringify({ stickMode: 1, craft: { left: "1%" }, retiredSetting: true }),
         );
 
         const { userSettings } = useSettingsStore();
 
-        expect(userSettings.speedUnits).toBe(3);
+        expect(userSettings.stickMode).toBe(1);
         expect(userSettings.craft).toEqual({ ...defaultUserSettings.craft, left: "1%" });
-        expect(userSettings.altitudeUnits).toBe(defaultUserSettings.altitudeUnits);
+        expect(userSettings.legendUnits).toBe(defaultUserSettings.legendUnits);
         // Unknown keys from an older version are kept as they are.
         expect((userSettings as unknown as Record<string, unknown>).retiredSetting).toBe(true);
     });
@@ -66,7 +66,7 @@ describe("blackbox settings store", () => {
         expect(settings.userSettings.drawSticks).toBe(false);
         expect(stored().drawSticks).toBe(false);
 
-        settings.saveAll({ speedUnits: 2, gapless: true });
-        expect(stored()).toMatchObject({ drawSticks: false, speedUnits: 2, gapless: true });
+        settings.saveAll({ stickMode: 1, gapless: true });
+        expect(stored()).toMatchObject({ drawSticks: false, stickMode: 1, gapless: true });
     });
 });

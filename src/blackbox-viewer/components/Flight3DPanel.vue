@@ -162,6 +162,8 @@ import { FlightScene, type PathColoring, type TerrainState } from "../flight3d/f
 import { ALTITUDE_TRAIL_COLORS } from "../graph_map";
 import { TILE_SOURCES, type GroundSourceId } from "../flight3d/tileGround";
 import { TERRAIN_SOURCE } from "../flight3d/terrain";
+import { viewerAltitudeUnits } from "../display_units";
+import { useDisplayUnits } from "@/composables/useDisplayUnits";
 
 /** FlightLog members used here beyond what the track builder needs. */
 type ViewerFlightLog = FlightLogSource & PresentedFlightLog & Pick<FlightLog, "getLogIndex" | "getCurrentFrameAtTime">;
@@ -355,11 +357,11 @@ function setCurrentTime(tUs: number) {
     const parts: (string | number | undefined)[] = [];
     if (position) {
         parts.push(
-            `Alt ${FlightLogFieldPresenter.decodeCorrectAltitude(position.u - track.value.groundU, userSettings.altitudeUnits)}`,
+            `Alt ${FlightLogFieldPresenter.decodeCorrectAltitude(position.u - track.value.groundU, viewerAltitudeUnits())}`,
         );
         if (scene.terrainShown) {
             const agl = position.u - scene.surfaceU(position.n, position.e);
-            parts.push(`AGL ${FlightLogFieldPresenter.decodeCorrectAltitude(agl, userSettings.altitudeUnits)}`);
+            parts.push(`AGL ${FlightLogFieldPresenter.decodeCorrectAltitude(agl, viewerAltitudeUnits())}`);
         }
     }
     // A GPS slot is null until the log's first GPS frame.
@@ -385,7 +387,7 @@ function updateLegend() {
     legendMax.value =
         scale === "speed"
             ? String(FlightLogFieldPresenter.decodeFieldToFriendly(flightLog, "GPS_speed", max * 100))
-            : String(FlightLogFieldPresenter.decodeCorrectAltitude(max, userSettings.altitudeUnits));
+            : String(FlightLogFieldPresenter.decodeCorrectAltitude(max, viewerAltitudeUnits()));
 }
 
 function toggleFollow() {
@@ -412,6 +414,8 @@ function onPointerUp(event: PointerEvent) {
 }
 
 watch(groundSource, (source) => scene?.setGroundSource(source));
+// The HUD and legend are in the app-wide units, which Options can change while the view is open.
+watch(useDisplayUnits().unitSystem, () => setCurrentTime(logStore.currentBlackboxTime));
 watch(terrain, (enabled) => scene?.setTerrain(enabled));
 watch(altitudeSource, () => {
     const rebuilt = buildDisplayTrack();

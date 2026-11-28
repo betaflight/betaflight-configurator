@@ -30,9 +30,8 @@ import {
     FIRMWARE_TYPE_CLEANFLIGHT,
 } from "./flightlog_fielddefs";
 import { formatTime } from "./tools";
-import { useSettingsStore } from "./stores/settings";
+import { viewerAltitudeUnits, viewerSpeedUnits, type AltitudeUnits, type SpeedUnits } from "./display_units";
 import type { FlightLog } from "./flightlog";
-import type { UserSettings } from "./user_settings_data";
 import {
     type DebugContext,
     type DebugScaleContext,
@@ -255,17 +254,20 @@ interface PresentContext {
     highResolutionScale: number;
     /** The decimal places that extra digit adds: 1 or 0. */
     highResolutionAddPrecision: number;
-    userSettings: UserSettings;
+    /** The app-wide display units, read once per call. */
+    speedUnits: SpeedUnits;
+    altitudeUnits: AltitudeUnits;
 }
 
-function presentContext(flightLog: PresentedFlightLog, fieldName: string, userSettings: UserSettings): PresentContext {
+function presentContext(flightLog: PresentedFlightLog, fieldName: string): PresentContext {
     const highResolution = flightLog && Number(flightLog.getSysConfig().blackbox_high_resolution) > 0;
     return {
         flightLog,
         fieldName,
         highResolutionScale: highResolution ? 10 : 1,
         highResolutionAddPrecision: highResolution ? 1 : 0,
-        userSettings,
+        speedUnits: viewerSpeedUnits(),
+        altitudeUnits: viewerAltitudeUnits(),
     };
 }
 
@@ -448,8 +450,8 @@ const FIELD_DECODERS = fieldTable<FieldDecoder>([
     ],
     [
         ["baroAlt"],
-        (value, { userSettings }) => {
-            return FlightLogFieldPresenter.decodeCorrectAltitude(value / 100, userSettings.altitudeUnits);
+        (value, { altitudeUnits }) => {
+            return FlightLogFieldPresenter.decodeCorrectAltitude(value / 100, altitudeUnits);
         },
     ],
     [
@@ -496,18 +498,18 @@ const FIELD_DECODERS = fieldTable<FieldDecoder>([
     ],
     [
         ["GPS_altitude"],
-        (value, { userSettings }) => {
-            return FlightLogFieldPresenter.decodeCorrectAltitude(value / 10, userSettings.altitudeUnits);
+        (value, { altitudeUnits }) => {
+            return FlightLogFieldPresenter.decodeCorrectAltitude(value / 10, altitudeUnits);
         },
     ],
     [
         ["GPS_speed"],
-        (value, { userSettings }) => {
-            switch (userSettings.speedUnits) {
+        (value, { speedUnits }) => {
+            switch (speedUnits) {
                 case 1:
                     return `${(value / 100).toFixed(2)} m/s`;
                 case 2:
-                    return `${((value / 100) * 3.6).toFixed(2)} kph`;
+                    return `${((value / 100) * 3.6).toFixed(2)} km/h`;
                 case 3:
                     return `${((value / 100) * 2.2369).toFixed(2)} mph`;
                 default:
@@ -599,7 +601,7 @@ function amperageDivisor(flightLog: PresentedFlightLog): number {
     return centiamps ? 100 : 1000;
 }
 
-/** The logged cm/s in m/s, times this: 3.6 for kph, 2.2369 for mph, 1 for m/s and any other setting. */
+/** The logged cm/s in m/s, times this: 3.6 for km/h, 2.2369 for mph, 1 for m/s and any other setting. */
 function speedFactor(speedUnits: number): number {
     switch (speedUnits) {
         case 2:
@@ -721,10 +723,10 @@ const FIELD_CONVERTERS = fieldTable<FieldConverter>([
     [
         ["baroAlt"],
         {
-            toFriendly: (value, { userSettings }) =>
-                Number(FlightLogFieldPresenter.decodeAltitudeLogToChart(value / 100, userSettings.altitudeUnits)),
-            fromFriendly: (value, { userSettings }) =>
-                (value * 100) / Number(FlightLogFieldPresenter.decodeAltitudeLogToChart(1, userSettings.altitudeUnits)),
+            toFriendly: (value, { altitudeUnits }) =>
+                Number(FlightLogFieldPresenter.decodeAltitudeLogToChart(value / 100, altitudeUnits)),
+            fromFriendly: (value, { altitudeUnits }) =>
+                (value * 100) / Number(FlightLogFieldPresenter.decodeAltitudeLogToChart(1, altitudeUnits)),
         },
     ],
     [
@@ -744,17 +746,17 @@ const FIELD_CONVERTERS = fieldTable<FieldConverter>([
     [
         ["GPS_altitude"],
         {
-            toFriendly: (value, { userSettings }) =>
-                Number(FlightLogFieldPresenter.decodeAltitudeLogToChart(value / 10, userSettings.altitudeUnits)),
-            fromFriendly: (value, { userSettings }) =>
-                (value * 10) / Number(FlightLogFieldPresenter.decodeAltitudeLogToChart(1, userSettings.altitudeUnits)),
+            toFriendly: (value, { altitudeUnits }) =>
+                Number(FlightLogFieldPresenter.decodeAltitudeLogToChart(value / 10, altitudeUnits)),
+            fromFriendly: (value, { altitudeUnits }) =>
+                (value * 10) / Number(FlightLogFieldPresenter.decodeAltitudeLogToChart(1, altitudeUnits)),
         },
     ],
     [
         ["GPS_speed"],
         {
-            toFriendly: (value, { userSettings }) => (value / 100) * speedFactor(userSettings.speedUnits),
-            fromFriendly: (value, { userSettings }) => (value * 100) / speedFactor(userSettings.speedUnits),
+            toFriendly: (value, { speedUnits }) => (value / 100) * speedFactor(speedUnits),
+            fromFriendly: (value, { speedUnits }) => (value * 100) / speedFactor(speedUnits),
         },
     ],
     [
@@ -898,7 +900,6 @@ export class FlightLogFieldPresenter {
         rawValue: number | null | undefined,
         _currentFlightMode?: unknown,
     ): string | number | undefined {
-        const { userSettings } = useSettingsStore();
         if (rawValue === undefined) {
             return "";
         }
@@ -907,7 +908,7 @@ export class FlightLogFieldPresenter {
         // value is typed as the number each branch treats it as. Nothing is converted.
         const value = rawValue as number;
 
-        const context = presentContext(flightLog, fieldName, userSettings);
+        const context = presentContext(flightLog, fieldName);
 
         const decode = FIELD_DECODERS.get(fieldName);
         return decode ? decode(value, context) : value?.toFixed(0);
@@ -959,7 +960,6 @@ export class FlightLogFieldPresenter {
         toFriendly: boolean, // NOSONAR
         rawValue: number | null | undefined,
     ): number {
-        const { userSettings } = useSettingsStore();
         if (rawValue === undefined) {
             return 0;
         }
@@ -967,7 +967,7 @@ export class FlightLogFieldPresenter {
         // unchanged from the branches that return the value as it is.
         const value = rawValue as number;
 
-        const context = presentContext(flightLog, fieldName, userSettings);
+        const context = presentContext(flightLog, fieldName);
 
         const convert = FIELD_CONVERTERS.get(fieldName);
         if (!convert) {

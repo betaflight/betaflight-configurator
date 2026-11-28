@@ -138,10 +138,6 @@ export interface UserSettings {
     stickTrails: boolean;
     stickInvertYaw: boolean;
     legendUnits: boolean;
-    /** 1 m/s, 2 kph, 3 mph. */
-    speedUnits: number;
-    /** 1 metres, 2 feet. */
-    altitudeUnits: number;
     darkMode: number;
     gapless: boolean;
     /** "3D" by default; the toolbar toggle stores a boolean. Read for truthiness. */
@@ -188,8 +184,6 @@ export const defaultUserSettings: UserSettings = {
     stickTrails: false,
     stickInvertYaw: false,
     legendUnits: true,
-    speedUnits: 1,
-    altitudeUnits: 1,
     darkMode: 2,
     gapless: false,
     drawCraft: "3D",
