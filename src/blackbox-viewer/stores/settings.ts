@@ -39,16 +39,48 @@ function deepMerge(target: Record<string, unknown>, source: Record<string, unkno
     }
 }
 
+/**
+ * Settings older versions stored that are now decided elsewhere: speed and altitude follow the
+ * app-wide display units. They are dropped on load, not carried over: every save wrote the whole
+ * object, so a stored m/s (the old default) cannot tell a deliberate choice from an untouched one.
+ */
+const RETIRED_SETTINGS = ["speedUnits", "altitudeUnits"];
+
+/** The ChartUnits the saved graph bounds (workspaces) are in; see syncChartUnits() in main.ts. */
+export const CHART_UNITS_PREF = "workspaceChartUnits";
+
 export const useSettingsStore = defineStore("settings", () => {
     const userSettings = reactive<UserSettings>(structuredClone(defaultUserSettings));
 
     function load(): void {
         prefs.get("userSettings", (item) => {
             if (item) {
+                const stored = { ...(item as Record<string, unknown>) };
+                const retired = RETIRED_SETTINGS.filter((key) => key in stored);
+                if (retired.length > 0) {
+                    // The saved graph bounds are in the units the retired settings chose; record them
+                    // so the viewer converts the bounds to the app-wide units instead of misreading them.
+                    prefs.get(CHART_UNITS_PREF, (units) => {
+                        if (units == null) {
+                            prefs.set(CHART_UNITS_PREF, {
+                                speedUnits: stored.speedUnits ?? 1,
+                                altitudeUnits: stored.altitudeUnits ?? 1,
+                                // Distances were charted in metres whatever the altitude unit.
+                                distanceUnits: 1,
+                            });
+                        }
+                    });
+                }
+                for (const key of retired) {
+                    delete stored[key];
+                }
                 const merged = structuredClone(defaultUserSettings);
-                // Whatever was stored, possibly by an older version, goes over the defaults as is.
-                deepMerge(merged as unknown as Record<string, unknown>, item as Record<string, unknown>);
+                // Whatever else was stored, possibly by an older version, goes over the defaults as is.
+                deepMerge(merged as unknown as Record<string, unknown>, stored);
                 Object.assign(userSettings, merged);
+                if (retired.length > 0) {
+                    prefs.set("userSettings", toRaw(userSettings));
+                }
             }
         });
     }

@@ -73,23 +73,21 @@
 
                     <!-- Preferences -->
                     <UiBox title="Preferences">
-                        <SettingRow label="Speed units">
+                        <SettingRow
+                            :label="t('displayUnits')"
+                            help="Shared with the rest of the app: speed, altitude and distance"
+                        >
                             <USelect
-                                v-model="local.speedUnits"
-                                :items="speedOptions"
+                                v-model="localUnitSystem"
+                                :items="unitSystemOptions"
+                                :aria-label="t('displayUnits')"
                                 :ui="{ content: 'z-[3002]' }"
                                 size="sm"
                                 class="min-w-24"
                             />
                         </SettingRow>
-                        <SettingRow label="Altitude units">
-                            <USelect
-                                v-model="local.altitudeUnits"
-                                :items="altitudeOptions"
-                                :ui="{ content: 'z-[3002]' }"
-                                size="sm"
-                                class="min-w-24"
-                            />
+                        <SettingRow label="Speed in m/s" help="Show GPS speed in m/s instead of km/h or mph">
+                            <USwitch v-model="local.speedInMetersPerSecond" size="sm" />
                         </SettingRow>
                     </UiBox>
                 </div>
@@ -227,6 +225,8 @@ import SettingRow from "./SettingRow.vue";
 import PercentInput from "./PercentInput.vue";
 import { mixerList, type CustomMix, type OverlayPosition, type UserSettings } from "../user_settings_data";
 import { useSettingsStore } from "../stores/settings";
+import { useDisplayUnits } from "@/composables/useDisplayUnits";
+import { i18n } from "../../js/localization";
 
 const open = defineModel("open", { type: Boolean, default: false });
 
@@ -241,10 +241,15 @@ function cloneSettings(): UserSettings {
 
 const local = ref(cloneSettings());
 
+// The units are the app-wide preference (Options); staged here like the rest and written on Save.
+const { unitSystem, setUnitSystem } = useDisplayUnits();
+const localUnitSystem = ref(unitSystem.value);
+
 // Re-clone when dialog opens to pick up any external changes
 watch(open, (val) => {
     if (val) {
         local.value = cloneSettings();
+        localUnitSystem.value = unitSystem.value;
     }
 });
 
@@ -283,16 +288,13 @@ const stickModeOptions = [
     { label: "Mode 4", value: 4 },
 ];
 
-const speedOptions = [
-    { label: "m/s", value: 1 },
-    { label: "kph", value: 2 },
-    { label: "mph", value: 3 },
-];
+const t = (key: string) => i18n.getMessage(key);
 
-const altitudeOptions = [
-    { label: "meters", value: 1 },
-    { label: "feet", value: 2 },
-];
+const unitSystemOptions = computed(() => [
+    { label: t("displayUnitsMetric"), value: "metric" },
+    { label: t("displayUnitsImperial"), value: "imperial" },
+    { label: t("displayUnitsBritish"), value: "british" },
+]);
 
 // Overlay position rows — driven by local state so grid columns align
 interface PositionRow {
@@ -352,6 +354,7 @@ function onSave() {
     if (local.value.customMix) {
         local.value.customMix = mixFor(local.value.mixerConfiguration);
     }
+    setUnitSystem(localUnitSystem.value);
     const raw = JSON.parse(JSON.stringify(toRaw(local.value))); // NOSONAR
     emit("save", raw);
     open.value = false;

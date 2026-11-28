@@ -22,6 +22,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { FlightLog } from "../../src/blackbox-viewer/flightlog";
+import { useDisplayUnits } from "../../src/composables/useDisplayUnits";
 import { useSettingsStore } from "../../src/blackbox-viewer/stores/settings";
 import { mixedLog } from "./syntheticLog";
 import { FlightLogFieldPresenter } from "../../src/blackbox-viewer/flightlog_fields_presenter";
@@ -109,6 +110,7 @@ function openLog(...extraHeader: string[]): FlightLog {
 describe("decodeFieldToFriendly", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
+        useDisplayUnits().setUnitSystem("metric");
     });
 
     const log = () => openLog("H minthrottle:1000", "H maxthrottle:2000", "H motor_pwm_protocol:0", "H acc_1G:2048");
@@ -141,18 +143,51 @@ describe("decodeFieldToFriendly", () => {
 
     // A GPS slot is null until the first GPS frame; the arithmetic reads it as 0.
     it("reads a null slot as 0 where the value goes through arithmetic", () => {
-        expect(FlightLogFieldPresenter.decodeFieldToFriendly(log(), "GPS_speed", null)).toBe("0.00 m/s");
+        expect(FlightLogFieldPresenter.decodeFieldToFriendly(log(), "GPS_speed", null)).toBe("0.00 km/h");
     });
 
-    it("follows the user's units for altitude and speed", () => {
+    it("follows the app-wide display units for altitude and speed", () => {
         const flightLog = log();
-        const settings = useSettingsStore();
+        const { setUnitSystem } = useDisplayUnits();
+        const present = (field: string, value: number) =>
+            FlightLogFieldPresenter.decodeFieldToFriendly(flightLog, field, value);
 
-        settings.userSettings.altitudeUnits = 2;
-        settings.userSettings.speedUnits = 2;
+        expect(present("baroAlt", 1000)).toBe("10.00 m");
+        expect(present("GPS_speed", 1000)).toBe("36.00 km/h");
+        expect(FlightLogFieldPresenter.ConvertFieldValue(flightLog, "GPS_speed", true, 1000)).toBeCloseTo(36, 9);
 
-        expect(FlightLogFieldPresenter.decodeFieldToFriendly(flightLog, "baroAlt", 1000)).toBe("32.80 ft");
-        expect(FlightLogFieldPresenter.decodeFieldToFriendly(flightLog, "GPS_speed", 1000)).toBe("36.00 kph");
+        expect(present("gpsDistance", 500)).toBe("500 m");
+
+        setUnitSystem("imperial");
+        expect(present("baroAlt", 1000)).toBe("32.80 ft");
+        expect(present("gpsDistance", 500)).toBe("1640 ft");
+        // Charted in feet too, so a curve reads as its value does.
+        expect(FlightLogFieldPresenter.ConvertFieldValue(flightLog, "gpsDistance", true, 500)).toBeCloseTo(1640, 9);
+        expect(FlightLogFieldPresenter.ConvertFieldValue(flightLog, "gpsCartesianCoords[1]", false, 328)).toBeCloseTo(
+            100,
+            9,
+        );
+        expect(present("GPS_speed", 1000)).toBe("22.37 mph");
+        expect(FlightLogFieldPresenter.ConvertFieldValue(flightLog, "baroAlt", true, 1000)).toBeCloseTo(32.8, 9);
+
+        // British: miles per hour, but metres.
+        setUnitSystem("british");
+        expect(present("baroAlt", 1000)).toBe("10.00 m");
+        expect(present("gpsDistance", 500)).toBe("500 m");
+        expect(present("GPS_speed", 1000)).toBe("22.37 mph");
+    });
+
+    it("shows speed in m/s when the viewer asks for it, whatever the app-wide units", () => {
+        const flightLog = log();
+        useSettingsStore().userSettings.speedInMetersPerSecond = true;
+
+        for (const system of ["metric", "imperial", "british"] as const) {
+            useDisplayUnits().setUnitSystem(system);
+            expect(FlightLogFieldPresenter.decodeFieldToFriendly(flightLog, "GPS_speed", 1000)).toBe("10.00 m/s");
+            expect(FlightLogFieldPresenter.ConvertFieldValue(flightLog, "GPS_speed", true, 1000)).toBeCloseTo(10, 9);
+        }
+        // Altitude still follows the app.
+        expect(FlightLogFieldPresenter.decodeFieldToFriendly(flightLog, "baroAlt", 1000)).toBe("10.00 m");
     });
 
     it("converts to chart units and back", () => {
