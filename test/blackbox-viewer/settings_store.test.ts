@@ -70,7 +70,12 @@ describe("blackbox settings store", () => {
 
         useSettingsStore();
 
-        expect(JSON.parse(localStorage.getItem(CHART_UNITS_PREF)!)).toEqual({ speedUnits: 2, altitudeUnits: 2 });
+        // Distances were charted in metres whatever the altitude unit.
+        expect(JSON.parse(localStorage.getItem(CHART_UNITS_PREF)!)).toEqual({
+            speedUnits: 2,
+            altitudeUnits: 2,
+            distanceUnits: 1,
+        });
     });
 
     it("keeps the recorded graph units if they are already there", () => {

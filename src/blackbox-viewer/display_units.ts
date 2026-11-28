@@ -26,17 +26,22 @@ import { toRaw } from "vue";
 
 /** How the viewer shows GPS speed: 1 m/s, 2 km/h, 3 mph. */
 export type SpeedUnits = 1 | 2 | 3;
-/** How the viewer shows altitude: 1 metres, 2 feet. */
+/** How the viewer shows altitude, and distance: 1 metres, 2 feet. */
 export type AltitudeUnits = 1 | 2;
 
-/** The units speed and altitude are charted and shown in; graph bounds are stored in them. */
+/** The units speed, altitude and distance are charted and shown in; graph bounds are stored in them. */
 export interface ChartUnits {
     speedUnits: SpeedUnits;
     altitudeUnits: AltitudeUnits;
+    /**
+     * GPS distances (Home distance, Cartesian coordinates). Shown in the altitude's unit, but recorded
+     * apart: older versions always charted them in metres, whatever altitude unit was chosen.
+     */
+    distanceUnits: AltitudeUnits;
 }
 
 /** The units every version before the app-wide display units charted in, unless the user chose others. */
-export const LEGACY_CHART_UNITS: ChartUnits = { speedUnits: 1, altitudeUnits: 1 };
+export const LEGACY_CHART_UNITS: ChartUnits = { speedUnits: 1, altitudeUnits: 1, distanceUnits: 1 };
 
 /** m/s times this: 3.6 for km/h, 2.2369 for mph, 1 for m/s. */
 export function speedFactor(speedUnits: number): number {
@@ -66,7 +71,8 @@ export function chartUnitsFor(system: DisplayUnitSystem, speedInMetersPerSecond:
     } else if (system === "metric") {
         speedUnits = 2;
     }
-    return { speedUnits, altitudeUnits: system === "imperial" ? 2 : 1 };
+    const lengthUnits = system === "imperial" ? 2 : 1;
+    return { speedUnits, altitudeUnits: lengthUnits, distanceUnits: lengthUnits };
 }
 
 export function currentChartUnits(): ChartUnits {
@@ -84,18 +90,33 @@ export function viewerAltitudeUnits(): AltitudeUnits {
     return currentChartUnits().altitudeUnits;
 }
 
-export function sameChartUnits(a: ChartUnits, b: ChartUnits): boolean {
-    return a.speedUnits === b.speedUnits && a.altitudeUnits === b.altitudeUnits;
+export function viewerDistanceUnits(): AltitudeUnits {
+    return currentChartUnits().distanceUnits;
 }
 
-/** Whether a stored value is a ChartUnits, so a malformed pref is not trusted. */
-export function isChartUnits(value: unknown): value is ChartUnits {
+export function sameChartUnits(a: ChartUnits, b: ChartUnits): boolean {
+    return a.speedUnits === b.speedUnits && a.altitudeUnits === b.altitudeUnits && a.distanceUnits === b.distanceUnits;
+}
+
+/**
+ * A stored record as ChartUnits, or null if it is malformed and so not to be trusted. A record without
+ * distanceUnits predates them, from when distances were always charted in metres.
+ */
+export function parseChartUnits(value: unknown): ChartUnits | null {
     const units = value as Partial<ChartUnits> | null;
-    return (
-        units != null &&
-        [1, 2, 3].includes(units.speedUnits as number) &&
-        [1, 2].includes(units.altitudeUnits as number)
-    );
+    if (
+        units == null ||
+        ![1, 2, 3].includes(units.speedUnits as number) ||
+        ![1, 2].includes(units.altitudeUnits as number) ||
+        ![undefined, 1, 2].includes(units.distanceUnits)
+    ) {
+        return null;
+    }
+    return {
+        speedUnits: units.speedUnits as SpeedUnits,
+        altitudeUnits: units.altitudeUnits as AltitudeUnits,
+        distanceUnits: units.distanceUnits ?? 1,
+    };
 }
 
 /** What a field's chart value is multiplied by in the given units, for the fields whose unit is a preference. */
@@ -103,6 +124,10 @@ const UNIT_FACTORS: Record<string, (units: ChartUnits) => number> = {
     GPS_speed: (units) => speedFactor(units.speedUnits),
     baroAlt: (units) => altitudeFactor(units.altitudeUnits),
     GPS_altitude: (units) => altitudeFactor(units.altitudeUnits),
+    gpsDistance: (units) => altitudeFactor(units.distanceUnits),
+    "gpsCartesianCoords[0]": (units) => altitudeFactor(units.distanceUnits),
+    "gpsCartesianCoords[1]": (units) => altitudeFactor(units.distanceUnits),
+    "gpsCartesianCoords[2]": (units) => altitudeFactor(units.distanceUnits),
 };
 
 /**

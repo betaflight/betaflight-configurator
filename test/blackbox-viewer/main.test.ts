@@ -287,7 +287,11 @@ describe("graph bounds across a change of units", () => {
         // The config last on screen is saved apart from the workspaces and loaded later at startup.
         expect(useGraphStore(pinia).graphConfig?.[0].fields[0].curve?.MinMax?.max).toBeCloseTo(72, 9);
         expect(JSON.parse(localStorage.getItem("graphConfig")!)[0].fields[0].curve.MinMax.max).toBeCloseTo(72, 9);
-        expect(JSON.parse(localStorage.getItem("workspaceChartUnits")!)).toEqual({ speedUnits: 2, altitudeUnits: 1 });
+        expect(JSON.parse(localStorage.getItem("workspaceChartUnits")!)).toEqual({
+            speedUnits: 2,
+            altitudeUnits: 1,
+            distanceUnits: 1,
+        });
     });
 
     it("converts them again when the units change while the viewer is open", async () => {
@@ -298,6 +302,10 @@ describe("graph bounds across a change of units", () => {
         useSettingsStore(pinia).userSettings.speedInMetersPerSecond = true;
         await Promise.resolve();
         expect(savedSpeedMax()).toBeCloseTo(10, 9);
-        expect(JSON.parse(localStorage.getItem("workspaceChartUnits")!)).toEqual({ speedUnits: 1, altitudeUnits: 2 });
+        expect(JSON.parse(localStorage.getItem("workspaceChartUnits")!)).toEqual({
+            speedUnits: 1,
+            altitudeUnits: 2,
+            distanceUnits: 2,
+        });
     });
 });

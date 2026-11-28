@@ -161,6 +161,12 @@ describe("decodeFieldToFriendly", () => {
         setUnitSystem("imperial");
         expect(present("baroAlt", 1000)).toBe("32.80 ft");
         expect(present("gpsDistance", 500)).toBe("1640 ft");
+        // Charted in feet too, so a curve reads as its value does.
+        expect(FlightLogFieldPresenter.ConvertFieldValue(flightLog, "gpsDistance", true, 500)).toBeCloseTo(1640, 9);
+        expect(FlightLogFieldPresenter.ConvertFieldValue(flightLog, "gpsCartesianCoords[1]", false, 328)).toBeCloseTo(
+            100,
+            9,
+        );
         expect(present("GPS_speed", 1000)).toBe("22.37 mph");
         expect(FlightLogFieldPresenter.ConvertFieldValue(flightLog, "baroAlt", true, 1000)).toBeCloseTo(32.8, 9);
 

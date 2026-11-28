@@ -78,7 +78,7 @@ import { useAppStore } from "./stores/app";
 import { CHART_UNITS_PREF, useSettingsStore } from "./stores/settings";
 import {
     currentChartUnits,
-    isChartUnits,
+    parseChartUnits,
     LEGACY_CHART_UNITS,
     rescaleGraphBounds,
     sameChartUnits,
@@ -738,7 +738,7 @@ export function bootstrapViewer(): () => void {
         // Only once the workspaces and the saved graphConfig are in: converting before either loads would
         // record the current units for bounds still in the old ones.
         prefs.get(CHART_UNITS_PREF, function (units) {
-            chartUnits = isChartUnits(units) ? units : LEGACY_CHART_UNITS;
+            chartUnits = parseChartUnits(units) ?? LEGACY_CHART_UNITS;
         });
         syncChartUnits();
 

@@ -65,6 +65,8 @@ export const useSettingsStore = defineStore("settings", () => {
                             prefs.set(CHART_UNITS_PREF, {
                                 speedUnits: stored.speedUnits ?? 1,
                                 altitudeUnits: stored.altitudeUnits ?? 1,
+                                // Distances were charted in metres whatever the altitude unit.
+                                distanceUnits: 1,
                             });
                         }
                     });

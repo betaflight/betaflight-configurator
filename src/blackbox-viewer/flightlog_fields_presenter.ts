@@ -34,6 +34,7 @@ import {
     altitudeFactor,
     speedFactor,
     viewerAltitudeUnits,
+    viewerDistanceUnits,
     viewerSpeedUnits,
     type AltitudeUnits,
     type SpeedUnits,
@@ -264,6 +265,7 @@ interface PresentContext {
     /** The app-wide display units, read once per call. */
     speedUnits: SpeedUnits;
     altitudeUnits: AltitudeUnits;
+    distanceUnits: AltitudeUnits;
 }
 
 function presentContext(flightLog: PresentedFlightLog, fieldName: string): PresentContext {
@@ -275,6 +277,7 @@ function presentContext(flightLog: PresentedFlightLog, fieldName: string): Prese
         highResolutionAddPrecision: highResolution ? 1 : 0,
         speedUnits: viewerSpeedUnits(),
         altitudeUnits: viewerAltitudeUnits(),
+        distanceUnits: viewerDistanceUnits(),
     };
 }
 
@@ -539,9 +542,9 @@ const FIELD_DECODERS = fieldTable<FieldDecoder>([
     [
         ["gpsCartesianCoords[0]", "gpsCartesianCoords[1]", "gpsCartesianCoords[2]", "gpsDistance"],
         // Logged in metres; shown in the same length unit as altitude.
-        (value, { altitudeUnits }) => {
-            return altitudeUnits === 2
-                ? `${(value * altitudeFactor(altitudeUnits)).toFixed(0)} ft`
+        (value, { distanceUnits }) => {
+            return distanceUnits === 2
+                ? `${(value * altitudeFactor(distanceUnits)).toFixed(0)} ft`
                 : `${value.toFixed(0)} m`;
         },
     ],
@@ -755,6 +758,13 @@ const FIELD_CONVERTERS = fieldTable<FieldConverter>([
         {
             toFriendly: (value, { speedUnits }) => (value / 100) * speedFactor(speedUnits),
             fromFriendly: (value, { speedUnits }) => (value * 100) / speedFactor(speedUnits),
+        },
+    ],
+    [
+        ["gpsCartesianCoords[0]", "gpsCartesianCoords[1]", "gpsCartesianCoords[2]", "gpsDistance"],
+        {
+            toFriendly: (value, { distanceUnits }) => value * altitudeFactor(distanceUnits),
+            fromFriendly: (value, { distanceUnits }) => value / altitudeFactor(distanceUnits),
         },
     ],
     [
