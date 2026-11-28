@@ -49,9 +49,30 @@ function isHeaderLayout(value: unknown): value is HeaderLayout | undefined {
     );
 }
 
+const isOptional = (value: unknown, check: (value: unknown) => boolean) => value === undefined || check(value);
+
+/** A range, as a field's curve and its default hold it: an object whose bounds, if any, are numbers. */
+function isRange(value: unknown): boolean {
+    return (
+        isPlainObject(value) &&
+        isOptional(value.min, (min) => typeof min === "number") &&
+        isOptional(value.max, (max) => typeof max === "number")
+    );
+}
+
+/** A curve or a default: an object, with its range (if any) a range. */
+function isRangeHolder(value: unknown): boolean {
+    return isPlainObject(value) && isOptional(value.MinMax, isRange);
+}
+
+function isGraphField(value: unknown): boolean {
+    return isPlainObject(value) && isOptional(value.curve, isRangeHolder) && isOptional(value.default, isRangeHolder);
+}
+
 /**
- * A graph config: panels that are objects, each with its fields (if any) as objects. Deeper than this the
- * contents are trusted; the unit conversion and the workspace upgrade walk this far.
+ * A graph config: panels that are objects, each with its fields (if any) as objects whose curve and default
+ * ranges are well formed. That is as far as the workspace upgrade and the unit conversion walk; deeper
+ * than this the contents are trusted.
  */
 function isGraphConfig(value: unknown): value is GraphPanelConfig[] {
     return (
@@ -59,7 +80,7 @@ function isGraphConfig(value: unknown): value is GraphPanelConfig[] {
         value.every(
             (panel: unknown) =>
                 isPlainObject(panel) &&
-                (panel.fields === undefined || (Array.isArray(panel.fields) && panel.fields.every(isPlainObject))),
+                isOptional(panel.fields, (fields) => Array.isArray(fields) && fields.every(isGraphField)),
         )
     );
 }
@@ -211,9 +232,6 @@ export async function loadWorkspaces(
     // upgrade unchanged, as it always has.
     let workspaces = tmp as WorkspaceList | LegacyWorkspaces;
     if (isVersioned) {
-        if (tmp.headerLayout) {
-            saveHeaderLayout(tmp.headerLayout);
-        }
         workspaces = tmp.workspaces as WorkspaceList;
     }
     if (isLegacy) {
@@ -226,6 +244,10 @@ export async function loadWorkspaces(
             fileUnits,
             chartUnits(),
         );
+    }
+    // Applied last, once nothing else can fail, so a file that fails does not change the header.
+    if (isVersioned && tmp.headerLayout) {
+        saveHeaderLayout(tmp.headerLayout);
     }
     workspaceStore.workspaceGraphConfigs = workspaces as WorkspaceList;
     onSwitchWorkspace(workspaceStore.workspaceGraphConfigs, 1);

@@ -218,6 +218,34 @@ describe("Blackbox workspace import", () => {
             { version: 2, workspaces: [null, { title: "Bad", graphConfig: [{ label: "x", fields: [null] }] }] },
         ],
         ["a null panel in the original graphConfig format", { graphConfig: [[null]] }],
+        ...[
+            ["a range that is not an object", { MinMax: 1 }],
+            ["a range bound that is not a number", { MinMax: { min: 0, max: "36" } }],
+            ["a curve that is not an object", null],
+        ].map(([description, curve]): [string, unknown] => [
+            `a field with ${description}`,
+            {
+                version: 2,
+                workspaces: [
+                    null,
+                    { title: "Bad", graphConfig: [{ label: "GPS", fields: [{ name: "GPS_speed", curve }] }] },
+                ],
+                headerLayout: { hiddenGroups: ["PID Settings"], hiddenFields: [], paneOrder: [] },
+            },
+        ]),
+        [
+            "a field default with a malformed range",
+            {
+                version: 2,
+                workspaces: [
+                    null,
+                    {
+                        title: "Bad",
+                        graphConfig: [{ label: "GPS", fields: [{ name: "GPS_speed", default: { MinMax: [] } }] }],
+                    },
+                ],
+            },
+        ],
         ["malformed chart units", { version: 2, workspaces: [null], chartUnits: { speedUnits: 9, altitudeUnits: 1 } }],
         ["unsupported object payloads", { title: "Not a workspace file" }],
         ["malformed raw workspace slots", [null, { title: "Bad", graphConfig: {} }]],
