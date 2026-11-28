@@ -64,13 +64,10 @@
     margin-top: 1.5em;
 }
 
+/* In normal flow: absolutely positioned across the dialog it covered the Close button below. */
 #motorOutputReorderSaveStartOverButtonsPanel {
-    position: absolute;
-    bottom: 4px;
-    inset-inline-start: 0;
-    inset-inline-end: 0;
-    padding: 0 10px;
-    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
 }
 
 #dialogMotorOutputReorderCloseButton {
