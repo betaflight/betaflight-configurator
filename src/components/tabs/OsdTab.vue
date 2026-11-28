@@ -609,6 +609,7 @@ import { useBuildOptions } from "@/composables/useBuildOptions";
 import { useSaving } from "@/composables/useSaving";
 import { useReboot } from "@/composables/useReboot";
 import { useOsdFontUpload } from "@/composables/osd/useOsdFontUpload";
+import { setOsdTabReady } from "@/composables/osd/useOsdUnitsSync";
 import { useFeaturePort } from "@/composables/ports/useFeaturePort";
 import { usePortConflicts } from "@/composables/ports/usePortConflicts";
 import { PORT_NONE } from "@/composables/ports/portNames";
@@ -1413,6 +1414,7 @@ function updatePreview() {
 
 // Load OSD configuration from FC
 async function loadConfig() {
+    setOsdTabReady(false);
     await runTabLoad(
         async () => {
             // Fetch OSD config via Store
@@ -1440,6 +1442,7 @@ async function loadConfig() {
 
             updatePreview();
             hasLoadedConfig.value = true;
+            setOsdTabReady(true);
         },
         (error) => console.error("Failed to load OSD configuration:", error),
     );
@@ -1774,6 +1777,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+    setOsdTabReady(false);
     document.removeEventListener("click", handleClickOutside);
     analyticsChanges.value = {};
 });
