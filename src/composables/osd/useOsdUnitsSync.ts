@@ -140,6 +140,12 @@ async function checkUnits({ force }: CheckRequest, useTabConfig: boolean): Promi
         return;
     }
 
+    // The fetch can finish after a disconnect (its font load is not an MSP request), and the
+    // prompt's disconnect watcher only sees a change, so recheck before asking.
+    if (!canHaveOsd()) {
+        return;
+    }
+
     const unitsLabel = i18n.getMessage(UNIT_LABEL_KEYS[system]);
     const confirmed = await askToSync(unitsLabel);
     if (confirmed === null) {

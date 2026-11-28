@@ -17,7 +17,11 @@ const mocks = vi.hoisted(() => ({
     showYesNo: vi.fn(),
     gui_log: vi.fn(),
     unitSystem: { value: "metric" },
-    osdStore: {} as Record<string, unknown> & { unitMode?: number | null; dirty?: boolean },
+    osdStore: {} as Record<string, unknown> & {
+        unitMode?: number | null;
+        dirty?: boolean;
+        fetchOsdConfig: ReturnType<typeof vi.fn>;
+    },
     fcStore: { config: { boardType: 2, uid: [1, 2, 3] } },
     connectionStore: null as unknown as { connectionValid: boolean; virtualMode: boolean },
     navigationStore: { allowedTabs: ["setup", "osd"], activeTab: "setup" },
@@ -189,6 +193,22 @@ describe("offerOsdUnitsSync", () => {
         mocks.showYesNo.mockResolvedValue(true);
         await offerOsdUnitsSync();
         expect(mocks.osdStore.saveUnitMode).toHaveBeenCalledWith(1);
+    });
+
+    it("does not ask if the FC disconnected while the config was loading", async () => {
+        mocks.osdStore.fetchOsdConfig.mockImplementation(async () => {
+            mocks.connectionStore.connectionValid = false;
+        });
+        const { offerOsdUnitsSync } = await loadModule();
+        await offerOsdUnitsSync();
+
+        expect(mocks.showYesNo).not.toHaveBeenCalled();
+
+        // Not recorded as a No: the next connect asks.
+        mocks.connectionStore.connectionValid = true;
+        mocks.osdStore.fetchOsdConfig.mockResolvedValue(undefined);
+        await offerOsdUnitsSync();
+        expect(mocks.showYesNo).toHaveBeenCalledTimes(1);
     });
 
     it("runs a request made during a check once that check ends, with the new units", async () => {
