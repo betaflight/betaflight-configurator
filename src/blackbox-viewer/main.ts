@@ -289,7 +289,7 @@ export function bootstrapViewer(): () => void {
             } else if (kind === "video") {
                 loadVideo(file);
             } else {
-                void loadWorkspaces(file, workspaceStore, onSwitchWorkspace);
+                void loadWorkspaces(file, workspaceStore, onSwitchWorkspace, chartUnits);
             }
         }
 
@@ -842,7 +842,7 @@ export function bootstrapViewer(): () => void {
     };
     appStore.exportWorkspaces = () => {
         setGraphState(GRAPH_STATE_PAUSED);
-        void saveWorkspaces(workspaceStore.workspaceGraphConfigs);
+        void saveWorkspaces(workspaceStore.workspaceGraphConfigs, undefined, chartUnits);
     };
     appStore.saveUserSettings = (newSettings) => {
         settingsStore.saveAll(newSettings);

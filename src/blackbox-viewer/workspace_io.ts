@@ -23,7 +23,9 @@ import FileSystem from "../js/FileSystem";
 import { loadHeaderLayout, saveHeaderLayout, type HeaderLayout } from "./header_layout";
 import type { GraphPanelConfig } from "./stores/graph";
 import type { WorkspaceList } from "./stores/workspace";
+import { LEGACY_CHART_UNITS, parseChartUnits, rescaleGraphBounds, type ChartUnits } from "./display_units";
 
+// Version 2 files may carry `chartUnits`: optional, so older viewers, which ignore it, still import them.
 const WORKSPACE_EXPORT_VERSION = 2;
 
 /** The pre-title format: one graph config per slot. */
@@ -89,7 +91,12 @@ export function upgradeWorkspaceFormat(oldFormat: WorkspaceList | LegacyWorkspac
     return newFormat;
 }
 
-export async function saveWorkspaces(workspaceGraphConfigs: unknown, file?: string): Promise<void> {
+/** `chartUnits` are the units the workspaces' graph bounds are in, recorded so an import can convert them. */
+export async function saveWorkspaces(
+    workspaceGraphConfigs: unknown,
+    file?: string,
+    chartUnits?: ChartUnits,
+): Promise<void> {
     if (!isWorkspaceList(workspaceGraphConfigs)) {
         return;
     }
@@ -122,6 +129,7 @@ export async function saveWorkspaces(workspaceGraphConfigs: unknown, file?: stri
             version: WORKSPACE_EXPORT_VERSION,
             workspaces: workspaceGraphConfigs,
             headerLayout: loadHeaderLayout(),
+            ...(chartUnits && { chartUnits }),
         },
         undefined,
         4,
@@ -133,10 +141,15 @@ export async function saveWorkspaces(workspaceGraphConfigs: unknown, file?: stri
     }
 }
 
+/**
+ * `chartUnits` are the units the viewer keeps graph bounds in; given, the imported bounds are converted
+ * to them from the units the file records, or from the old defaults for a file that records none.
+ */
 export async function loadWorkspaces(
     file: Pick<File, "text">,
     workspaceStore: { workspaceGraphConfigs: WorkspaceList },
     onSwitchWorkspace: (workspaces: WorkspaceList, id: number) => void,
+    chartUnits?: ChartUnits,
 ): Promise<void> {
     let parsed: unknown;
     try {
@@ -151,6 +164,12 @@ export async function loadWorkspaces(
     const isLegacy = isPlainObject(tmp) && Array.isArray(tmp.graphConfig);
     if (isVersioned && (tmp.version !== WORKSPACE_EXPORT_VERSION || !isWorkspaceList(tmp.workspaces))) {
         reportInvalidWorkspace(new Error("Invalid workspace file structure"));
+        return;
+    }
+    const fileUnits =
+        isVersioned && tmp.chartUnits !== undefined ? parseChartUnits(tmp.chartUnits) : LEGACY_CHART_UNITS;
+    if (!fileUnits) {
+        reportInvalidWorkspace(new Error("Invalid workspace chart units"));
         return;
     }
     if (isVersioned && !isHeaderLayout(tmp.headerLayout)) {
@@ -182,6 +201,13 @@ export async function loadWorkspaces(
     if (isLegacy) {
         globalThis.alert("Old Workspace format. Upgrading...");
         workspaces = upgradeWorkspaceFormat(workspaces);
+    }
+    if (chartUnits) {
+        rescaleGraphBounds(
+            (workspaces as WorkspaceList).map((workspace) => workspace?.graphConfig),
+            fileUnits,
+            chartUnits,
+        );
     }
     workspaceStore.workspaceGraphConfigs = workspaces as WorkspaceList;
     onSwitchWorkspace(workspaceStore.workspaceGraphConfigs, 1);

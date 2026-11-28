@@ -205,6 +205,7 @@ describe("Blackbox workspace import", () => {
                 headerLayout: "invalid",
             },
         ],
+        ["malformed chart units", { version: 2, workspaces: [null], chartUnits: { speedUnits: 9, altitudeUnits: 1 } }],
         ["unsupported object payloads", { title: "Not a workspace file" }],
         ["malformed raw workspace slots", [null, { title: "Bad", graphConfig: {} }]],
         ["malformed original graphConfig slots", { graphConfig: [null, {}] }],
@@ -345,5 +346,56 @@ describe("Blackbox workspace import of a file claiming both formats", () => {
         expect(workspaceStore.workspaceGraphConfigs).toEqual(workspaces);
         expect(alert).toHaveBeenCalledWith("Old Workspace format. Upgrading...");
         alert.mockRestore();
+    });
+});
+
+describe("Blackbox workspace units", () => {
+    const MPH_FT = { speedUnits: 3, altitudeUnits: 2, distanceUnits: 2 } as const;
+    const KMH_M = { speedUnits: 2, altitudeUnits: 1, distanceUnits: 1 } as const;
+    const speedWorkspaces = (max: number) => [
+        null,
+        {
+            title: "GPS",
+            graphConfig: [{ label: "GPS", fields: [{ name: "GPS_speed", curve: { MinMax: { min: 0, max } } }] }],
+        },
+    ];
+    const speedMax = (workspaces: WorkspaceList) => workspaces[1]?.graphConfig?.[0].fields[0].curve?.MinMax?.max;
+
+    beforeEach(() => {
+        localStorage.clear();
+        fileSystem.pickSaveFile.mockReset().mockResolvedValue({ name: "workspaces.json" });
+        fileSystem.writeFile.mockReset().mockResolvedValue(undefined);
+        vi.spyOn(globalThis, "alert").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it("records the units the bounds are in when exporting", async () => {
+        await saveWorkspaces(speedWorkspaces(36), undefined, KMH_M);
+
+        const [, serialized] = fileSystem.writeFile.mock.calls[0];
+        expect(JSON.parse(serialized as string)).toMatchObject({ version: 2, chartUnits: KMH_M });
+    });
+
+    it("converts imported bounds from the file's units to the viewer's", async () => {
+        const workspaceStore = emptyStore();
+        const file = textFile(JSON.stringify({ version: 2, workspaces: speedWorkspaces(36), chartUnits: KMH_M }));
+
+        await loadWorkspaces(file, workspaceStore, vi.fn(), MPH_FT);
+
+        // 36 km/h is 10 m/s, which is 22.369 mph.
+        expect(speedMax(workspaceStore.workspaceGraphConfigs)).toBeCloseTo(22.369, 9);
+    });
+
+    it("reads a file without units as the old defaults, m/s and metres", async () => {
+        for (const payload of [{ version: 2, workspaces: speedWorkspaces(10) }, speedWorkspaces(10)]) {
+            const workspaceStore = emptyStore();
+
+            await loadWorkspaces(textFile(JSON.stringify(payload)), workspaceStore, vi.fn(), KMH_M);
+
+            expect(speedMax(workspaceStore.workspaceGraphConfigs)).toBeCloseTo(36, 9);
+        }
     });
 });
