@@ -4,13 +4,19 @@
         :style="boxStyle"
     >
         <div
-            class="flex h-7 shrink-0 cursor-move items-center gap-1 border-b border-(--surface-300) bg-(--surface-100) px-1 select-none"
+            class="flex min-h-7 shrink-0 cursor-move flex-wrap items-center gap-1 border-b border-(--surface-300) bg-(--surface-100) px-1 py-0.5 select-none"
             title="Drag to move"
             @pointerdown="startDrag($event, 'move')"
         >
             <UIcon name="i-lucide-grip-horizontal" class="text-(--text-secondary)" />
-            <span class="text-xs font-medium">3D flight</span>
-            <div v-if="track" class="ml-auto flex cursor-default items-center gap-1" @pointerdown.stop>
+            <span class="truncate text-xs font-medium">3D flight</span>
+            <!-- Wraps onto a second row in a narrow panel (MIN_WIDTH) instead of being clipped. -->
+            <div
+                v-if="track"
+                class="ml-auto flex cursor-default flex-wrap items-center justify-end gap-1"
+                data-testid="flight3d-toolbar"
+                @pointerdown.stop
+            >
                 <UButton
                     size="xs"
                     variant="soft"
@@ -54,7 +60,7 @@
                     :title="terrainTitle"
                     @click="terrain = !terrain"
                 />
-                <USelect v-model="groundSource" :items="groundItems" size="xs" class="w-28" aria-label="Ground layer" />
+                <USelect v-model="groundSource" :items="groundItems" size="xs" class="w-24" aria-label="Ground layer" />
             </div>
         </div>
 

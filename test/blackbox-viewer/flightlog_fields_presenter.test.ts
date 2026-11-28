@@ -156,14 +156,18 @@ describe("decodeFieldToFriendly", () => {
         expect(present("GPS_speed", 1000)).toBe("36.00 km/h");
         expect(FlightLogFieldPresenter.ConvertFieldValue(flightLog, "GPS_speed", true, 1000)).toBeCloseTo(36, 9);
 
+        expect(present("gpsDistance", 500)).toBe("500 m");
+
         setUnitSystem("imperial");
         expect(present("baroAlt", 1000)).toBe("32.80 ft");
+        expect(present("gpsDistance", 500)).toBe("1640 ft");
         expect(present("GPS_speed", 1000)).toBe("22.37 mph");
         expect(FlightLogFieldPresenter.ConvertFieldValue(flightLog, "baroAlt", true, 1000)).toBeCloseTo(32.8, 9);
 
         // British: miles per hour, but metres.
         setUnitSystem("british");
         expect(present("baroAlt", 1000)).toBe("10.00 m");
+        expect(present("gpsDistance", 500)).toBe("500 m");
         expect(present("GPS_speed", 1000)).toBe("22.37 mph");
     });
 

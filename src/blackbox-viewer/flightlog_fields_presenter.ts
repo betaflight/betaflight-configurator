@@ -538,8 +538,11 @@ const FIELD_DECODERS = fieldTable<FieldDecoder>([
     ],
     [
         ["gpsCartesianCoords[0]", "gpsCartesianCoords[1]", "gpsCartesianCoords[2]", "gpsDistance"],
-        (value) => {
-            return `${value.toFixed(0)} m`;
+        // Logged in metres; shown in the same length unit as altitude.
+        (value, { altitudeUnits }) => {
+            return altitudeUnits === 2
+                ? `${(value * altitudeFactor(altitudeUnits)).toFixed(0)} ft`
+                : `${value.toFixed(0)} m`;
         },
     ],
     [

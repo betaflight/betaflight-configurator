@@ -74,6 +74,31 @@ vi.mock("../../../src/blackbox-viewer/flight3d/terrain", async (original) => ({
         ),
 }));
 
+// The map grounds the scene builds, and the surfaces each was laid on: at build, then by setSurface().
+const grounds = vi.hoisted(() => [] as { surfaces: unknown[]; disposed: boolean }[]);
+vi.mock("../../../src/blackbox-viewer/flight3d/tileGround", async (original) => {
+    const tileGround = await original<typeof import("../../../src/blackbox-viewer/flight3d/tileGround")>();
+    return {
+        ...tileGround,
+        // The real ground, watched.
+        buildGround: (options: Parameters<typeof tileGround.buildGround>[0]) => {
+            const record = { surfaces: [options.surface as unknown], disposed: false };
+            grounds.push(record);
+            const ground = tileGround.buildGround(options);
+            const { setSurface, dispose } = ground;
+            ground.setSurface = (surface) => {
+                record.surfaces.push(surface);
+                setSurface(surface);
+            };
+            ground.dispose = () => {
+                record.disposed = true;
+                dispose();
+            };
+            return ground;
+        },
+    };
+});
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("path colouring", () => {
@@ -259,6 +284,32 @@ describe("terrain", () => {
         terrainLoads[1].reject();
         await settle();
         expect(states.at(-1)).toBe("failed");
+        scene.dispose();
+    });
+
+    it("lays the map ground over the terrain, flat again when it is off, and keeps it when the map changes", async () => {
+        const { scene, track } = sceneWithTrack();
+        grounds.length = 0;
+        scene.setGroundSource("satellite");
+        expect(grounds).toHaveLength(1);
+        expect(grounds[0].surfaces).toEqual([null]);
+
+        scene.setTerrain(true);
+        terrainLoads[0].resolve(slope);
+        await settle();
+        const draped = grounds[0].surfaces.at(-1) as ((lat: number, lon: number) => number) | null;
+        expect(draped).toBeTypeOf("function");
+        // The surface the tiles rest on is the one the scene measures heights against.
+        expect(draped!(ORIGIN.lat + 0.0009, ORIGIN.lon)).toBeCloseTo(scene.surfaceU(100, 0), 0);
+        expect(draped!(ORIGIN.lat, ORIGIN.lon)).toBeCloseTo(track.groundU, 3);
+
+        // A new ground layer is built straight onto the loaded terrain.
+        scene.setGroundSource("map");
+        expect(grounds[0].disposed).toBe(true);
+        expect(grounds[1].surfaces[0]).toBeTypeOf("function");
+
+        scene.setTerrain(false);
+        expect(grounds[1].surfaces.at(-1)).toBeNull();
         scene.dispose();
     });
 
