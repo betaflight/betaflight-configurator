@@ -56,6 +56,7 @@ import { isMspCancelled } from "./msp/mspErrors";
 import { TABS, tabSwitchCleanup } from "./tab_adapters";
 import { addTimeout, killAllIntervals, killAllTimeouts, removeTimeout } from "./timers";
 import { showCliPanel } from "./cli_panel";
+import { offerOsdUnitsSync } from "../composables/osd/useOsdUnitsSync";
 import {
     DEFAULT_ALLOWED_FC_TABS_WHEN_CONNECTED,
     DEFAULT_ALLOWED_TABS,
@@ -1240,6 +1241,9 @@ function finishOpen() {
     getConnectionState().setPhase(ConnPhase.CONNECTED);
 
     selectDefaultTabWhenConnected();
+
+    // Runs after the connect completes; it only prompts when the OSD units differ from the app's.
+    void offerOsdUnitsSync();
 }
 
 function connectCli() {

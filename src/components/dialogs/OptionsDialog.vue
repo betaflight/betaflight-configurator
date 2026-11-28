@@ -168,6 +168,7 @@
 import { computed, onUnmounted, reactive, watch } from "vue";
 import { useDialog } from "@/composables/useDialog";
 import { useDisplayUnits } from "@/composables/useDisplayUnits";
+import { offerOsdUnitsSync } from "@/composables/osd/useOsdUnitsSync";
 import { get as getConfig, set as setConfig } from "../../js/ConfigStorage";
 import { applyUiScale, sanitizeUiScale, DEFAULT_UI_SCALE, MIN_UI_SCALE, MAX_UI_SCALE } from "../../js/UiScale";
 import { i18n } from "../../js/localization";
@@ -241,9 +242,15 @@ const syncSettingsFromStorage = () => {
     settings.uiScale = sanitizeUiScale(getConfig("uiScale", DEFAULT_UI_SCALE).uiScale);
 };
 
+// The OSD units on a connected FC follow the display units; offer that once the dialog closes.
+let unitSystemOnOpen = unitSystem.value;
+
 watch(open, (isOpen) => {
     if (isOpen) {
         syncSettingsFromStorage();
+        unitSystemOnOpen = unitSystem.value;
+    } else if (unitSystem.value !== unitSystemOnOpen) {
+        void offerOsdUnitsSync({ force: true });
     }
 });
 

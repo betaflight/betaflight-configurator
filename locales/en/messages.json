@@ -5727,21 +5727,6 @@
     "osdCustomTextSerialBaudHelp": {
         "message": "Baud rate for the custom OSD text port."
     },
-    "osdSetupUnitsTitle": {
-        "message": "Units"
-    },
-    "osdSetupUnitsOptionImperial": {
-        "message": "Imperial",
-        "description": "Option for the units system used in the OSD"
-    },
-    "osdSetupUnitsOptionMetric": {
-        "message": "Metric",
-        "description": "Option for the units system used in the OSD"
-    },
-    "osdSetupUnitsOptionBritish": {
-        "message": "British",
-        "description": "Option for the units system used in the OSD"
-    },
     "osdSetupTimersTitle": {
         "message": "Timers"
     },
@@ -7016,9 +7001,6 @@
     "osdSectionHelpVideoMode": {
         "message": "Set the expected video mode of the camera (typically this can be left on AUTO, if you have difficulties then set this to match the camera output)."
     },
-    "osdSectionHelpUnits": {
-        "message": "Sets the unit system used for numeric readouts."
-    },
     "osdSectionHelpTimers": {
         "message": "Configure flight timers."
     },
@@ -7030,6 +7012,16 @@
     },
     "osdSectionHelpWarnings": {
         "message": "Enable or disable warnings that are shown on the WARNINGS element."
+    },
+    "osdUnitsSyncTitle": {
+        "message": "OSD units"
+    },
+    "osdUnitsSyncText": {
+        "message": "The OSD on this flight controller uses different units from your display units. Change the OSD to {{units}}?<br><br>This writes the setting to the flight controller.",
+        "description": "Asked after connecting when the flight controller osd_units setting does not match the Display units option. {{units}} is Metric, Imperial or British"
+    },
+    "osdUnitsSyncDone": {
+        "message": "OSD units set to {{units}}"
     },
     "osdSettingsSaved": {
         "message": "OSD settings saved"
@@ -9007,7 +8999,7 @@
         "message": "Rain %"
     },
     "displayUnitsHelp": {
-        "message": "Controls app displays and Flight Plan. Flight-controller settings and OSD units are configured separately."
+        "message": "Units used throughout the Configurator, Flight Plan and the OSD. When connected to a flight controller whose OSD uses different units, you are asked whether to change them to match."
     },
     "displayUnits": {
         "message": "Display units"

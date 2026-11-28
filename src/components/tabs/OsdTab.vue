@@ -331,29 +331,6 @@
                             </SettingRow>
                         </UiBox>
 
-                        <!-- Units -->
-                        <UiBox
-                            v-if="osdStore.state.haveOsdFeature"
-                            :title="$t('osdSetupUnitsTitle')"
-                            type="neutral"
-                            collapsible
-                            :help="$t('osdSectionHelpUnits')"
-                        >
-                            <SettingRow :label="$t('osdSetupUnitsTitle')">
-                                <USelect
-                                    :model-value="osdStore.unitMode ?? undefined"
-                                    @update:model-value="
-                                        (v: number) => {
-                                            osdStore.unitMode = v;
-                                            onUnitModeChange();
-                                        }
-                                    "
-                                    :items="unitTypeSelectItems"
-                                    size="xs"
-                                />
-                            </SettingRow>
-                        </UiBox>
-
                         <!-- Timers -->
                         <UiBox
                             v-if="osdStore.state.haveOsdFeature && osdStore.timers.length > 0"
@@ -862,11 +839,6 @@ const videoTypeOptions = computed(() => {
     });
 });
 
-const unitTypeOptions = [
-    { value: 0, label: "osdSetupUnitsOptionImperial" },
-    { value: 1, label: "osdSetupUnitsOptionMetric" },
-    { value: 2, label: "osdSetupUnitsOptionBritish" },
-];
 const timerPrecisions = [
     "osdTimerPrecisionOptionSecond",
     "osdTimerPrecisionOptionHundredth",
@@ -928,13 +900,6 @@ const videoTypeSelectItems = computed(() =>
         value: opt.value,
         label: i18n.getMessage(opt.label),
         disabled: opt.disabled,
-    })),
-);
-
-const unitTypeSelectItems = computed(() =>
-    unitTypeOptions.map((opt) => ({
-        value: opt.value,
-        label: i18n.getMessage(opt.label),
     })),
 );
 
@@ -1034,9 +999,11 @@ function onVideoSystemChange() {
     updatePreview();
 }
 
-function onUnitModeChange() {
-    updatePreview();
-}
+// The units are set from the app's Display units (useOsdUnitsSync), which can write them while this tab is open.
+watch(
+    () => osdStore.unitMode,
+    () => updatePreview(),
+);
 
 function onTimerChange() {
     updatePreview();
