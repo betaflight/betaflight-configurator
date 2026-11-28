@@ -66,7 +66,12 @@ function isRangeHolder(value: unknown): boolean {
 }
 
 function isGraphField(value: unknown): boolean {
-    return isPlainObject(value) && isOptional(value.curve, isRangeHolder) && isOptional(value.default, isRangeHolder);
+    return (
+        isPlainObject(value) &&
+        typeof value.name === "string" &&
+        isOptional(value.curve, isRangeHolder) &&
+        isOptional(value.default, isRangeHolder)
+    );
 }
 
 /**
@@ -234,16 +239,25 @@ export async function loadWorkspaces(
     if (isVersioned) {
         workspaces = tmp.workspaces as WorkspaceList;
     }
+    // The checks above cover what this walks; should a file still get past them, it is reported as
+    // invalid like any other, before anything is applied.
+    try {
+        if (isLegacy) {
+            workspaces = upgradeWorkspaceFormat(workspaces);
+        }
+        if (chartUnits) {
+            rescaleGraphBounds(
+                (workspaces as WorkspaceList).map((workspace) => workspace?.graphConfig),
+                fileUnits,
+                chartUnits(),
+            );
+        }
+    } catch (error) {
+        reportInvalidWorkspace(error);
+        return;
+    }
     if (isLegacy) {
         globalThis.alert("Old Workspace format. Upgrading...");
-        workspaces = upgradeWorkspaceFormat(workspaces);
-    }
-    if (chartUnits) {
-        rescaleGraphBounds(
-            (workspaces as WorkspaceList).map((workspace) => workspace?.graphConfig),
-            fileUnits,
-            chartUnits(),
-        );
     }
     // Applied last, once nothing else can fail, so a file that fails does not change the header.
     if (isVersioned && tmp.headerLayout) {

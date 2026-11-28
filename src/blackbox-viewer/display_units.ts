@@ -120,15 +120,19 @@ export function parseChartUnits(value: unknown): ChartUnits | null {
 }
 
 /** What a field's chart value is multiplied by in the given units, for the fields whose unit is a preference. */
-const UNIT_FACTORS: Record<string, (units: ChartUnits) => number> = {
-    GPS_speed: (units) => speedFactor(units.speedUnits),
-    baroAlt: (units) => altitudeFactor(units.altitudeUnits),
-    GPS_altitude: (units) => altitudeFactor(units.altitudeUnits),
-    gpsDistance: (units) => altitudeFactor(units.distanceUnits),
-    "gpsCartesianCoords[0]": (units) => altitudeFactor(units.distanceUnits),
-    "gpsCartesianCoords[1]": (units) => altitudeFactor(units.distanceUnits),
-    "gpsCartesianCoords[2]": (units) => altitudeFactor(units.distanceUnits),
-};
+// A Map, not an object: a field named "constructor" must not find Object's.
+const speed = (units: ChartUnits) => speedFactor(units.speedUnits);
+const altitude = (units: ChartUnits) => altitudeFactor(units.altitudeUnits);
+const distance = (units: ChartUnits) => altitudeFactor(units.distanceUnits);
+const UNIT_FACTORS = new Map<string, (units: ChartUnits) => number>([
+    ["GPS_speed", speed],
+    ["baroAlt", altitude],
+    ["GPS_altitude", altitude],
+    ["gpsDistance", distance],
+    ["gpsCartesianCoords[0]", distance],
+    ["gpsCartesianCoords[1]", distance],
+    ["gpsCartesianCoords[2]", distance],
+]);
 
 /**
  * Graph bounds are stored in chart units, and the grapher turns them back into raw values with the current
@@ -157,7 +161,7 @@ export function rescaleGraphBounds(
     for (const graphs of configs) {
         for (const graph of graphs ?? []) {
             for (const field of graph.fields ?? []) {
-                const factor = UNIT_FACTORS[field.name];
+                const factor = UNIT_FACTORS.get(field.name);
                 if (!factor) {
                     continue;
                 }

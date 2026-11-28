@@ -234,6 +234,21 @@ describe("Blackbox workspace import", () => {
             },
         ]),
         [
+            "a field whose name is not a string",
+            {
+                version: 2,
+                workspaces: [
+                    null,
+                    { title: "Bad", graphConfig: [{ label: "GPS", fields: [{ name: { toString: null } }] }] },
+                ],
+                headerLayout: { hiddenGroups: ["PID Settings"], hiddenFields: [], paneOrder: [] },
+            },
+        ],
+        [
+            "a field without a name",
+            { version: 2, workspaces: [null, { title: "Bad", graphConfig: [{ label: "GPS", fields: [{}] }] }] },
+        ],
+        [
             "a field default with a malformed range",
             {
                 version: 2,
@@ -459,6 +474,51 @@ describe("Blackbox workspace units", () => {
 
         // 36 km/h is 10 m/s, which is 22.369 mph.
         expect(speedMax(workspaceStore.workspaceGraphConfigs)).toBeCloseTo(22.369, 9);
+    });
+
+    it("reports a file that fails while being converted as invalid, applying nothing", async () => {
+        const workspaceStore = emptyStore();
+        const onSwitchWorkspace = vi.fn();
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const file = textFile(
+            JSON.stringify({
+                version: 2,
+                workspaces: speedWorkspaces(36),
+                headerLayout: { hiddenGroups: ["PID Settings"], hiddenFields: [], paneOrder: [] },
+            }),
+        );
+
+        await loadWorkspaces(file, workspaceStore, onSwitchWorkspace, () => {
+            throw new Error("unexpected");
+        });
+
+        expect(globalThis.alert).toHaveBeenCalledWith(INVALID_WORKSPACE_MESSAGE);
+        expect(onSwitchWorkspace).not.toHaveBeenCalled();
+        expect(workspaceStore.workspaceGraphConfigs).toEqual([]);
+        expect(localStorage.getItem("bbv-hidden-groups")).toBeNull();
+    });
+
+    it("leaves the bounds of a field whose name is an Object property alone", async () => {
+        const workspaceStore = emptyStore();
+        const workspaces = [
+            null,
+            {
+                title: "X",
+                graphConfig: [{ label: "X", fields: [{ name: "constructor", curve: { MinMax: { min: 0, max: 5 } } }] }],
+            },
+        ];
+
+        await loadWorkspaces(
+            textFile(JSON.stringify({ version: 2, workspaces, chartUnits: KMH_M })),
+            workspaceStore,
+            vi.fn(),
+            () => MPH_FT,
+        );
+
+        expect(workspaceStore.workspaceGraphConfigs[1]?.graphConfig?.[0].fields[0].curve?.MinMax).toEqual({
+            min: 0,
+            max: 5,
+        });
     });
 
     it("reads a file without units as the old defaults, m/s and metres", async () => {
