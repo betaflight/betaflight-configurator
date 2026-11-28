@@ -524,12 +524,7 @@
                 </template>
                 <template #footer>
                     <div class="flex justify-end gap-2 w-full">
-                        <UButton
-                            :label="$t('presetsWarningDialogNoButton')"
-                            variant="outline"
-                            size="xs"
-                            @click="closeDynFiltersDialog"
-                        />
+                        <UButton :label="$t('cancel')" variant="outline" size="xs" @click="closeDynFiltersDialog" />
                         <UButton
                             :label="$t('presetsWarningDialogYesButton')"
                             size="xs"
@@ -542,22 +537,18 @@
 
         <!-- Fixed Bottom Toolbar -->
         <div class="content_toolbar toolbar_fixed_bottom">
-            <div class="flex gap-2">
-                <UButton
-                    :label="$t('escDshotDirectionDialog-StopWizard')"
-                    :disabled="buttonStates.stopDisabled"
-                    @click="stopMotors()"
-                    color="error"
-                    size="xs"
-                />
-                <UButton
-                    :label="$t('configurationButtonSave')"
-                    :disabled="buttonStates.saveDisabled"
-                    :loading="isSaving"
-                    @click="handleSave(true)"
-                    size="xs"
-                />
-            </div>
+            <UButton
+                :label="$t('escDshotDirectionDialog-StopWizard')"
+                :disabled="buttonStates.stopDisabled"
+                @click="stopMotors()"
+                color="error"
+            />
+            <UButton
+                :label="$t('saveAndReboot')"
+                :disabled="buttonStates.saveDisabled"
+                :loading="isSaving"
+                @click="handleSave(true)"
+            />
         </div>
     </BaseTab>
 </template>
@@ -1648,6 +1639,13 @@ const onSliderWheel = (index: number, event: WheelEvent) => {
     }
 
     event.preventDefault();
+
+    // Only a slider the user has selected reacts: a wheel turned while merely passing over
+    // a motor column must not spin that motor up.
+    const cell = event.currentTarget as HTMLElement | null;
+    if (!cell?.contains(document.activeElement)) {
+        return;
+    }
 
     // index -1 for master
     const step = 25;

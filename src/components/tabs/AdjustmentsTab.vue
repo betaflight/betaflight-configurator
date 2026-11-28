@@ -149,13 +149,7 @@
         </div>
 
         <div class="content_toolbar toolbar_fixed_bottom">
-            <UButton
-                :label="$t('adjustmentsSave')"
-                :disabled="!hasChanges"
-                :loading="isSaving"
-                size="xs"
-                @click="saveAdjustments"
-            />
+            <UButton :label="$t('save')" :disabled="!hasChanges" :loading="isSaving" @click="saveAdjustments" />
         </div>
     </BaseTab>
 </template>
@@ -171,6 +165,7 @@ import { useAdjustmentsState } from "@/composables/adjustments/useAdjustmentsSta
 import { useAdjustmentsData } from "@/composables/adjustments/useAdjustmentsData";
 import { useAdjustmentsSave } from "@/composables/adjustments/useAdjustmentsSave";
 import { useAdjustmentsPolling } from "@/composables/adjustments/useAdjustmentsPolling";
+import { registerTabSave } from "@/js/unsaved_changes";
 
 const { t } = useTranslation();
 const { adjustments, hasChanges, storeOriginals, showAllSlots, activeCount, visibleAdjustments } =
@@ -188,6 +183,7 @@ const {
     initializeAdjustments,
 } = useAdjustmentsData(adjustments, t);
 const { saveAdjustments, isSaving } = useAdjustmentsSave(adjustments, storeOriginals);
+registerTabSave(() => saveAdjustments());
 const { rcChannelData, startRcDataPolling } = useAdjustmentsPolling();
 
 onMounted(async () => {
