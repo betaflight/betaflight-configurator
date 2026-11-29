@@ -459,8 +459,8 @@ export class UsbDfuProtocol extends EventTarget {
         this.flashingMessage(i18n.getMessage(statusKey), this.options?.flashMessageTypes?.INVALID);
     }
 
-    closeDevice(): void {
-        this.transport
+    closeDevice(): Promise<void> {
+        return this.transport
             .close()
             .then(() => {
                 gui_log(i18n.getMessage("usbDeviceClosed"));
@@ -501,15 +501,16 @@ export class UsbDfuProtocol extends EventTarget {
         }
     }
 
-    releaseInterface(interfaceNumber: number): void {
-        this.transport
+    /** Releases the interface and closes the device; resolves once the close has settled, never rejects. */
+    releaseInterface(interfaceNumber: number): Promise<void> {
+        return this.transport
             .releaseInterface(interfaceNumber)
             .catch((error: unknown) => {
                 console.log(`${this.logHead} Could not release interface: ${interfaceNumber} (${error})`);
             })
-            .finally(() => {
+            .then(() => {
                 // releaseInterface does not work on some devices, so we close the device anyways
-                this.closeDevice();
+                return this.closeDevice();
             });
     }
 
@@ -1649,20 +1650,23 @@ export class UsbDfuProtocol extends EventTarget {
     cleanup(): void {
         const connectionStore = useConnectionStore();
         this._connecting = false;
-        this.releaseInterface(0);
 
-        connectionStore.connectLock = false;
+        // Hand the device back only once it is closed: a flash or connect started earlier could
+        // open it first, and the pending close would then close the new session's device.
+        void this.releaseInterface(0).then(() => {
+            connectionStore.connectLock = false;
 
-        // Return the flasher to idle on every outcome, success included: the load buttons were
-        // disabled when the flash started and only resetFlashingState re-enables them. The result
-        // message survives, as the tab persists it in lastFlashResultText.
-        this.options?.resetFlashingState?.();
+            // Return the flasher to idle on every outcome, success included: the load buttons were
+            // disabled when the flash started and only resetFlashingState re-enables them. The result
+            // message survives, as the tab persists it in lastFlashResultText.
+            this.options?.resetFlashingState?.();
 
-        const timeSpent = Date.now() - this.upload_time_start!;
+            const timeSpent = Date.now() - this.upload_time_start!;
 
-        console.log(`${this.logHead} Script finished after: ${timeSpent / 1000} seconds`);
+            console.log(`${this.logHead} Script finished after: ${timeSpent / 1000} seconds`);
 
-        this.callback?.();
+            this.callback?.();
+        });
     }
 }
 

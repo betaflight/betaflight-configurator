@@ -53,6 +53,7 @@ vi.mock("../../src/js/protocols/WebUsbDfuTransport", () => ({ default: class ext
 import { UsbDfuProtocol, type DfuConnectOptions, type DfuTransport } from "../../src/js/protocols/usbdfu";
 import { gui_log } from "../../src/js/gui_log";
 import { getOS, type OperatingSystem } from "../../src/js/utils/checkCompatibility";
+import { useConnectionStore } from "../../src/stores/connection";
 
 const { default: RealWebUsbDfuTransport } = await vi.importActual<
     typeof import("../../src/js/protocols/WebUsbDfuTransport")
@@ -218,16 +219,26 @@ describe("DFU open failure diagnostics", () => {
         expect(dfu._connecting).toBe(false);
     });
 
-    it("resets the flasher once after leaving DFU, so firmware can be loaded again", () => {
+    it("resets the flasher once after leaving DFU, so firmware can be loaded again", async () => {
         const { hooks } = recordFlasherHooks();
-        const dfu = createDfu(new FailingOpenTransport(accessDenied()), hooks);
+        const transport = new FailingOpenTransport(accessDenied());
+        const dfu = createDfu(transport, hooks);
+        useConnectionStore().connectLock = true;
         vi.spyOn(dfu, "clearStatus").mockImplementation((callback) => callback([]));
         vi.spyOn(dfu, "loadAddress").mockImplementation((_address, callback) => callback([]));
         vi.spyOn(dfu, "controlTransfer").mockImplementation((...args) => args[6]({ status: "ok" }));
 
         dfu.leave();
 
+        // Not before the device is closed, or a new flash could have its device closed under it.
+        expect(hooks.resetFlashingState).not.toHaveBeenCalled();
+        expect(useConnectionStore().connectLock).toBe(true);
+
+        await settle();
+
+        expect(transport.closeCount).toBe(1);
         expect(hooks.resetFlashingState).toHaveBeenCalledTimes(1);
+        expect(useConnectionStore().connectLock).toBe(false);
     });
 
     it("treats releaseInterface as a no-op when no device was ever opened", async () => {
