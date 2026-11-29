@@ -218,19 +218,16 @@ describe("DFU open failure diagnostics", () => {
         expect(dfu._connecting).toBe(false);
     });
 
-    it.each([
-        [false, 1],
-        [true, 0],
-    ])("leaving DFU with succeeded=%s resets the flasher %i time(s)", (succeeded, resets) => {
+    it("resets the flasher once after leaving DFU, so firmware can be loaded again", () => {
         const { hooks } = recordFlasherHooks();
         const dfu = createDfu(new FailingOpenTransport(accessDenied()), hooks);
         vi.spyOn(dfu, "clearStatus").mockImplementation((callback) => callback([]));
         vi.spyOn(dfu, "loadAddress").mockImplementation((_address, callback) => callback([]));
         vi.spyOn(dfu, "controlTransfer").mockImplementation((...args) => args[6]({ status: "ok" }));
 
-        dfu.leave(succeeded);
+        dfu.leave();
 
-        expect(hooks.resetFlashingState).toHaveBeenCalledTimes(resets);
+        expect(hooks.resetFlashingState).toHaveBeenCalledTimes(1);
     });
 
     it("treats releaseInterface as a no-op when no device was ever opened", async () => {

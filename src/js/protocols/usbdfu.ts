@@ -478,7 +478,7 @@ export class UsbDfuProtocol extends EventTarget {
                 await this.transport.claimInterface(interfaceNumber);
                 console.log(`${this.logHead} Claimed interface: ${interfaceNumber}`);
                 if (this.options!.exitDfu) {
-                    this.leave(true);
+                    this.leave();
                 } else {
                     this.upload_procedure(0);
                 }
@@ -1603,7 +1603,7 @@ export class UsbDfuProtocol extends EventTarget {
             this.showProgrammingNotification("programmingSuccessfulNotification");
 
             // proceed to next step
-            this.leave(true);
+            this.leave();
         } else {
             console.log(`${this.logHead} Programming: FAILED`);
             // update progress bar
@@ -1624,38 +1624,39 @@ export class UsbDfuProtocol extends EventTarget {
         }
     }
 
-    leave(succeeded = false): void {
+    leave(): void {
         // leave DFU
         const address = this.hex ? this.hex.data[0].address : 0x08000000;
 
         this.clearStatus(() => {
             // the program start address lies in the first target memory, maybe not the one
             // the verify step ended in
-            this.selectAltFor(address, () => this.exitFrom(address, succeeded));
+            this.selectAltFor(address, () => this.exitFrom(address));
         });
     }
 
     /** Leaves DFU from address: 'downloading' 0 bytes to it followed by a GETSTATUS triggers DFU exit on STM32. */
-    private exitFrom(address: number, succeeded: boolean): void {
+    private exitFrom(address: number): void {
         this.loadAddress(address, () => {
             this.controlTransfer("out", this.request.DNLOAD, 0, 0, 0, 0, () => {
                 this.controlTransfer("in", this.request.GETSTATUS, 0, 0, 6, 0, () => {
-                    this.cleanup(succeeded);
+                    this.cleanup();
                 });
             });
         });
     }
 
-    cleanup(succeeded = false): void {
+    cleanup(): void {
         const connectionStore = useConnectionStore();
         this._connecting = false;
         this.releaseInterface(0);
 
         connectionStore.connectLock = false;
 
-        if (!succeeded) {
-            this.options?.resetFlashingState?.();
-        }
+        // Return the flasher to idle on every outcome, success included: the load buttons were
+        // disabled when the flash started and only resetFlashingState re-enables them. The result
+        // message survives, as the tab persists it in lastFlashResultText.
+        this.options?.resetFlashingState?.();
 
         const timeSpent = Date.now() - this.upload_time_start!;
 

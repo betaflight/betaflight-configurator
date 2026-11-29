@@ -26,6 +26,8 @@ describe("webstm32 lifecycle", () => {
     it("finishes a flash through the serial disconnect callback", async () => {
         const done = vi.fn();
         STM32.callback = done;
+        const resetFlashingState = vi.fn();
+        STM32.serialOptions = { resetFlashingState };
         endFlashing.mockClear();
 
         STM32.upload_procedure(99);
@@ -33,6 +35,8 @@ describe("webstm32 lifecycle", () => {
 
         expect(serial.disconnect).toHaveBeenCalledTimes(1);
         expect(endFlashing).toHaveBeenCalledTimes(1);
+        // The flasher returns to idle so the next firmware can be loaded and flashed.
+        expect(resetFlashingState).toHaveBeenCalledTimes(1);
     });
 
     it("resets the flasher tab when the user rejects a board mismatch", () => {
