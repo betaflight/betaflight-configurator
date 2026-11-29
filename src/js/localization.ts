@@ -183,7 +183,7 @@ const i18n: I18n = {
                     // resolved the code to one we ship, so only that one needs loading; the
                     // pt/pt-BR pairing is handled by `fallbackLng` below.
                     load: "currentOnly",
-                    debug: true,
+                    debug: false,
                     ns: ["messages"],
                     defaultNS: ["messages"],
                     fallbackLng: languageFallback,
