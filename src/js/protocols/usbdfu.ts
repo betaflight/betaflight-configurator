@@ -51,6 +51,9 @@ import type { UsbInterfaceDescriptor } from "./UsbDfuDescriptors";
 // Error constant used when an already-authorized DFU device isn't found
 export const DFU_AUTH_REQUIRED = "DFU_AUTH_REQUIRED";
 
+/** Longest a new session waits for the previous session's device close before going ahead anyway. */
+const CLEANUP_WAIT_TIMEOUT_MS = 3000;
+
 export class DFUAuthRequiredError extends Error {
     readonly code = DFU_AUTH_REQUIRED;
 
@@ -226,6 +229,8 @@ export class UsbDfuProtocol extends EventTarget {
     hex: ParsedHex | null = null;
     verify_hex: number[][] = [];
     _connecting = false;
+    /** The previous session's interface release and device close; a new session waits for it. */
+    private pendingCleanup: Promise<void> = Promise.resolve();
 
     bareBoard?: string;
     // Set by connect() before any flashing step reads them.
@@ -357,6 +362,17 @@ export class UsbDfuProtocol extends EventTarget {
             return;
         }
         this._connecting = true;
+
+        // Don't open the device while the previous session is still closing it, or that close would
+        // land on this session's device. Bounded, so a close that never settles can't wedge DFU.
+        let waitTimer: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([
+            this.pendingCleanup,
+            new Promise<void>((resolve) => {
+                waitTimer = setTimeout(resolve, CLEANUP_WAIT_TIMEOUT_MS);
+            }),
+        ]);
+        clearTimeout(waitTimer);
 
         this.hex = hex;
         this.bareBoard = options?.bareBoard;
@@ -1651,21 +1667,25 @@ export class UsbDfuProtocol extends EventTarget {
         const connectionStore = useConnectionStore();
         this._connecting = false;
 
-        // Hand the device back only once it is closed: a flash or connect started earlier could
-        // open it first, and the pending close would then close the new session's device.
-        void this.releaseInterface(0).then(() => {
+        // Capture this session's hooks: a new connect() may replace them before the close settles.
+        const { options, callback, upload_time_start: startTime } = this;
+
+        // Hand the flasher back only once the device is closed, so a flash started from the
+        // re-enabled UI cannot have its freshly opened device closed under it (connect() also
+        // waits on pendingCleanup).
+        this.pendingCleanup = this.releaseInterface(0).then(() => {
             connectionStore.connectLock = false;
 
             // Return the flasher to idle on every outcome, success included: the load buttons were
             // disabled when the flash started and only resetFlashingState re-enables them. The result
             // message survives, as the tab persists it in lastFlashResultText.
-            this.options?.resetFlashingState?.();
+            options?.resetFlashingState?.();
 
-            const timeSpent = Date.now() - this.upload_time_start!;
+            const timeSpent = Date.now() - startTime!;
 
             console.log(`${this.logHead} Script finished after: ${timeSpent / 1000} seconds`);
 
-            this.callback?.();
+            callback?.();
         });
     }
 }

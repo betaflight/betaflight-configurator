@@ -219,26 +219,108 @@ describe("DFU open failure diagnostics", () => {
         expect(dfu._connecting).toBe(false);
     });
 
-    it("resets the flasher once after leaving DFU, so firmware can be loaded again", async () => {
-        const { hooks } = recordFlasherHooks();
+    function deferred() {
+        let resolve!: () => void;
+        const promise = new Promise<void>((r) => {
+            resolve = r;
+        });
+        return { promise, resolve };
+    }
+
+    /** Transport whose release and close stay pending until the test settles them. */
+    function deferredTeardownTransport() {
         const transport = new FailingOpenTransport(accessDenied());
-        const dfu = createDfu(transport, hooks);
-        useConnectionStore().connectLock = true;
+        const release = deferred();
+        const close = deferred();
+        vi.spyOn(transport, "releaseInterface").mockReturnValue(release.promise);
+        vi.spyOn(transport, "close").mockImplementation(() => {
+            transport.closeCount++;
+            return close.promise;
+        });
+        return { transport, release, close };
+    }
+
+    function stubLeave(dfu: UsbDfuProtocol): void {
         vi.spyOn(dfu, "clearStatus").mockImplementation((callback) => callback([]));
         vi.spyOn(dfu, "loadAddress").mockImplementation((_address, callback) => callback([]));
         vi.spyOn(dfu, "controlTransfer").mockImplementation((...args) => args[6]({ status: "ok" }));
+    }
+
+    it("resets the flasher once after leaving DFU, but only once the device is closed", async () => {
+        const { hooks } = recordFlasherHooks();
+        const { transport, release, close } = deferredTeardownTransport();
+        const dfu = createDfu(transport, hooks);
+        useConnectionStore().connectLock = true;
+        stubLeave(dfu);
 
         dfu.leave();
+        release.resolve();
+        await settle();
 
-        // Not before the device is closed, or a new flash could have its device closed under it.
+        // Released and closing, but not closed: a flash started now would have its device closed.
+        expect(transport.closeCount).toBe(1);
         expect(hooks.resetFlashingState).not.toHaveBeenCalled();
         expect(useConnectionStore().connectLock).toBe(true);
 
+        close.resolve();
         await settle();
 
-        expect(transport.closeCount).toBe(1);
         expect(hooks.resetFlashingState).toHaveBeenCalledTimes(1);
         expect(useConnectionStore().connectLock).toBe(false);
+    });
+
+    it("holds a new session until the previous one has closed the device, and resets the previous session", async () => {
+        const first = recordFlasherHooks();
+        const second = recordFlasherHooks();
+        const { transport, release, close } = deferredTeardownTransport();
+        const dfu = createDfu(transport, first.hooks);
+        const getDevices = vi.spyOn(dfu, "getDevices").mockResolvedValue([]);
+        stubLeave(dfu);
+
+        dfu.leave();
+        const connecting = dfu.connect("usb_next", null, { ...second.hooks, flashMessageTypes });
+        release.resolve();
+        await settle();
+
+        expect(getDevices).not.toHaveBeenCalled();
+
+        close.resolve();
+        await connecting;
+
+        // The first session's continuation used its own hooks, not the ones connect() installed.
+        expect(first.hooks.resetFlashingState).toHaveBeenCalledTimes(1);
+        expect(getDevices).toHaveBeenCalledTimes(1);
+    });
+
+    it("goes ahead when the previous close hangs, and the late close still resets the previous session", async () => {
+        vi.useFakeTimers();
+        try {
+            const first = recordFlasherHooks();
+            const second = recordFlasherHooks();
+            const { transport, release, close } = deferredTeardownTransport();
+            const dfu = createDfu(transport, first.hooks);
+            const getDevices = vi.spyOn(dfu, "getDevices").mockResolvedValue([]);
+            stubLeave(dfu);
+
+            dfu.leave();
+            release.resolve();
+            const connecting = dfu.connect("usb_next", null, { ...second.hooks, flashMessageTypes });
+            await vi.advanceTimersByTimeAsync(3000);
+            await connecting;
+
+            // The hung close no longer blocks DFU; the new session ran (and found no device).
+            expect(getDevices).toHaveBeenCalledTimes(1);
+            expect(second.hooks.resetFlashingState).toHaveBeenCalledTimes(1);
+
+            close.resolve();
+            await settle();
+
+            // The late continuation resets its own session, not the one connect() installed since.
+            expect(first.hooks.resetFlashingState).toHaveBeenCalledTimes(1);
+            expect(second.hooks.resetFlashingState).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("treats releaseInterface as a no-op when no device was ever opened", async () => {
