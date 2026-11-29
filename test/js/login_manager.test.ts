@@ -1,4 +1,25 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+/*
+ * This file is part of Betaflight.
+ *
+ * Betaflight is free software. You can redistribute this software
+ * and/or modify this software under the terms of the GNU General
+ * Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * Betaflight is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public
+ * License along with this software.
+ *
+ * If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
 // --- Mocks (must be declared before the module under test is imported) ---
@@ -31,8 +52,8 @@ function seedSession() {
 }
 
 describe("LoginManager.deleteAccount", () => {
-    let onLogout;
-    let unsubscribe;
+    let onLogout: Mock<() => void>;
+    let unsubscribe: (() => void) | undefined;
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -49,9 +70,9 @@ describe("LoginManager.deleteAccount", () => {
     it("clears the session and notifies logout once the account is deleted", async () => {
         const deleteAccount = vi.spyOn(loginManager.getUserApi(), "deleteAccount").mockResolvedValue(undefined);
 
-        await loginManager.deleteAccount();
+        await loginManager.deleteAccount("pilot@example.com");
 
-        expect(deleteAccount).toHaveBeenCalledTimes(1);
+        expect(deleteAccount).toHaveBeenCalledWith("pilot@example.com");
         expect(localStorage.getItem("userToken")).toBeNull();
         expect(localStorage.getItem("accessToken")).toBeNull();
         expect(loginManager._loginApi._userToken).toBeNull();
@@ -65,7 +86,7 @@ describe("LoginManager.deleteAccount", () => {
     it("rethrows and leaves the session intact when the API fails", async () => {
         vi.spyOn(loginManager.getUserApi(), "deleteAccount").mockRejectedValue(new Error("server error"));
 
-        await expect(loginManager.deleteAccount()).rejects.toThrow("server error");
+        await expect(loginManager.deleteAccount("pilot@example.com")).rejects.toThrow("server error");
 
         expect(localStorage.getItem("userToken")).not.toBeNull();
         expect(localStorage.getItem("accessToken")).not.toBeNull();
