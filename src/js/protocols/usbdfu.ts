@@ -51,9 +51,6 @@ import type { UsbInterfaceDescriptor } from "./UsbDfuDescriptors";
 // Error constant used when an already-authorized DFU device isn't found
 export const DFU_AUTH_REQUIRED = "DFU_AUTH_REQUIRED";
 
-/** Longest a new session waits for the previous session's device close before going ahead anyway. */
-const CLEANUP_WAIT_TIMEOUT_MS = 3000;
-
 export class DFUAuthRequiredError extends Error {
     readonly code = DFU_AUTH_REQUIRED;
 
@@ -229,8 +226,6 @@ export class UsbDfuProtocol extends EventTarget {
     hex: ParsedHex | null = null;
     verify_hex: number[][] = [];
     _connecting = false;
-    /** The previous session's interface release and device close; a new session waits for it. */
-    private pendingCleanup: Promise<void> = Promise.resolve();
 
     bareBoard?: string;
     // Set by connect() before any flashing step reads them.
@@ -363,17 +358,6 @@ export class UsbDfuProtocol extends EventTarget {
         }
         this._connecting = true;
 
-        // Don't open the device while the previous session is still closing it, or that close would
-        // land on this session's device. Bounded, so a close that never settles can't wedge DFU.
-        let waitTimer: ReturnType<typeof setTimeout> | undefined;
-        await Promise.race([
-            this.pendingCleanup,
-            new Promise<void>((resolve) => {
-                waitTimer = setTimeout(resolve, CLEANUP_WAIT_TIMEOUT_MS);
-            }),
-        ]);
-        clearTimeout(waitTimer);
-
         this.hex = hex;
         this.bareBoard = options?.bareBoard;
         this.callback = callback;
@@ -475,8 +459,8 @@ export class UsbDfuProtocol extends EventTarget {
         this.flashingMessage(i18n.getMessage(statusKey), this.options?.flashMessageTypes?.INVALID);
     }
 
-    closeDevice(): Promise<void> {
-        return this.transport
+    closeDevice(): void {
+        this.transport
             .close()
             .then(() => {
                 gui_log(i18n.getMessage("usbDeviceClosed"));
@@ -494,7 +478,7 @@ export class UsbDfuProtocol extends EventTarget {
                 await this.transport.claimInterface(interfaceNumber);
                 console.log(`${this.logHead} Claimed interface: ${interfaceNumber}`);
                 if (this.options!.exitDfu) {
-                    this.leave();
+                    this.leave(true);
                 } else {
                     this.upload_procedure(0);
                 }
@@ -517,16 +501,15 @@ export class UsbDfuProtocol extends EventTarget {
         }
     }
 
-    /** Releases the interface and closes the device; resolves once the close has settled, never rejects. */
-    releaseInterface(interfaceNumber: number): Promise<void> {
-        return this.transport
+    releaseInterface(interfaceNumber: number): void {
+        this.transport
             .releaseInterface(interfaceNumber)
             .catch((error: unknown) => {
                 console.log(`${this.logHead} Could not release interface: ${interfaceNumber} (${error})`);
             })
-            .then(() => {
+            .finally(() => {
                 // releaseInterface does not work on some devices, so we close the device anyways
-                return this.closeDevice();
+                this.closeDevice();
             });
     }
 
@@ -1620,7 +1603,7 @@ export class UsbDfuProtocol extends EventTarget {
             this.showProgrammingNotification("programmingSuccessfulNotification");
 
             // proceed to next step
-            this.leave();
+            this.leave(true);
         } else {
             console.log(`${this.logHead} Programming: FAILED`);
             // update progress bar
@@ -1641,52 +1624,44 @@ export class UsbDfuProtocol extends EventTarget {
         }
     }
 
-    leave(): void {
+    leave(succeeded = false): void {
         // leave DFU
         const address = this.hex ? this.hex.data[0].address : 0x08000000;
 
         this.clearStatus(() => {
             // the program start address lies in the first target memory, maybe not the one
             // the verify step ended in
-            this.selectAltFor(address, () => this.exitFrom(address));
+            this.selectAltFor(address, () => this.exitFrom(address, succeeded));
         });
     }
 
     /** Leaves DFU from address: 'downloading' 0 bytes to it followed by a GETSTATUS triggers DFU exit on STM32. */
-    private exitFrom(address: number): void {
+    private exitFrom(address: number, succeeded: boolean): void {
         this.loadAddress(address, () => {
             this.controlTransfer("out", this.request.DNLOAD, 0, 0, 0, 0, () => {
                 this.controlTransfer("in", this.request.GETSTATUS, 0, 0, 6, 0, () => {
-                    this.cleanup();
+                    this.cleanup(succeeded);
                 });
             });
         });
     }
 
-    cleanup(): void {
+    cleanup(succeeded = false): void {
         const connectionStore = useConnectionStore();
         this._connecting = false;
+        this.releaseInterface(0);
 
-        // Capture this session's hooks: a new connect() may replace them before the close settles.
-        const { options, callback, upload_time_start: startTime } = this;
+        connectionStore.connectLock = false;
 
-        // Hand the flasher back only once the device is closed, so a flash started from the
-        // re-enabled UI cannot have its freshly opened device closed under it (connect() also
-        // waits on pendingCleanup).
-        this.pendingCleanup = this.releaseInterface(0).then(() => {
-            connectionStore.connectLock = false;
+        if (!succeeded) {
+            this.options?.resetFlashingState?.();
+        }
 
-            // Return the flasher to idle on every outcome, success included: the load buttons were
-            // disabled when the flash started and only resetFlashingState re-enables them. The result
-            // message survives, as the tab persists it in lastFlashResultText.
-            options?.resetFlashingState?.();
+        const timeSpent = Date.now() - this.upload_time_start!;
 
-            const timeSpent = Date.now() - startTime!;
+        console.log(`${this.logHead} Script finished after: ${timeSpent / 1000} seconds`);
 
-            console.log(`${this.logHead} Script finished after: ${timeSpent / 1000} seconds`);
-
-            callback?.();
-        });
+        this.callback?.();
     }
 }
 

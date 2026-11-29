@@ -1125,8 +1125,6 @@ class STM32Protocol {
         connectionStore.connectLock = false;
         // Flash complete — leave FLASHING so normal connect/reboot resume.
         getConnectionState().endFlashing();
-        // Return the flasher to idle so firmware can be loaded and flashed again.
-        this.serialOptions?.resetFlashingState?.();
 
         // handle timing
         const timeSpent = Date.now() - this.upload_time_start;
