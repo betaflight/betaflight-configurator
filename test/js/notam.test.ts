@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     classifyFromQcode,
     getNotamStatus,
@@ -8,7 +8,7 @@ import {
     kmToNm,
 } from "../../src/js/notam/index";
 import { extractNotam } from "../../src/js/notam/faa";
-import { normalise as normaliseOpenAip, formatAlt } from "../../src/js/notam/openaip";
+import { normalise as normaliseOpenAip, formatAlt, fetchFromOpenAip } from "../../src/js/notam/openaip";
 
 describe("classifyFromQcode", () => {
     it("returns NOTAM for null or empty", () => {
@@ -219,21 +219,33 @@ describe("FAA extractNotam", () => {
     });
 });
 
+// OpenAIP v2 enums: unit 0 m, 1 ft, 6 FL; referenceDatum 0 GND, 1 MSL, 2 STD;
+// type 1 Restricted, 2 Danger, 3 Prohibited, 4 CTR, 7 TMA, 10 FIR, 14 MATZ, 18 Warning.
 describe("OpenAIP formatAlt", () => {
     it("formats flight level", () => {
-        expect(formatAlt({ value: 100, unit: 6 })).toBe("FL100");
+        expect(formatAlt({ value: 100, unit: 6, referenceDatum: 2 })).toBe("FL100");
     });
 
-    it("formats surface", () => {
-        expect(formatAlt({ value: 0, unit: 1, referenceDatum: 2 })).toBe("SFC");
+    it("formats ground level as surface", () => {
+        expect(formatAlt({ value: 0, unit: 1, referenceDatum: 0 })).toBe("SFC");
+        expect(formatAlt({ value: 0, unit: 0, referenceDatum: 0 })).toBe("SFC");
     });
 
     it("formats feet MSL", () => {
         expect(formatAlt({ value: 3000, unit: 1, referenceDatum: 1 })).toBe("3000ft MSL");
     });
 
-    it("formats feet AGL", () => {
-        expect(formatAlt({ value: 500, unit: 1, referenceDatum: 2 })).toBe("500ft AGL");
+    it("formats feet above ground", () => {
+        expect(formatAlt({ value: 500, unit: 1, referenceDatum: 0 })).toBe("500ft AGL");
+    });
+
+    it("formats metres", () => {
+        expect(formatAlt({ value: 150, unit: 0, referenceDatum: 0 })).toBe("150m AGL");
+        expect(formatAlt({ value: 900, unit: 0, referenceDatum: 1 })).toBe("900m MSL");
+    });
+
+    it("does not label a standard pressure limit as above ground", () => {
+        expect(formatAlt({ value: 0, unit: 1, referenceDatum: 2 })).toBe("0ft STD");
     });
 
     it("returns null for null input", () => {
@@ -245,31 +257,88 @@ describe("OpenAIP normalise", () => {
     it("maps a restricted airspace feature to a NotamItem", () => {
         const raw = {
             _id: "abc123",
-            type: 2,
+            type: 1,
             name: "Restricted Area R-99",
             country: "US",
-            lowerLimit: { value: 0, unit: 1, referenceDatum: 2 },
+            lowerLimit: { value: 0, unit: 1, referenceDatum: 0 },
             upperLimit: { value: 3000, unit: 1, referenceDatum: 1 },
         };
         const item = normaliseOpenAip(raw);
         expect(item.id).toBe("abc123");
         expect(item.type).toBe("SUA");
         expect(item.location).toBe("US — Restricted Area R-99");
+        expect(item.body).toBe("Restricted: Restricted Area R-99");
         expect(item.isPermanent).toBe(true);
         expect(item.lowerAlt).toBe("SFC");
         expect(item.upperAlt).toBe("3000ft MSL");
         expect(item.source).toBe("openaip");
     });
 
+    it.each([
+        [1, "Restricted"],
+        [2, "Danger"],
+        [3, "Prohibited"],
+        [4, "CTR"],
+        [7, "TMA"],
+        [14, "MATZ"],
+        [18, "Warning"],
+    ])("labels type %i as %s", (type, label) => {
+        expect(normaliseOpenAip({ type, name: "X" }).body).toBe(`${label}: X`);
+    });
+
     it("uses name as id when _id is absent", () => {
-        const raw = { type: 3, name: "Danger Area D-7" };
+        const raw = { type: 2, name: "Danger Area D-7" };
         const item = normaliseOpenAip(raw);
         expect(item.id).toBe("Danger Area D-7");
     });
 
     it("returns null start and end times (permanent airspace)", () => {
-        const item = normaliseOpenAip({ type: 4, name: "P-1" });
+        const item = normaliseOpenAip({ type: 3, name: "P-1" });
         expect(item.startTime).toBeNull();
         expect(item.endTime).toBeNull();
+    });
+});
+
+describe("OpenAIP fetchFromOpenAip", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    function stubFetch(items: unknown[]) {
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items }) });
+        vi.stubGlobal("fetch", fetchMock);
+        return fetchMock;
+    }
+
+    function requestedUrl(fetchMock: ReturnType<typeof vi.fn>): URL {
+        return new URL(fetchMock.mock.calls[0][0]);
+    }
+
+    it("sends the search radius in metres", async () => {
+        const fetchMock = stubFetch([]);
+        await fetchFromOpenAip(52.1, 5.1, 5, "key");
+        expect(requestedUrl(fetchMock).searchParams.get("dist")).toBe("9260");
+    });
+
+    it("caps the search radius at the API maximum of 200 km", async () => {
+        const fetchMock = stubFetch([]);
+        await fetchFromOpenAip(52.1, 5.1, 500, "key");
+        expect(requestedUrl(fetchMock).searchParams.get("dist")).toBe("200000");
+    });
+
+    it("requests only the relevant airspace types", async () => {
+        const fetchMock = stubFetch([]);
+        await fetchFromOpenAip(52.1, 5.1, 5, "key");
+        expect(requestedUrl(fetchMock).searchParams.getAll("type")).toEqual(["1", "2", "3", "4", "7", "14", "18"]);
+    });
+
+    it("drops airspace types that are not relevant", async () => {
+        stubFetch([
+            { _id: "fir", type: 10, name: "Amsterdam FIR" },
+            { _id: "r", type: 1, name: "EHR-1" },
+            { _id: "other", type: 0, name: "Other" },
+        ]);
+        const items = await fetchFromOpenAip(52.1, 5.1, 5, "key");
+        expect(items.map((item) => item.id)).toEqual(["r"]);
     });
 });

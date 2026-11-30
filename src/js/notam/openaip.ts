@@ -55,30 +55,41 @@ export interface OpenAipAirspace {
 
 const BASE_URL = "https://api.core.openaip.net/api/airspaces";
 
-// OpenAIP airspace type codes that correspond to SUAs / restricted areas.
-// https://docs.openaip.net/#tag/Airspaces/operation/getAirspace
-const SUA_TYPES = new Set([
-    2, // Restricted
-    3, // Danger
-    4, // Prohibited
-    5, // CTR
-    10, // TMA
-    14, // MOA (Military Operations Area)
-    28, // Warning
-]);
-
+// OpenAIP v2 airspace type codes (0 Other, 1 Restricted, 2 Danger, 3 Prohibited, 4 CTR, 5 TMZ,
+// 6 RMZ, 7 TMA, 8 TRA, 9 TSA, 10 FIR, ... 14 MATZ, ... 18 Warning area, ...). The API docs at
+// https://docs.openaip.net/ only render in a browser; the same values are used by independent
+// clients, e.g. https://github.com/vicb/flyXC/blob/master/libs/common/src/lib/airspaces.ts
+// Only the types relevant to a drone pre-flight check are requested and labelled.
 const TYPE_LABELS: Record<number, string | undefined> = {
-    2: "Restricted",
-    3: "Danger",
-    4: "Prohibited",
-    5: "CTR",
-    10: "TMA",
-    14: "MOA",
-    28: "Warning",
+    1: "Restricted",
+    2: "Danger",
+    3: "Prohibited",
+    4: "CTR",
+    7: "TMA",
+    14: "MATZ",
+    18: "Warning",
 };
 
-const UNIT_LABELS: Record<number, string | undefined> = { 1: "ft", 2: "m", 6: "FL" };
-const REF_LABELS: Record<number, string | undefined> = { 1: " MSL", 2: " AGL" };
+const SUA_TYPES = new Set(Object.keys(TYPE_LABELS).map(Number));
+
+// Altitude limit enums: unit 0 m, 1 ft, 6 FL; referenceDatum 0 GND, 1 MSL, 2 STD.
+const UNIT_METER = 0;
+const UNIT_FEET = 1;
+const UNIT_FLIGHT_LEVEL = 6;
+const DATUM_GND = 0;
+const DATUM_MSL = 1;
+const DATUM_STD = 2;
+
+const UNIT_LABELS: Record<number, string | undefined> = { [UNIT_METER]: "m", [UNIT_FEET]: "ft" };
+const REF_LABELS: Record<number, string | undefined> = {
+    [DATUM_GND]: " AGL",
+    [DATUM_MSL]: " MSL",
+    [DATUM_STD]: " STD",
+};
+
+// The API's proximity search takes `dist` in metres and rejects values above 200 km.
+const MIN_DIST_M = 1_000;
+const MAX_DIST_M = 200_000;
 
 /**
  * Format an OpenAIP altitude object into a readable string.
@@ -87,12 +98,12 @@ export function formatAlt(alt: OpenAipAltitude | null | undefined): string | nul
     if (!alt) {
         return null;
     }
-    const unit = UNIT_LABELS[alt.unit] ?? "";
-    const ref = (alt.referenceDatum === undefined ? undefined : REF_LABELS[alt.referenceDatum]) ?? "";
-    if (unit === "FL") {
+    if (alt.unit === UNIT_FLIGHT_LEVEL) {
         return `FL${alt.value}`;
     }
-    if (alt.value === 0 && alt.referenceDatum === 2) {
+    const unit = UNIT_LABELS[alt.unit] ?? "";
+    const ref = (alt.referenceDatum === undefined ? undefined : REF_LABELS[alt.referenceDatum]) ?? "";
+    if (alt.value === 0 && alt.referenceDatum === DATUM_GND) {
         return "SFC";
     }
     return `${alt.value}${unit}${ref}`;
@@ -124,7 +135,7 @@ export function normalise(raw: OpenAipAirspace): NotamItem {
 
 /**
  * Fetch airspace data from OpenAIP for a given location.
- * @param radiusNm  search radius in nautical miles (converted to km for API)
+ * @param radiusNm  search radius in nautical miles (converted to metres for the API, capped at 200 km)
  */
 export async function fetchFromOpenAip(
     lat: number,
@@ -137,15 +148,18 @@ export async function fetchFromOpenAip(
     }
     const trimmedApiKey = apiKey.trim();
 
-    const radiusKm = nmToKm(radiusNm);
+    const radiusM = Math.min(MAX_DIST_M, Math.max(MIN_DIST_M, Math.round(nmToKm(radiusNm) * 1000)));
 
-    // OpenAIP accepts a geometry parameter as GeoJSON or simple lat/lon + distance.
-    // We use the pos (lat,lon) + dist (km) query pattern.
+    // Filter by type on the server too, so large airspaces (FIR, UIR, ...) don't use up the
+    // page limit before the nearby restricted areas are returned.
     const params = new URLSearchParams({
         pos: `${lat.toFixed(4)},${lon.toFixed(4)}`,
-        dist: String(Math.max(1, Math.round(radiusKm))),
+        dist: String(radiusM),
         limit: "100",
     });
+    for (const type of SUA_TYPES) {
+        params.append("type", String(type));
+    }
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15_000);
