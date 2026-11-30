@@ -24,7 +24,8 @@
  *
  * Coordinates are GeoJSON order: [longitude, latitude]. Rings are treated as planar in
  * degrees, which is accurate enough for airspace-sized polygons away from the poles.
- * Polygons crossing the antimeridian are not handled.
+ * Longitudes are taken relative to the point and wrapped to ±180°, so polygons on the other
+ * side of the antimeridian, or crossing it, are handled.
  */
 
 export type Position = number[];
@@ -42,13 +43,20 @@ export interface MultiPolygonGeometry {
 
 export type AreaGeometry = PolygonGeometry | MultiPolygonGeometry;
 
-/** Even-odd ray casting test of one ring. */
+/** Longitude of a vertex relative to the point, wrapped to [-180, 180). */
+function relativeLon(vertexLon: number, lon: number): number {
+    return ((((vertexLon - lon + 180) % 360) + 360) % 360) - 180;
+}
+
+/** Even-odd ray casting test of one ring, with the point at the origin of relative longitudes. */
 function ringContains(ring: Ring, lon: number, lat: number): boolean {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, yi] = ring[i];
-        const [xj, yj] = ring[j];
-        if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+        const xi = relativeLon(ring[i][0], lon);
+        const yi = ring[i][1];
+        const xj = relativeLon(ring[j][0], lon);
+        const yj = ring[j][1];
+        if (yi > lat !== yj > lat && 0 < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
             inside = !inside;
         }
     }
@@ -75,6 +83,54 @@ export function geometryContains(geometry: unknown, lat: number, lon: number): b
         return polygonContains(geometry.coordinates, lon, lat);
     }
     return geometry.coordinates.some((polygon) => polygonContains(polygon, lon, lat));
+}
+
+const METERS_PER_DEGREE = 111_320;
+
+/** Distance in metres from the origin to segment a-b, with points already projected to metres. */
+function segmentDistance(ax: number, ay: number, bx: number, by: number): number {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, -(ax * dx + ay * dy) / lengthSquared));
+    return Math.hypot(ax + t * dx, ay + t * dy);
+}
+
+/**
+ * Distance in metres from the point to the nearest edge of the geometry, or 0 when the point is
+ * inside it. Uses an equirectangular projection around the point, accurate to a few percent within
+ * a few hundred kilometres.
+ * @returns null when the geometry is missing, malformed or not an area.
+ */
+export function geometryDistance(geometry: unknown, lat: number, lon: number): number | null {
+    const inside = geometryContains(geometry, lat, lon);
+    if (inside === null) {
+        return null;
+    }
+    if (inside) {
+        return 0;
+    }
+    const area = geometry as AreaGeometry;
+    const polygons = area.type === "Polygon" ? [area.coordinates] : area.coordinates;
+    const xScale = METERS_PER_DEGREE * Math.cos((lat * Math.PI) / 180);
+    let best = Infinity;
+    for (const ring of polygons.flat()) {
+        // Like ringContains, join the last position to the first, so unclosed rings are measured too.
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const [lon1, lat1] = ring[j];
+            const [lon2, lat2] = ring[i];
+            best = Math.min(
+                best,
+                segmentDistance(
+                    relativeLon(lon1, lon) * xScale,
+                    (lat1 - lat) * METERS_PER_DEGREE,
+                    relativeLon(lon2, lon) * xScale,
+                    (lat2 - lat) * METERS_PER_DEGREE,
+                ),
+            );
+        }
+    }
+    return best;
 }
 
 function isPosition(value: unknown): value is Position {

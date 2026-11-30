@@ -764,6 +764,20 @@
                                             @change="onNotamSettingChange"
                                         />
                                     </div>
+                                    <div v-if="notamProvider === 'openaip'" class="notam-setting-row">
+                                        <label class="notam-setting-label" for="openaip-countries">{{
+                                            $t("preflightOpenAipCountries")
+                                        }}</label>
+                                        <input
+                                            id="openaip-countries"
+                                            v-model="preflight.notamSettings.openAipCountries"
+                                            type="text"
+                                            class="notam-setting-input"
+                                            :placeholder="$t('preflightOpenAipCountriesPlaceholder')"
+                                            :title="$t('preflightOpenAipCountriesHelp')"
+                                            @change="onNotamSettingChange"
+                                        />
+                                    </div>
                                     <div class="notam-setting-row">
                                         <label class="notam-setting-label">{{ $t("preflightNotamRadius") }}</label>
                                         <div class="notam-radius-group">
@@ -800,7 +814,14 @@
 
                             <!-- Privacy note -->
                             <p v-if="notamProvider" class="notam-privacy-note">
-                                <em class="fas fa-info-circle"></em> {{ $t("preflightNotamPrivacyNote") }}
+                                <em class="fas fa-info-circle"></em>
+                                {{
+                                    $t(
+                                        notamProvider === "openaip"
+                                            ? "preflightNotamPrivacyNoteOpenAip"
+                                            : "preflightNotamPrivacyNote",
+                                    )
+                                }}
                             </p>
 
                             <!-- NOTAM data panel -->

@@ -27,6 +27,7 @@ import { IP_GEOLOCATION_CONSENT_KEY, hasIpGeolocationConsent } from "../js/utils
 import { sortNotams, kmToNm, type NotamItem } from "../js/notam/index";
 import { fetchFromFaa } from "../js/notam/faa";
 import { fetchFromOpenAip } from "../js/notam/openaip";
+import { parseCountryCodes } from "../js/notam/countries";
 import {
     OBSTACLE_RADIUS_M,
     fetchObstacleElements,
@@ -135,6 +136,7 @@ const NOTAM_OPENAIP_API_KEY = "preflight_notam_openaip_api_key";
 const NOTAM_RADIUS_KEY = "preflight_notam_radius";
 const NOTAM_RADIUS_UNIT_KEY = "preflight_notam_radius_unit";
 const MAX_FLIGHT_HEIGHT_KEY = "preflight_max_flight_height";
+const OPENAIP_COUNTRIES_KEY = "preflight_openaip_countries";
 /** Default planned maximum height above ground, in metres: the common 120 m / 400 ft drone limit. */
 const DEFAULT_MAX_FLIGHT_HEIGHT = 120;
 const MAX_SAVED_LOCATIONS = 5;
@@ -528,6 +530,8 @@ const notamSettings = reactive({
     provider: null as string | null,
     faaApiKey: "",
     openAipApiKey: "",
+    /** Extra OpenAIP country codes, e.g. "CH, AT", fetched in addition to the countries near the location. */
+    openAipCountries: "",
     radius: 25,
     radiusUnit: "NM" as "NM" | "km",
     /** Planned maximum height above ground, in metres. */
@@ -559,10 +563,12 @@ function loadNotamSettings() {
         NOTAM_RADIUS_KEY,
         NOTAM_RADIUS_UNIT_KEY,
         MAX_FLIGHT_HEIGHT_KEY,
+        OPENAIP_COUNTRIES_KEY,
     ]);
     notamSettings.provider = stored[NOTAM_PROVIDER_KEY] ?? null;
     notamSettings.faaApiKey = stored[NOTAM_FAA_API_KEY] ?? "";
     notamSettings.openAipApiKey = stored[NOTAM_OPENAIP_API_KEY] ?? "";
+    notamSettings.openAipCountries = stored[OPENAIP_COUNTRIES_KEY] ?? "";
     const radius = Number(stored[NOTAM_RADIUS_KEY]);
     notamSettings.radius = Number.isFinite(radius) && radius > 0 ? radius : 25;
     notamSettings.radiusUnit = stored[NOTAM_RADIUS_UNIT_KEY] === "km" ? "km" : "NM";
@@ -575,6 +581,7 @@ function persistNotamSettings() {
     obj[NOTAM_PROVIDER_KEY] = notamSettings.provider;
     obj[NOTAM_FAA_API_KEY] = notamSettings.faaApiKey;
     obj[NOTAM_OPENAIP_API_KEY] = notamSettings.openAipApiKey;
+    obj[OPENAIP_COUNTRIES_KEY] = notamSettings.openAipCountries;
     obj[NOTAM_RADIUS_KEY] = notamSettings.radius;
     obj[NOTAM_RADIUS_UNIT_KEY] = notamSettings.radiusUnit;
     obj[MAX_FLIGHT_HEIGHT_KEY] = notamSettings.maxHeight;
@@ -1120,7 +1127,13 @@ async function fetchNotams(lat: number, lon: number): Promise<void> {
                 items = await fetchFromFaa(lat, lon, radiusNm, notamSettings.faaApiKey);
                 break;
             case "openaip":
-                items = await fetchFromOpenAip(lat, lon, radiusNm, notamSettings.openAipApiKey);
+                items = await fetchFromOpenAip(
+                    lat,
+                    lon,
+                    radiusNm,
+                    notamSettings.openAipApiKey,
+                    parseCountryCodes(notamSettings.openAipCountries),
+                );
                 break;
             default:
                 break;
