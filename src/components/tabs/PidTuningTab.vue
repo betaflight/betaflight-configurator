@@ -105,7 +105,12 @@
             <!-- Save/Revert Buttons -->
             <div class="content_toolbar toolbar_fixed_bottom">
                 <UButton :label="$t('refresh')" :disabled="!hasChanges || isSaving" @click="refresh" variant="soft" />
-                <UButton :label="$t('save')" :disabled="!hasChanges" :loading="isSaving" @click="save" />
+                <UButton
+                    :label="$t('save')"
+                    :disabled="!hasChanges || dynNotchCustomStore.blocksSave"
+                    :loading="isSaving"
+                    @click="save"
+                />
             </div>
         </div>
     </BaseTab>
@@ -137,6 +142,7 @@ import { useReboot } from "@/composables/useReboot";
 import { runTabLoad } from "@/composables/useTabLoad";
 import { registerTabSave, registerUnsavedChangesForComponent } from "@/js/unsaved_changes";
 import { CopyProfileType, usePidTuningMsp } from "@/composables/pidTuning/usePidTuningMsp";
+import { useDynNotchCustomStore } from "@/stores/dynNotchCustom";
 
 /** What CopyProfileDialog confirms with: the selected target profile and/or rate profile. */
 interface CopyProfileSelection {
@@ -146,6 +152,7 @@ interface CopyProfileSelection {
 
 const { t } = useTranslation();
 const pidTuningStore = usePidTuningStore();
+const dynNotchCustomStore = useDynNotchCustomStore();
 const navigationStore = useNavigationStore();
 const fcStore = useFlightControllerStore();
 const dialog = useDialog();

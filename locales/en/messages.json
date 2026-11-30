@@ -4956,6 +4956,108 @@
     "pidTuningDynamicNotchCount": {
         "message": "Notch Count"
     },
+    "pidTuningDynamicNotchMode": {
+        "message": "Mode"
+    },
+    "pidTuningDynamicNotchModeOff": {
+        "message": "Off"
+    },
+    "pidTuningDynamicNotchModeStandard": {
+        "message": "Standard"
+    },
+    "pidTuningDynamicNotchModeCustom": {
+        "message": "Custom (groups)"
+    },
+    "pidTuningDynamicNotchModeHelp": {
+        "message": "Standard: the stock dynamic notch, one band and one Q for all notches. Custom (groups): up to two groups, each with its own band, number of notches and Q; the notches of a group follow only the peaks inside its band. Custom needs the Custom Dynamic Notch firmware."
+    },
+    "pidTuningDynamicNotchGroup": {
+        "message": "Group {{n}}"
+    },
+    "pidTuningDynamicNotchGroupOff": {
+        "message": "Off"
+    },
+    "pidTuningDynamicNotchGroupPreview": {
+        "message": "Coverage ≈ {{min}}–{{max}} Hz · SDFT bins {{firstBin}}–{{lastBin}} · FFT_FREQ debug channels {{firstCh}}–{{lastCh}}"
+    },
+    "pidTuningDynamicNotchLayout": {
+        "message": "PID loop {{loop}} Hz · analysis {{min}}–{{max}} Hz at {{res}} Hz per bin · {{count}} notches per axis"
+    },
+    "pidTuningDynamicNotchProblemMinGeMax": {
+        "message": "Min must be lower than Max: the firmware would switch this group off."
+    },
+    "pidTuningDynamicNotchProblemOverlap": {
+        "message": "The band must start above the band of group 1 ({{max}} Hz): the firmware would switch this group off."
+    },
+    "pidTuningDynamicNotchProblemTotal": {
+        "message": "More than 7 notches in total: the firmware would reduce this group to {{count}}."
+    },
+    "pidTuningDynamicNotchProblemNyquist": {
+        "message": "Max is above the Nyquist frequency of the PID loop: the firmware would lower it to {{max}} Hz."
+    },
+    "pidTuningDynamicNotchProblemNoBins": {
+        "message": "Band too narrow for the frequency analysis at this PID loop: no peak in it can be detected, the firmware would switch this group off."
+    },
+    "pidTuningDynamicNotchProblemNoGroup": {
+        "message": "Custom needs at least one group with notches. Choose Off to disable the dynamic notch."
+    },
+    "pidTuningDynamicNotchBelowMinLoop": {
+        "message": "PID loop below 2 kHz: the dynamic notch is off, as in Standard."
+    },
+    "pidTuningDynamicNotchLegend": {
+        "message": "How to read this"
+    },
+    "pidTuningDynamicNotchLegendGroups": {
+        "message": "Each group follows only the peaks inside its own band, with its own number of notches and its own Q."
+    },
+    "pidTuningDynamicNotchLegendBorder": {
+        "message": "Group 2 must start above Group 1. Put the bands next to each other (e.g. 200 / 201 Hz): there is no gap at the border, a peak on it is followed by one group or the other."
+    },
+    "pidTuningDynamicNotchLegendCoverage": {
+        "message": "Coverage: the part of the band the notches can really follow. The frequency analysis works in bins and the first and last bin of the whole range can never hold a peak, so the outer edges sit a little inside Min and Max."
+    },
+    "pidTuningDynamicNotchLegendBins": {
+        "message": "Bins: always 36. Their width depends only on the PID loop and on the highest Max (Group 2), not on the Min values. Narrower bins locate peaks more precisely and keep close resonances apart."
+    },
+    "pidTuningDynamicNotchLegendBinStep": {
+        "message": "Here: a highest Max above {{step}} Hz would widen the bins from {{res}} to {{next}} Hz for both groups (more coverage at the bottom, less precise peaks)."
+    },
+    "pidTuningDynamicNotchLegendDebug": {
+        "message": "FFT_FREQ debug channels: where each group's notch centres appear in a Blackbox log with debug_mode = FFT_FREQ (channel 0 is the gyro before the dynamic notch)."
+    },
+    "pidTuningDynamicNotchLegendSave": {
+        "message": "Changes are applied as soon as you save, no reboot needed. The same layout is printed by the CLI command dyn_notch_info."
+    },
+    "pidTuningDynamicNotchOffBelowMinLoop": {
+        "message": "PID loop below 2 kHz: the dynamic notch is off."
+    },
+    "pidTuningDynamicNotchStandardNoBins": {
+        "message": "Band too narrow for the frequency analysis at this PID loop: no peak in it can be detected."
+    },
+    "pidTuningDynamicNotchLegendBinsStandard": {
+        "message": "Bins: always 36. Their width depends only on the PID loop and on Max, not on Min. Narrower bins locate peaks more precisely and keep close resonances apart."
+    },
+    "pidTuningDynamicNotchLegendBinStepStandard": {
+        "message": "Here: a Max above {{step}} Hz would widen the bins from {{res}} to {{next}} Hz (more coverage at the bottom, less precise peaks)."
+    },
+    "pidTuningDynamicNotchLegendQ": {
+        "message": "Q only sets how wide each notch is: it does not change the bins or the coverage. The field holds Q × 100 (500 = Q 5). The width between the −3 dB points (about 30% less signal) is centre / Q in total, e.g. centre 200 Hz with Q 5 (500 in the field): 200 / 5 = 40 Hz, from about 181 to 220 Hz; Q 4 (400): 50 Hz, about 177–226 Hz. At high frequency and low loop rate the real notch is a little narrower than centre / Q: the width line shows the real edges. A higher Q is narrower, so the notch must sit closer to the peak."
+    },
+    "pidTuningDynamicNotchLegendDelay": {
+        "message": "A notch also delays the signal below its centre, more with a lower Q: one notch at 100 Hz adds about 0.7 ms at 50 Hz with Q 3 (300) and about 0.4 ms with Q 5 (500), and the notches of a group add up. These are theoretical values for one notch: keep min and Q no lower than the spectrum needs."
+    },
+    "pidTuningDynamicNotchWidth": {
+        "message": "Q {{q}} notch width (−3 dB): centre {{lowCentre}} Hz → {{lowFrom}}–{{lowTo}} Hz · centre {{highCentre}} Hz → {{highFrom}}–{{highTo}} Hz"
+    },
+    "pidTuningDynamicNotchWidthHelp": {
+        "message": "Each notch is a funnel, not a slice: it cuts deepest at its centre and less further away. These are the points where about 71% of the signal still passes (−3 dB, half the power), for a notch sitting at the lower and at the upper end of the coverage, at this PID loop. A lower Q widens the funnel, also below the band minimum, where the notch also delays the signal."
+    },
+    "pidTuningDynamicNotchLegendDebugStandard": {
+        "message": "FFT_FREQ debug channels: where the notch centres appear in a Blackbox log with debug_mode = FFT_FREQ (channel 0 is the gyro before the dynamic notch)."
+    },
+    "pidTuningDynamicNotchSaveBlocked": {
+        "message": "Save is disabled until the dynamic notch groups are fixed."
+    },
     "pidTuningRpmFilterGroup": {
         "message": "Gyro RPM Filter",
         "description": "Header text for the RPM Filter group"

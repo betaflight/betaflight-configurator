@@ -23,6 +23,7 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { useFlightControllerStore, type FcState } from "@/stores/fc";
 import { useDirtyState } from "@/composables/useDirtyState";
+import { useDynNotchCustomStore } from "@/stores/dynNotchCustom";
 
 export type FilterSlider = "gyro" | "dterm";
 
@@ -48,6 +49,7 @@ const FILTER_SLIDER_CUTOFFS = {
  */
 export const usePidTuningStore = defineStore("pidTuning", () => {
     const fcStore = useFlightControllerStore();
+    const dynNotchCustomStore = useDynNotchCustomStore();
 
     /**
      * The slider positions, without the FC's `slider_*_valid` verdict on whether the stored values
@@ -77,6 +79,8 @@ export const usePidTuningStore = defineStore("pidTuning", () => {
             // lifted refs into fcStore.config, and a second source would be free to drift (#5385).
             pidProfileName: fcStore.config.pidProfileNames?.[fcStore.config.profile] ?? "",
             rateProfileName: fcStore.config.rateProfileNames?.[fcStore.config.rateProfile] ?? "",
+            // dynamic notch CUSTOM mode, read by name ("" when the firmware has none)
+            dynNotchCustom: dynNotchCustomStore.serialize(),
         });
 
     const {
