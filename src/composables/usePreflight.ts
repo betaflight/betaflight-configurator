@@ -566,6 +566,8 @@ const terrain = reactive({
 
 // Terrain never changes, so each location is fetched once per session, keyed to ~10 m.
 const terrainCache = new Map<string, TerrainProfile>();
+// Lookups in flight, so a refresh while loading joins them instead of fetching again.
+const pendingTerrain = new Map<string, Promise<TerrainProfile>>();
 
 const notams = reactive({
     loading: false,
@@ -1267,12 +1269,15 @@ async function fetchObstacles(lat: number, lon: number, force = false): Promise<
 }
 
 /**
- * Fetch the terrain around a location.
+ * Fetch the terrain around a location. A lookup already in flight for the same location is joined.
  * @param force  query again even when the location is cached, e.g. for a retry.
  */
 async function fetchTerrainAround(lat: number, lon: number, force = false): Promise<void> {
     const requestId = ++terrainRequestId;
-    const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+    // Sampled around the rounded point, so the cached profile is the same whichever point asked first.
+    const keyLat = Number(lat.toFixed(4));
+    const keyLon = Number(lon.toFixed(4));
+    const key = `${keyLat},${keyLon}`;
     terrain.error = null;
     const cached = force ? undefined : terrainCache.get(key);
     if (cached) {
@@ -1283,7 +1288,12 @@ async function fetchTerrainAround(lat: number, lon: number, force = false): Prom
     terrain.profile = null;
     terrain.loading = true;
     try {
-        const profile = await fetchTerrain(lat, lon);
+        let pending = pendingTerrain.get(key);
+        if (!pending) {
+            pending = fetchTerrain(keyLat, keyLon).finally(() => pendingTerrain.delete(key));
+            pendingTerrain.set(key, pending);
+        }
+        const profile = await pending;
         terrainCache.set(key, profile);
         if (requestId === terrainRequestId) {
             terrain.profile = profile;

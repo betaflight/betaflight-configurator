@@ -77,7 +77,21 @@ describe("fetchTerrain", () => {
 
     it("sends at most 100 points per request, one request at a time", async () => {
         const fetchMock = stubElevation();
-        const result = await fetchTerrain(52, 5);
+        // Hold the first response back: the second request must not start until it arrives.
+        let releaseFirst: () => void = () => {};
+        const firstHeld = new Promise<void>((resolve) => (releaseFirst = resolve));
+        const respond = fetchMock.getMockImplementation()!;
+        fetchMock.mockImplementationOnce(async (url: string) => {
+            await firstHeld;
+            return respond(url);
+        });
+
+        const pending = fetchTerrain(52, 5);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        releaseFirst();
+        const result = await pending;
+        expect(fetchMock).toHaveBeenCalledTimes(2);
 
         const counts = fetchMock.mock.calls.map(
             ([url]) => new URL(url).searchParams.get("latitude")!.split(",").length,

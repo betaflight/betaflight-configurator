@@ -624,4 +624,27 @@ describe("usePreflight terrain", () => {
         expect(preflight.terrain.profile).toBeNull();
         expect(preflight.terrain.loading).toBe(false);
     });
+
+    it("joins a lookup in flight for the same location, and retries after a failure", async () => {
+        const fetchMock = vi.fn(async (url: string) => {
+            const count = new URL(url).searchParams.get("latitude")!.split(",").length;
+            return { ok: true, status: 200, json: async () => ({ elevation: Array.from({ length: count }, () => 7) }) };
+        });
+        vi.stubGlobal("fetch", fetchMock);
+
+        // ~9 m apart, same key: one lookup, sampled around the rounded point.
+        await Promise.all([preflight.fetchTerrain(15.00004, 25), preflight.fetchTerrain(14.99996, 25)]);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get("latitude")!.split(",")[0]).toBe("15.00000");
+        expect(preflight.terrain.profile?.launch).toBe(7);
+
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+        await preflight.fetchTerrain(16, 26);
+        expect(preflight.terrain.error).toBe("Terrain request failed: 503");
+
+        vi.stubGlobal("fetch", fetchMock);
+        await preflight.fetchTerrain(16, 26, true);
+        expect(preflight.terrain.error).toBeNull();
+        expect(preflight.terrain.profile?.launch).toBe(7);
+    });
 });
