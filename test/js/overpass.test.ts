@@ -3,6 +3,7 @@ import {
     buildQuery,
     distanceTo,
     fetchObstacles,
+    formatVoltage,
     parseMeters,
     parseObstacles,
     type OverpassElement,
@@ -176,5 +177,70 @@ describe("fetchObstacles", () => {
     it("reports other HTTP errors with the status", async () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 400 }));
         await expect(fetchObstacles(LAT, LON)).rejects.toThrow("400");
+    });
+
+    function stubJson(body: unknown) {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => body }));
+    }
+
+    it("rejects a runtime error reported with HTTP 200", async () => {
+        stubJson({
+            elements: [],
+            remark: 'runtime error: Query timed out in "query" at line 3 after 26 seconds.',
+        });
+        await expect(fetchObstacles(LAT, LON)).rejects.toThrow(/did not complete/);
+    });
+
+    it("rejects an out-of-memory remark even with partial elements", async () => {
+        stubJson({ elements: [node(1, 50, 0, { man_made: "mast" })], remark: "runtime error: out of memory" });
+        await expect(fetchObstacles(LAT, LON)).rejects.toThrow(/did not complete/);
+    });
+
+    it("rejects a response without an elements array", async () => {
+        stubJson({ version: 0.6 });
+        await expect(fetchObstacles(LAT, LON)).rejects.toThrow(/Unexpected response/);
+    });
+
+    it("accepts a genuine empty result", async () => {
+        stubJson({ elements: [] });
+        await expect(fetchObstacles(LAT, LON)).resolves.toEqual([]);
+    });
+
+    it("times out when the response body stalls", async () => {
+        vi.useFakeTimers();
+        try {
+            vi.stubGlobal(
+                "fetch",
+                vi.fn((_url: string, init: RequestInit) =>
+                    Promise.resolve({
+                        ok: true,
+                        status: 200,
+                        json: () =>
+                            new Promise((_resolve, reject) => {
+                                init.signal?.addEventListener("abort", () =>
+                                    reject(Object.assign(new Error("aborted"), { name: "AbortError" })),
+                                );
+                            }),
+                    }),
+                ),
+            );
+            const result = expect(fetchObstacles(LAT, LON)).rejects.toThrow("timed out");
+            await vi.advanceTimersByTimeAsync(30_000);
+            await result;
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});
+
+describe("formatVoltage", () => {
+    it.each([
+        [400, "400 V"],
+        [999, "999 V"],
+        [1500, "1.5 kV"],
+        [10000, "10 kV"],
+        [380000, "380 kV"],
+    ])("formats %i V as %s", (volts, text) => {
+        expect(formatVoltage(volts)).toBe(text);
     });
 });

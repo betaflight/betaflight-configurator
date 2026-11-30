@@ -536,7 +536,7 @@ const obstacles = reactive({
 });
 
 // Obstacles rarely change, so each location is fetched once per session, keyed to ~10 m.
-const obstacleCache = new Map<string, { items: Obstacle[]; fetchedAt: Date }>();
+const obstacleCache = new Map<string, CachedObstacles>();
 
 const notams = reactive({
     loading: false,
@@ -1127,6 +1127,50 @@ async function fetchNotams(lat: number, lon: number): Promise<void> {
     }
 }
 
+type CachedObstacles = { items: Obstacle[]; fetchedAt: Date };
+
+/** The Overpass request in flight, if any. */
+let pendingObstacleLookup: { key: string; promise: Promise<CachedObstacles> } | null = null;
+
+/**
+ * Run at most one Overpass request at a time, as its usage policy asks. A lookup for the location
+ * already being fetched joins that request; one for another location waits for it to finish, and
+ * is dropped if a newer lookup started meanwhile.
+ * @returns null when the lookup was superseded.
+ */
+async function lookupObstacles(
+    lat: number,
+    lon: number,
+    key: string,
+    requestId: number,
+): Promise<CachedObstacles | null> {
+    while (pendingObstacleLookup) {
+        if (pendingObstacleLookup.key === key) {
+            return pendingObstacleLookup.promise;
+        }
+        await pendingObstacleLookup.promise.catch(() => undefined);
+        if (requestId !== obstacleRequestId) {
+            return null;
+        }
+    }
+    const pending = {
+        key,
+        promise: fetchOverpassObstacles(lat, lon)
+            .then((items) => {
+                const entry = { items, fetchedAt: new Date() };
+                obstacleCache.set(key, entry);
+                return entry;
+            })
+            .finally(() => {
+                if (pendingObstacleLookup === pending) {
+                    pendingObstacleLookup = null;
+                }
+            }),
+    };
+    pendingObstacleLookup = pending;
+    return pending.promise;
+}
+
 /**
  * Fetch ground obstacles around a location from OpenStreetMap.
  * @param force  query again even when the location is cached, e.g. for a retry.
@@ -1146,12 +1190,10 @@ async function fetchObstacles(lat: number, lon: number, force = false): Promise<
     obstacles.lastFetched = null;
     obstacles.loading = true;
     try {
-        const items = await fetchOverpassObstacles(lat, lon);
-        const fetchedAt = new Date();
-        obstacleCache.set(key, { items, fetchedAt });
-        if (requestId === obstacleRequestId) {
-            obstacles.items = items;
-            obstacles.lastFetched = fetchedAt;
+        const result = await lookupObstacles(lat, lon, key, requestId);
+        if (result && requestId === obstacleRequestId) {
+            obstacles.items = result.items;
+            obstacles.lastFetched = result.fetchedAt;
         }
     } catch (err) {
         if (requestId === obstacleRequestId) {

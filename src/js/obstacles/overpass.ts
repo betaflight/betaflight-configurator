@@ -190,20 +190,39 @@ export function parseObstacles(elements: OverpassElement[], lat: number, lon: nu
     return obstacles.sort((a, b) => a.distance - b.distance);
 }
 
+/** Format a voltage: volts below 1 kV, otherwise kilovolts with at most one decimal. */
+export function formatVoltage(volts: number): string {
+    return volts < 1000 ? `${Math.round(volts)} V` : `${Number((volts / 1000).toFixed(1))} kV`;
+}
+
+/**
+ * Overpass reports query failures (timeouts, memory limits) in `remark` with HTTP 200 and an
+ * empty or partial result, which must not be read as "no obstacles".
+ */
+const RUNTIME_ERROR = /runtime error|timed out|out of memory/i;
+
 /**
  * Fetch obstacles within `radius` metres of a location.
  */
 export async function fetchObstacles(lat: number, lon: number, radius = OBSTACLE_RADIUS_M): Promise<Obstacle[]> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30_000);
-    let response: Response;
+    let data;
+    // The timeout also covers reading the body, which can stall after the headers arrive.
     try {
         // A form-encoded POST is a simple CORS request, so no preflight is sent.
-        response = await fetch(BASE_URL, {
+        const response = await fetch(BASE_URL, {
             method: "POST",
             body: new URLSearchParams({ data: buildQuery(lat, lon, radius) }),
             signal: controller.signal,
         });
+        if (response.status === 429 || response.status === 502 || response.status === 504) {
+            throw new Error("The OpenStreetMap obstacle server is busy, try again in a minute");
+        }
+        if (!response.ok) {
+            throw new Error(`OpenStreetMap obstacle request failed: ${response.status}`);
+        }
+        data = await response.json();
     } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
             throw new Error("OpenStreetMap obstacle request timed out");
@@ -212,12 +231,11 @@ export async function fetchObstacles(lat: number, lon: number, radius = OBSTACLE
     } finally {
         clearTimeout(timeoutId);
     }
-    if (response.status === 429 || response.status === 502 || response.status === 504) {
-        throw new Error("The OpenStreetMap obstacle server is busy, try again in a minute");
+    if (typeof data?.remark === "string" && RUNTIME_ERROR.test(data.remark)) {
+        throw new Error("The OpenStreetMap obstacle query did not complete, try again in a minute");
     }
-    if (!response.ok) {
-        throw new Error(`OpenStreetMap obstacle request failed: ${response.status}`);
+    if (!Array.isArray(data?.elements)) {
+        throw new Error("Unexpected response from the OpenStreetMap obstacle server");
     }
-    const data = await response.json();
-    return parseObstacles(Array.isArray(data?.elements) ? data.elements : [], lat, lon, radius);
+    return parseObstacles(data.elements, lat, lon, radius);
 }

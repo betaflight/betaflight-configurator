@@ -317,6 +317,49 @@ describe("usePreflight obstacles", () => {
         expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
+    /** A fetch whose responses resolve only when released, in call order. */
+    function stubDeferredOverpass() {
+        const releases: (() => void)[] = [];
+        const fetchMock = vi.fn(
+            (_url: string, _init: RequestInit) =>
+                new Promise((resolve) => {
+                    releases.push(() => resolve({ ok: true, status: 200, json: async () => ({ elements: [] }) }));
+                }),
+        );
+        vi.stubGlobal("fetch", fetchMock);
+        return { fetchMock, release: (i: number) => releases[i]() };
+    }
+
+    it("joins a pending lookup for the same location", async () => {
+        const { fetchMock, release } = stubDeferredOverpass();
+        const first = preflight.fetchObstacles(30, 40);
+        const second = preflight.fetchObstacles(30, 40);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        release(0);
+        await Promise.all([first, second]);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(preflight.obstacles.lastFetched).toBeInstanceOf(Date);
+    });
+
+    it("never runs two Overpass requests at once, and drops a superseded queued lookup", async () => {
+        const { fetchMock, release } = stubDeferredOverpass();
+        const first = preflight.fetchObstacles(31, 41);
+        const superseded = preflight.fetchObstacles(32, 42);
+        const latest = preflight.fetchObstacles(33, 43);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+        release(0);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+        const query = (fetchMock.mock.calls[1][1].body as URLSearchParams).get("data");
+        expect(query).toContain("33.00000,43.00000");
+
+        release(1);
+        await Promise.all([first, superseded, latest]);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(preflight.obstacles.loading).toBe(false);
+        expect(preflight.obstacles.lastFetched).toBeInstanceOf(Date);
+    });
+
     it("keeps the error and no items when the request fails", async () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 502 }));
 

@@ -1031,7 +1031,7 @@ import { useFlightWindow } from "@/composables/useFlightWindow";
 import type { LightWindow } from "@/js/utils/flightWindow";
 import { useMapViewport } from "@/composables/useMapViewport";
 import { getNotamStatus, type NotamItem, type NotamStatus } from "@/js/notam/index";
-import { OBSTACLE_RADIUS_M, type Obstacle, type ObstacleKind } from "@/js/obstacles/overpass";
+import { OBSTACLE_RADIUS_M, formatVoltage, type Obstacle, type ObstacleKind } from "@/js/obstacles/overpass";
 import { initMap, type MapLayer } from "../../js/utils/map";
 import { fromLonLat } from "ol/proj";
 
@@ -1786,7 +1786,7 @@ export default defineComponent({
             const parts: string[] = [];
             if (obstacle.name) parts.push(obstacle.name);
             if (obstacle.height !== null) parts.push(formatElevation(obstacle.height));
-            if (obstacle.voltage !== null) parts.push(`${Math.round(obstacle.voltage / 1000)} kV`);
+            if (obstacle.voltage !== null) parts.push(formatVoltage(obstacle.voltage));
             return parts.join(" · ");
         }
 
