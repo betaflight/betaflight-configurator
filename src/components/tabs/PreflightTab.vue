@@ -201,6 +201,7 @@
                     :key="idx"
                     class="launch-check-item"
                     :class="chk.cssClass"
+                    :title="$t(chk.label)"
                 >
                     <UIcon
                         class="size-4"
@@ -779,6 +780,21 @@
                                             <span>{{ usesMetricLength ? "km" : "NM" }}</span>
                                         </div>
                                     </div>
+                                    <div v-if="notamProvider === 'openaip'" class="notam-setting-row">
+                                        <label class="notam-setting-label">{{ $t("preflightMaxFlightHeight") }}</label>
+                                        <div class="notam-radius-group">
+                                            <input
+                                                v-model.number="displayMaxFlightHeight"
+                                                type="number"
+                                                min="1"
+                                                step="1"
+                                                class="notam-radius-input"
+                                                :aria-label="$t('preflightMaxFlightHeight')"
+                                                @change="preflight.persistNotamSettings()"
+                                            />
+                                            <span>{{ usesMetricLength ? "m" : "ft" }} AGL</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </details>
 
@@ -841,6 +857,13 @@
                                             <template v-if="item.upperAlt">
                                                 &nbsp;{{ $t("preflightNotamAltTo") }}: {{ item.upperAlt }}
                                             </template>
+                                        </div>
+                                        <div
+                                            v-if="airspaceStatusFor(item)"
+                                            class="notam-card-airspace"
+                                            :class="airspaceStatusFor(item)?.cssClass"
+                                        >
+                                            {{ $t(airspaceStatusFor(item)?.label ?? "") }}
                                         </div>
                                         <div class="notam-card-body">
                                             <span v-if="!expandedNotams.has(item.id + ':' + item.source)">
@@ -1684,6 +1707,21 @@ export default defineComponent({
             },
         });
 
+        const displayMaxFlightHeight = computed({
+            get: () => {
+                const meters = preflight.notamSettings.maxHeight;
+                return Math.round(usesMetricLength.value ? meters : meters / 0.3048);
+            },
+            set: (value: number) => {
+                if (!Number.isFinite(value) || value <= 0) return;
+                preflight.notamSettings.maxHeight = usesMetricLength.value ? value : value * 0.3048;
+            },
+        });
+
+        function airspaceStatusFor(item: NotamItem) {
+            return preflight.getAirspaceStatus(item, preflight.location.elevation, preflight.notamSettings.maxHeight);
+        }
+
         const notamNeedsApiKey = computed(() => {
             const p = preflight.notamSettings.provider;
             if (p === "faa") {
@@ -1894,6 +1932,8 @@ export default defineComponent({
             notamProviderOptions,
             usesMetricLength,
             displayNotamRadius,
+            displayMaxFlightHeight,
+            airspaceStatusFor,
             notamRadiusInDisplayUnits,
             notamNeedsApiKey,
             expandedNotams,
@@ -2890,6 +2930,11 @@ export default defineComponent({
             .notam-card-alt {
                 font-size: 11px;
                 color: var(--surface-600);
+                margin-bottom: 3px;
+            }
+
+            .notam-card-airspace {
+                font-size: 12px;
                 margin-bottom: 3px;
             }
 

@@ -8,7 +8,12 @@ import {
     kmToNm,
 } from "../../src/js/notam/index";
 import { extractNotam } from "../../src/js/notam/faa";
-import { normalise as normaliseOpenAip, formatAlt, fetchFromOpenAip } from "../../src/js/notam/openaip";
+import {
+    normalise as normaliseOpenAip,
+    formatAlt,
+    fetchFromOpenAip,
+    toAirspaceFloor,
+} from "../../src/js/notam/openaip";
 
 describe("classifyFromQcode", () => {
     it("returns NOTAM for null or empty", () => {
@@ -296,6 +301,57 @@ describe("OpenAIP normalise", () => {
         const item = normaliseOpenAip({ type: 3, name: "P-1" });
         expect(item.startTime).toBeNull();
         expect(item.endTime).toBeNull();
+    });
+});
+
+describe("OpenAIP toAirspaceFloor", () => {
+    it("keeps metres and converts feet", () => {
+        expect(toAirspaceFloor({ value: 150, unit: 0, referenceDatum: 0 })).toEqual({ meters: 150, datum: "GND" });
+        expect(toAirspaceFloor({ value: 1000, unit: 1, referenceDatum: 1 })).toEqual({ meters: 304.8, datum: "MSL" });
+    });
+
+    it("treats flight levels as MSL", () => {
+        expect(toAirspaceFloor({ value: 65, unit: 6, referenceDatum: 2 })).toEqual({ meters: 1981.2, datum: "MSL" });
+    });
+
+    it("returns null for a missing or unknown limit", () => {
+        expect(toAirspaceFloor(null)).toBeNull();
+        expect(toAirspaceFloor({ value: 100, unit: 3, referenceDatum: 0 })).toBeNull();
+    });
+});
+
+describe("OpenAIP normalise geometry", () => {
+    const square = {
+        type: "Polygon",
+        coordinates: [
+            [
+                [5, 52],
+                [6, 52],
+                [6, 53],
+                [5, 53],
+                [5, 52],
+            ],
+        ],
+    };
+
+    it("records whether the search point is inside", () => {
+        const raw = { type: 3, name: "P-1", geometry: square, lowerLimit: { value: 0, unit: 1, referenceDatum: 0 } };
+        expect(normaliseOpenAip(raw, { lat: 52.5, lon: 5.5 }).containsPoint).toBe(true);
+        expect(normaliseOpenAip(raw, { lat: 51.5, lon: 5.5 }).containsPoint).toBe(false);
+    });
+
+    it("leaves containsPoint unknown without a point or geometry", () => {
+        expect(normaliseOpenAip({ type: 3, name: "P-1", geometry: square }).containsPoint).toBeNull();
+        expect(normaliseOpenAip({ type: 3, name: "P-1" }, { lat: 52.5, lon: 5.5 }).containsPoint).toBeNull();
+    });
+
+    it("sets the floor and severity", () => {
+        const item = normaliseOpenAip({ type: 4, name: "CTR", lowerLimit: { value: 0, unit: 1, referenceDatum: 0 } });
+        expect(item.floor).toEqual({ meters: 0, datum: "GND" });
+        expect(item.severity).toBe("warning");
+        expect(normaliseOpenAip({ type: 1, name: "R" }).severity).toBe("danger");
+        expect(normaliseOpenAip({ type: 3, name: "P" }).severity).toBe("danger");
+        expect(normaliseOpenAip({ type: 18, name: "W" }).severity).toBe("moderate");
     });
 });
 

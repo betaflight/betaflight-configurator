@@ -127,6 +127,9 @@ const NOTAM_FAA_API_KEY = "preflight_notam_faa_api_key";
 const NOTAM_OPENAIP_API_KEY = "preflight_notam_openaip_api_key";
 const NOTAM_RADIUS_KEY = "preflight_notam_radius";
 const NOTAM_RADIUS_UNIT_KEY = "preflight_notam_radius_unit";
+const MAX_FLIGHT_HEIGHT_KEY = "preflight_max_flight_height";
+/** Default planned maximum height above ground, in metres: the common 120 m / 400 ft drone limit. */
+const DEFAULT_MAX_FLIGHT_HEIGHT = 120;
 const MAX_SAVED_LOCATIONS = 5;
 const MAX_LABEL_LENGTH = 20;
 
@@ -181,6 +184,36 @@ const WIND_DIRECTION_LABELS = [
 ];
 
 export type Reading = number | null | undefined;
+
+const STATUS_CSS: Record<KnownLevel, string> = {
+    good: "status-good",
+    moderate: "status-moderate",
+    warning: "status-warning",
+    danger: "status-danger",
+};
+
+/**
+ * What an airspace means for a flight from the search location up to `maxHeight` metres above ground.
+ * @returns null when the location is outside the airspace, or it isn't known.
+ */
+function getAirspaceStatus(item: NotamItem, elevation: number | null, maxHeight: number): StatusResult | null {
+    if (item.containsPoint !== true) {
+        return null;
+    }
+    const floor = item.floor;
+    let floorAgl: number | null = null;
+    if (floor?.datum === "GND") {
+        floorAgl = floor.meters;
+    } else if (floor && elevation !== null) {
+        floorAgl = floor.meters - elevation;
+    }
+    // An unknown floor counts as reaching the ground.
+    if (floorAgl !== null && floorAgl > maxHeight) {
+        return { level: "good", label: "preflightAirspaceAbove", cssClass: STATUS_CSS.good };
+    }
+    const level = item.severity ?? "moderate";
+    return { level, label: "preflightAirspaceInside", cssClass: STATUS_CSS[level] };
+}
 
 function getWindDirectionLabel(deg: Reading): string {
     if (deg === null || deg === undefined) {
@@ -458,6 +491,8 @@ const notamSettings = reactive({
     openAipApiKey: "",
     radius: 25,
     radiusUnit: "NM" as "NM" | "km",
+    /** Planned maximum height above ground, in metres. */
+    maxHeight: DEFAULT_MAX_FLIGHT_HEIGHT,
 });
 
 const notams = reactive({
@@ -474,6 +509,7 @@ function loadNotamSettings() {
         NOTAM_OPENAIP_API_KEY,
         NOTAM_RADIUS_KEY,
         NOTAM_RADIUS_UNIT_KEY,
+        MAX_FLIGHT_HEIGHT_KEY,
     ]);
     notamSettings.provider = stored[NOTAM_PROVIDER_KEY] ?? null;
     notamSettings.faaApiKey = stored[NOTAM_FAA_API_KEY] ?? "";
@@ -481,6 +517,8 @@ function loadNotamSettings() {
     const radius = Number(stored[NOTAM_RADIUS_KEY]);
     notamSettings.radius = Number.isFinite(radius) && radius > 0 ? radius : 25;
     notamSettings.radiusUnit = stored[NOTAM_RADIUS_UNIT_KEY] === "km" ? "km" : "NM";
+    const maxHeight = Number(stored[MAX_FLIGHT_HEIGHT_KEY]);
+    notamSettings.maxHeight = Number.isFinite(maxHeight) && maxHeight > 0 ? maxHeight : DEFAULT_MAX_FLIGHT_HEIGHT;
 }
 
 function persistNotamSettings() {
@@ -490,6 +528,7 @@ function persistNotamSettings() {
     obj[NOTAM_OPENAIP_API_KEY] = notamSettings.openAipApiKey;
     obj[NOTAM_RADIUS_KEY] = notamSettings.radius;
     obj[NOTAM_RADIUS_UNIT_KEY] = notamSettings.radiusUnit;
+    obj[MAX_FLIGHT_HEIGHT_KEY] = notamSettings.maxHeight;
     setConfig(obj);
 }
 
@@ -801,8 +840,27 @@ async function fetchSolarActivity() {
     }
 }
 
+/**
+ * The airspace launch check: the worst status of the airspaces the location is inside.
+ * @returns null when no airspace geometry was checked.
+ */
+const airspaceCheck = computed((): StatusResult | null => {
+    if (notams.loading || notams.error || !notams.items.some((item) => typeof item.containsPoint === "boolean")) {
+        return null;
+    }
+    const LEVELS: Record<StatusLevel, number> = { unknown: -1, good: 0, moderate: 1, warning: 2, danger: 3 };
+    let worst: StatusResult = { level: "good", label: "preflightAirspaceClear", cssClass: STATUS_CSS.good };
+    for (const item of notams.items) {
+        const status = getAirspaceStatus(item, location.elevation, notamSettings.maxHeight);
+        if (status && LEVELS[status.level] > LEVELS[worst.level]) {
+            worst = status;
+        }
+    }
+    return worst;
+});
+
 const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
-    if (!weather.current && solar.kpIndex === null) {
+    if (!weather.current && solar.kpIndex === null && !airspaceCheck.value) {
         return { level: "unknown", label: "preflightStatusNoData", cssClass: "status-unknown", checks: [] };
     }
 
@@ -831,6 +889,9 @@ const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
     if (solar.kpIndex !== null) {
         track("preflightCheckSolar", getKpStatus(solar.kpIndex));
     }
+    if (airspaceCheck.value) {
+        track("preflightCheckAirspace", airspaceCheck.value);
+    }
 
     const labels: Record<KnownLevel, string> = {
         good: "preflightStatusGo",
@@ -838,14 +899,7 @@ const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
         warning: "preflightStatusWarning",
         danger: "preflightStatusNoGo",
     };
-    const cssClasses: Record<KnownLevel, string> = {
-        good: "status-good",
-        moderate: "status-moderate",
-        warning: "status-warning",
-        danger: "status-danger",
-    };
-
-    return { level: worstLevel, label: labels[worstLevel], cssClass: cssClasses[worstLevel], checks };
+    return { level: worstLevel, label: labels[worstLevel], cssClass: STATUS_CSS[worstLevel], checks };
 });
 
 const IP_CONSENT_NEEDED = "IP_CONSENT_NEEDED";
@@ -1060,6 +1114,7 @@ export function usePreflight() {
         refreshAll,
         formatTime,
         getKpStatus,
+        getAirspaceStatus,
         getWindStatus,
         getVisibilityStatus,
         getPrecipitationStatus,

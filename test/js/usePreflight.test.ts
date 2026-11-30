@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePreflight, type CurrentWeather } from "../../src/composables/usePreflight";
 import { set as setConfig } from "../../src/js/ConfigStorage";
 import { IP_GEOLOCATION_CONSENT_KEY } from "../../src/js/utils/ipGeolocation";
+import type { NotamItem } from "../../src/js/notam/index";
 
 const preflight = usePreflight();
 
@@ -61,6 +62,113 @@ describe("usePreflight launchStatus", () => {
         expect(status.checks.find((c) => c.nameKey === "preflightCheckPrecipitation")?.level).toBe("unknown");
         expect(status.level).toBe("good");
         expect(status.cssClass).toBe("status-good");
+    });
+});
+
+describe("usePreflight airspace", () => {
+    function airspace(overrides: Partial<NotamItem> = {}): NotamItem {
+        return {
+            id: "a",
+            type: "SUA",
+            location: "NL — EHR-1",
+            startTime: null,
+            endTime: null,
+            isPermanent: true,
+            lowerAlt: "SFC",
+            upperAlt: "FL65",
+            body: "Restricted: EHR-1",
+            rawText: null,
+            source: "openaip",
+            containsPoint: true,
+            floor: { meters: 0, datum: "GND" },
+            severity: "danger",
+            ...overrides,
+        };
+    }
+
+    beforeEach(() => {
+        preflight.weather.current = null;
+        preflight.solar.kpIndex = null;
+        preflight.location.elevation = null;
+        preflight.notamSettings.maxHeight = 120;
+        preflight.notams.items = [];
+        preflight.notams.error = null;
+        preflight.notams.loading = false;
+    });
+
+    afterEach(() => {
+        preflight.notams.items = [];
+    });
+
+    it("ignores airspace the location is not inside", () => {
+        expect(preflight.getAirspaceStatus(airspace({ containsPoint: false }), null, 120)).toBeNull();
+        expect(preflight.getAirspaceStatus(airspace({ containsPoint: null }), null, 120)).toBeNull();
+    });
+
+    it("uses the airspace severity when the floor is below the max height", () => {
+        expect(preflight.getAirspaceStatus(airspace(), null, 120)).toMatchObject({
+            level: "danger",
+            label: "preflightAirspaceInside",
+        });
+    });
+
+    it("is good when the floor is above the max height", () => {
+        const item = airspace({ floor: { meters: 300, datum: "GND" } });
+        expect(preflight.getAirspaceStatus(item, null, 120)).toMatchObject({
+            level: "good",
+            label: "preflightAirspaceAbove",
+        });
+        expect(preflight.getAirspaceStatus(item, null, 400)?.level).toBe("danger");
+    });
+
+    it("converts an MSL floor to height above ground with the elevation", () => {
+        const item = airspace({ floor: { meters: 750, datum: "MSL" } });
+        expect(preflight.getAirspaceStatus(item, 500, 120)?.level).toBe("good");
+        expect(preflight.getAirspaceStatus(item, 700, 120)?.level).toBe("danger");
+    });
+
+    it("treats an MSL floor as reaching the ground while the elevation is unknown", () => {
+        const item = airspace({ floor: { meters: 750, datum: "MSL" } });
+        expect(preflight.getAirspaceStatus(item, null, 120)?.level).toBe("danger");
+    });
+
+    it("adds an airspace launch check with the worst airspace", () => {
+        preflight.notams.items = [
+            airspace({ id: "ctr", severity: "warning" }),
+            airspace({ id: "tma", severity: "warning", floor: { meters: 450, datum: "GND" } }),
+            airspace({ id: "p", severity: "danger", containsPoint: false }),
+        ];
+        const status = preflight.launchStatus.value;
+        expect(status.checks).toEqual([
+            {
+                nameKey: "preflightCheckAirspace",
+                level: "warning",
+                label: "preflightAirspaceInside",
+                cssClass: "status-warning",
+            },
+        ]);
+        expect(status.level).toBe("warning");
+    });
+
+    it("reports clear when no airspace contains the location", () => {
+        preflight.notams.items = [airspace({ containsPoint: false })];
+        expect(preflight.launchStatus.value.checks).toEqual([
+            {
+                nameKey: "preflightCheckAirspace",
+                level: "good",
+                label: "preflightAirspaceClear",
+                cssClass: "status-good",
+            },
+        ]);
+    });
+
+    it("skips the check without airspace geometry or while loading", () => {
+        preflight.notams.items = [airspace({ containsPoint: undefined, source: "faa" })];
+        expect(preflight.launchStatus.value.checks).toEqual([]);
+
+        preflight.notams.items = [airspace()];
+        preflight.notams.loading = true;
+        expect(preflight.launchStatus.value.checks).toEqual([]);
     });
 });
 

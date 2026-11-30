@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { geometryContains } from "../../src/js/notam/geometry";
+
+// A 1x1 degree square around (lat 52.5, lon 5.5) with a 0.2 degree hole in the middle.
+const outer = [
+    [5, 52],
+    [6, 52],
+    [6, 53],
+    [5, 53],
+    [5, 52],
+];
+const hole = [
+    [5.4, 52.4],
+    [5.6, 52.4],
+    [5.6, 52.6],
+    [5.4, 52.6],
+    [5.4, 52.4],
+];
+
+describe("geometryContains", () => {
+    it("finds a point inside a polygon", () => {
+        expect(geometryContains({ type: "Polygon", coordinates: [outer] }, 52.2, 5.2)).toBe(true);
+    });
+
+    it("rejects a point outside a polygon", () => {
+        expect(geometryContains({ type: "Polygon", coordinates: [outer] }, 51.9, 5.5)).toBe(false);
+        expect(geometryContains({ type: "Polygon", coordinates: [outer] }, 52.5, 6.1)).toBe(false);
+    });
+
+    it("uses GeoJSON longitude, latitude order", () => {
+        const tall = [
+            [5, 50],
+            [5.1, 50],
+            [5.1, 60],
+            [5, 60],
+            [5, 50],
+        ];
+        expect(geometryContains({ type: "Polygon", coordinates: [tall] }, 55, 5.05)).toBe(true);
+        expect(geometryContains({ type: "Polygon", coordinates: [tall] }, 5.05, 55)).toBe(false);
+    });
+
+    it("excludes holes", () => {
+        const geometry = { type: "Polygon", coordinates: [outer, hole] };
+        expect(geometryContains(geometry, 52.5, 5.5)).toBe(false);
+        expect(geometryContains(geometry, 52.2, 5.2)).toBe(true);
+    });
+
+    it("checks every polygon of a MultiPolygon", () => {
+        const shifted = outer.map(([lon, lat]) => [lon + 10, lat]);
+        const geometry = { type: "MultiPolygon", coordinates: [[outer], [shifted]] };
+        expect(geometryContains(geometry, 52.5, 15.5)).toBe(true);
+        expect(geometryContains(geometry, 52.5, 10)).toBe(false);
+    });
+
+    it("returns null when there is no area geometry", () => {
+        expect(geometryContains(undefined, 52.5, 5.5)).toBeNull();
+        expect(geometryContains({ type: "Point", coordinates: [5.5, 52.5] }, 52.5, 5.5)).toBeNull();
+        expect(geometryContains({ type: "Polygon" }, 52.5, 5.5)).toBeNull();
+    });
+});

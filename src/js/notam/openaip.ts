@@ -33,7 +33,8 @@
  * These are mapped to NotamItem objects with type "SUA".
  */
 
-import { nmToKm, type NotamItem } from "./index";
+import { nmToKm, type AirspaceFloor, type AirspaceSeverity, type NotamItem } from "./index";
+import { geometryContains } from "./geometry";
 
 /** An OpenAIP altitude limit. */
 export interface OpenAipAltitude {
@@ -51,6 +52,8 @@ export interface OpenAipAirspace {
     type: number;
     lowerLimit?: OpenAipAltitude | null;
     upperLimit?: OpenAipAltitude | null;
+    /** GeoJSON Polygon or MultiPolygon. */
+    geometry?: unknown;
 }
 
 const BASE_URL = "https://api.core.openaip.net/api/airspaces";
@@ -59,18 +62,20 @@ const BASE_URL = "https://api.core.openaip.net/api/airspaces";
 // 6 RMZ, 7 TMA, 8 TRA, 9 TSA, 10 FIR, ... 14 MATZ, ... 18 Warning area, ...). The API docs at
 // https://docs.openaip.net/ only render in a browser; the same values are used by independent
 // clients, e.g. https://github.com/vicb/flyXC/blob/master/libs/common/src/lib/airspaces.ts
-// Only the types relevant to a drone pre-flight check are requested and labelled.
-const TYPE_LABELS: Record<number, string | undefined> = {
-    1: "Restricted",
-    2: "Danger",
-    3: "Prohibited",
-    4: "CTR",
-    7: "TMA",
-    14: "MATZ",
-    18: "Warning",
+// Only the types relevant to a drone pre-flight check are requested and labelled. The severity
+// is what flying inside the airspace means: prohibited and restricted areas are no-go, the
+// others need a clearance or extra care.
+const AIRSPACE_TYPES: Record<number, { label: string; severity: AirspaceSeverity } | undefined> = {
+    1: { label: "Restricted", severity: "danger" },
+    2: { label: "Danger", severity: "warning" },
+    3: { label: "Prohibited", severity: "danger" },
+    4: { label: "CTR", severity: "warning" },
+    7: { label: "TMA", severity: "warning" },
+    14: { label: "MATZ", severity: "warning" },
+    18: { label: "Warning", severity: "moderate" },
 };
 
-const SUA_TYPES = new Set(Object.keys(TYPE_LABELS).map(Number));
+const SUA_TYPES = new Set(Object.keys(AIRSPACE_TYPES).map(Number));
 
 // Altitude limit enums: unit 0 m, 1 ft, 6 FL; referenceDatum 0 GND, 1 MSL, 2 STD.
 const UNIT_METER = 0;
@@ -86,6 +91,8 @@ const REF_LABELS: Record<number, string | undefined> = {
     [DATUM_MSL]: " MSL",
     [DATUM_STD]: " STD",
 };
+
+const FEET_TO_METERS = 0.3048;
 
 // The API's proximity search takes `dist` in metres and rejects values above 200 km.
 const MIN_DIST_M = 1_000;
@@ -110,10 +117,34 @@ export function formatAlt(alt: OpenAipAltitude | null | undefined): string | nul
 }
 
 /**
- * Normalise a single OpenAIP airspace feature into a NotamItem.
+ * Convert an OpenAIP altitude limit to metres above ground or above mean sea level.
+ * Flight levels and other standard-pressure limits are taken as MSL, ignoring the actual
+ * pressure; they are normally far above drone heights, so the error doesn't matter.
  */
-export function normalise(raw: OpenAipAirspace): NotamItem {
-    const typeLabel = TYPE_LABELS[raw.type] ?? "Airspace";
+export function toAirspaceFloor(alt: OpenAipAltitude | null | undefined): AirspaceFloor | null {
+    if (!alt || !Number.isFinite(alt.value)) {
+        return null;
+    }
+    let meters: number;
+    if (alt.unit === UNIT_METER) {
+        meters = alt.value;
+    } else if (alt.unit === UNIT_FEET) {
+        meters = alt.value * FEET_TO_METERS;
+    } else if (alt.unit === UNIT_FLIGHT_LEVEL) {
+        meters = alt.value * 100 * FEET_TO_METERS;
+    } else {
+        return null;
+    }
+    return { meters, datum: alt.unit !== UNIT_FLIGHT_LEVEL && alt.referenceDatum === DATUM_GND ? "GND" : "MSL" };
+}
+
+/**
+ * Normalise a single OpenAIP airspace feature into a NotamItem.
+ * @param point  the search location; when given, records whether it lies inside the airspace.
+ */
+export function normalise(raw: OpenAipAirspace, point?: { lat: number; lon: number }): NotamItem {
+    const airspaceType = AIRSPACE_TYPES[raw.type];
+    const typeLabel = airspaceType?.label ?? "Airspace";
     const name = raw.name ?? "Unknown";
     const country = raw.country ?? "";
     const id = raw._id ?? raw.id ?? name;
@@ -130,6 +161,9 @@ export function normalise(raw: OpenAipAirspace): NotamItem {
         body: `${typeLabel}: ${name}`,
         rawText: null,
         source: "openaip",
+        containsPoint: point ? geometryContains(raw.geometry, point.lat, point.lon) : null,
+        floor: toAirspaceFloor(raw.lowerLimit),
+        severity: airspaceType?.severity ?? "moderate",
     };
 }
 
@@ -190,5 +224,5 @@ export async function fetchFromOpenAip(
     const data = await response.json();
     const items: OpenAipAirspace[] = data?.items ?? (Array.isArray(data) ? data : []);
 
-    return items.filter((item) => SUA_TYPES.has(item.type)).map(normalise);
+    return items.filter((item) => SUA_TYPES.has(item.type)).map((item) => normalise(item, { lat, lon }));
 }

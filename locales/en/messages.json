@@ -8862,6 +8862,22 @@
     "preflightCheckDensityAlt": {
         "message": "Density Alt"
     },
+    "preflightCheckAirspace": {
+        "message": "Airspace"
+    },
+    "preflightAirspaceClear": {
+        "message": "Not inside any listed airspace"
+    },
+    "preflightAirspaceInside": {
+        "message": "Your location is inside this airspace, below your max flight height"
+    },
+    "preflightAirspaceAbove": {
+        "message": "Your location is under this airspace; its floor is above your max flight height"
+    },
+    "preflightMaxFlightHeight": {
+        "message": "Max flight height",
+        "description": "Planned maximum height above ground, compared with the floor of nearby airspace"
+    },
     "preflightFeelsLike": {
         "message": "Feels Like"
     },
