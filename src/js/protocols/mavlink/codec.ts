@@ -258,7 +258,7 @@ export function encodeFrame<N extends MavlinkMessageName>(
     name: N,
     input: MavlinkMessageInput<N>,
     header: MavlinkHeader,
-): Uint8Array {
+): Uint8Array<ArrayBuffer> {
     const def: MavlinkMessageDef = MAVLINK_MESSAGES[name];
     const payload = encodePayload(name, input);
     let length = payload.length;

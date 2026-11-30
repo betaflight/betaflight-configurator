@@ -1,0 +1,175 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { SerialProtocol } from "../../src/js/serial";
+import { encodeFrame, MavlinkParser, type AnyMavlinkFrame } from "../../src/js/protocols/mavlink/codec";
+import { MAV_AUTOPILOT, MAV_STATE, MAV_TYPE } from "../../src/js/protocols/mavlink/definitions";
+import { MavlinkLink } from "../../src/js/protocols/mavlink/link";
+import { FakeTransport, vehicleHeartbeat } from "./mavlinkFakes";
+
+function sentFrames(transport: FakeTransport): AnyMavlinkFrame[] {
+    const parser = new MavlinkParser();
+    return transport.sent.flatMap((data) => parser.push(data));
+}
+
+describe("MavlinkLink", () => {
+    let transport: FakeTransport;
+    let link: MavlinkLink;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        transport = new FakeTransport();
+        link = new MavlinkLink({ createTransport: () => transport as unknown as SerialProtocol });
+    });
+
+    afterEach(async () => {
+        await link.disconnect();
+        vi.useRealTimers();
+    });
+
+    it("sends a GCS heartbeat on connect and then once a second", async () => {
+        expect(await link.connect("tcp://127.0.0.1:5762")).toBe(true);
+        let frames = sentFrames(transport);
+        expect(frames).toHaveLength(1);
+        expect(frames[0]).toMatchObject({ name: "HEARTBEAT", sysid: 255, compid: 190 });
+        expect(frames[0].fields).toMatchObject({
+            type: MAV_TYPE.GCS,
+            autopilot: MAV_AUTOPILOT.INVALID,
+            system_status: MAV_STATE.ACTIVE,
+        });
+
+        await vi.advanceTimersByTimeAsync(3000);
+        frames = sentFrames(transport);
+        expect(frames.map((f) => f.name)).toEqual(["HEARTBEAT", "HEARTBEAT", "HEARTBEAT", "HEARTBEAT"]);
+        expect(frames.map((f) => f.seq)).toEqual([0, 1, 2, 3]);
+    });
+
+    it("wraps the sequence number after 255", async () => {
+        link = new MavlinkLink({
+            heartbeatIntervalMs: 0,
+            createTransport: () => transport as unknown as SerialProtocol,
+        });
+        await link.connect("tcp://127.0.0.1:5762");
+        for (let i = 0; i < 257; i++) {
+            await link.send("PARAM_REQUEST_LIST", { target_system: 1, target_component: 1 });
+        }
+        expect(
+            sentFrames(transport)
+                .slice(-3)
+                .map((f) => f.seq),
+        ).toEqual([254, 255, 0]);
+    });
+
+    it("emits a message for each frame, across chunk boundaries", async () => {
+        await link.connect("tcp://127.0.0.1:5762");
+        const received: AnyMavlinkFrame[] = [];
+        link.addEventListener("message", (e) => received.push((e as CustomEvent<AnyMavlinkFrame>).detail));
+
+        const a = vehicleHeartbeat();
+        const b = vehicleHeartbeat({ seq: 1 });
+        transport.receive(a.subarray(0, 5));
+        transport.receive(new Uint8Array([...a.subarray(5), ...b.subarray(0, 3)]));
+        expect(received).toHaveLength(1);
+        transport.receive(b.subarray(3));
+        expect(received.map((f) => [f.name, f.seq])).toEqual([
+            ["HEARTBEAT", 0],
+            ["HEARTBEAT", 1],
+        ]);
+        expect(link.stats).toMatchObject({ frames: 2, bytesReceived: a.length + b.length });
+    });
+
+    it("reports close and stops the heartbeat when the transport drops", async () => {
+        await link.connect("tcp://127.0.0.1:5762");
+        const close = vi.fn();
+        link.addEventListener("close", close);
+
+        transport.drop();
+        expect(close).toHaveBeenCalledOnce();
+        expect(link.connected).toBe(false);
+
+        const before = transport.sent.length;
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(transport.sent).toHaveLength(before);
+    });
+
+    it("closes the transport on disconnect without reporting close", async () => {
+        await link.connect("tcp://127.0.0.1:5762");
+        const close = vi.fn();
+        link.addEventListener("close", close);
+
+        await link.disconnect();
+        expect(transport.disconnect).toHaveBeenCalledOnce();
+        expect(close).not.toHaveBeenCalled();
+        expect(await link.send("PARAM_REQUEST_LIST", { target_system: 1, target_component: 1 })).toBe(false);
+    });
+
+    it("fails when the transport reports a failed open", async () => {
+        transport.failOpen = true;
+        expect(await link.connect("tcp://127.0.0.1:5762")).toBe(false);
+        expect(link.connected).toBe(false);
+        expect(transport.sent).toHaveLength(0);
+    });
+
+    it("waits for a transport that opens after connect() resolves (WebSocket)", async () => {
+        transport.openLater = true;
+        const pending = link.connect("ws://127.0.0.1:5862");
+        await vi.advanceTimersByTimeAsync(100);
+        transport.open();
+        expect(await pending).toBe(true);
+    });
+
+    it("gives up when the transport never answers", async () => {
+        transport.openLater = true;
+        const pending = link.connect("ws://127.0.0.1:5862");
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(await pending).toBe(false);
+        expect(transport.disconnect).toHaveBeenCalled();
+    });
+
+    it("fails when the platform has no transport for the target", async () => {
+        link = new MavlinkLink({
+            createTransport: () => {
+                throw new Error("no raw TCP in a browser");
+            },
+        });
+        expect(await link.connect("tcp://127.0.0.1:5762")).toBe(false);
+    });
+
+    it("refreshes the port list before opening a serial path, not a socket", async () => {
+        await link.connect("/dev/ttyUSB1", { baudRate: 57600 });
+        expect(transport.getDevices).toHaveBeenCalledOnce();
+        expect(transport.connect).toHaveBeenCalledWith("/dev/ttyUSB1", { baudRate: 57600 });
+        await link.disconnect();
+
+        transport.getDevices.mockClear();
+        await link.connect("tcp://127.0.0.1:5762");
+        expect(transport.getDevices).not.toHaveBeenCalled();
+    });
+
+    it("reports a send the transport did not complete", async () => {
+        link = new MavlinkLink({
+            heartbeatIntervalMs: 0,
+            createTransport: () => transport as unknown as SerialProtocol,
+        });
+        await link.connect("tcp://127.0.0.1:5762");
+        transport.send.mockResolvedValueOnce({ bytesSent: 0 });
+        expect(await link.send("PARAM_REQUEST_LIST", { target_system: 1, target_component: 1 })).toBe(false);
+    });
+
+    it("encodes what it sends with the link's own ids", async () => {
+        link = new MavlinkLink({
+            sysid: 254,
+            compid: 191,
+            heartbeatIntervalMs: 0,
+            createTransport: () => transport as unknown as SerialProtocol,
+        });
+        await link.connect("tcp://127.0.0.1:5762");
+        await link.send("PARAM_REQUEST_LIST", { target_system: 1, target_component: 1 });
+        expect(transport.sent[0]).toEqual(
+            encodeFrame(
+                "PARAM_REQUEST_LIST",
+                { target_system: 1, target_component: 1 },
+                { sysid: 254, compid: 191, seq: 0 },
+            ),
+        );
+    });
+});
