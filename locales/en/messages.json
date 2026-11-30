@@ -8872,7 +8872,7 @@
         "message": "Your planned flight height reaches into this airspace"
     },
     "preflightAirspaceMayOverlap": {
-        "message": "Your planned flight height may reach into this airspace (floor unknown)"
+        "message": "Your planned flight height may reach into this airspace (its floor height is uncertain)"
     },
     "preflightAirspaceAbove": {
         "message": "You are under this airspace; its floor is above your max flight height"

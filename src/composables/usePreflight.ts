@@ -194,6 +194,12 @@ const STATUS_CSS: Record<KnownLevel, string> = {
 };
 
 /**
+ * How far below its standard-atmosphere height a pressure-referenced floor (flight level) may
+ * really be: about 8.3 m per hPa, so 300 m covers a 36 hPa low plus cold-air error.
+ */
+const PRESSURE_FLOOR_MARGIN_M = 300;
+
+/**
  * What an airspace means for a flight from the search location up to `maxHeight` metres above ground.
  * @returns null when the location is outside the airspace, or the airspace has no position check at all
  *          (e.g. FAA NOTAMs); an "unknown" status when the check was attempted but couldn't be made.
@@ -217,8 +223,13 @@ function getAirspaceStatus(item: NotamItem, elevation: number | null, maxHeight:
         // An unknown floor may reach the ground.
         return { level, label: "preflightAirspaceMayOverlap", cssClass: STATUS_CSS[level] };
     }
-    if (floorAgl > maxHeight) {
+    // A pressure-referenced floor counts as above only with a margin for the day's pressure.
+    const margin = floor?.datum === "STD" ? PRESSURE_FLOOR_MARGIN_M : 0;
+    if (floorAgl > maxHeight + margin) {
         return { level: "good", label: "preflightAirspaceAbove", cssClass: STATUS_CSS.good };
+    }
+    if (floorAgl > maxHeight) {
+        return { level, label: "preflightAirspaceMayOverlap", cssClass: STATUS_CSS[level] };
     }
     return { level, label: "preflightAirspaceOverlap", cssClass: STATUS_CSS[level] };
 }

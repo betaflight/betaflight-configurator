@@ -310,8 +310,9 @@ describe("OpenAIP toAirspaceFloor", () => {
         expect(toAirspaceFloor({ value: 1000, unit: 1, referenceDatum: 1 })).toEqual({ meters: 304.8, datum: "MSL" });
     });
 
-    it("treats flight levels as MSL", () => {
-        expect(toAirspaceFloor({ value: 65, unit: 6, referenceDatum: 2 })).toEqual({ meters: 1981.2, datum: "MSL" });
+    it("tags flight levels and other standard-pressure limits as STD", () => {
+        expect(toAirspaceFloor({ value: 65, unit: 6, referenceDatum: 2 })).toEqual({ meters: 1981.2, datum: "STD" });
+        expect(toAirspaceFloor({ value: 1000, unit: 1, referenceDatum: 2 })).toEqual({ meters: 304.8, datum: "STD" });
     });
 
     it("returns null for a missing or unknown limit", () => {
@@ -444,5 +445,28 @@ describe("OpenAIP fetchFromOpenAip", () => {
     it("accepts a bare array response", async () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [{ _id: "a", type: 1 }] }));
         expect((await fetchFromOpenAip(52.1, 5.1, 5, "key")).map((item) => item.id)).toEqual(["a"]);
+    });
+
+    it("times out when the response body stalls", async () => {
+        vi.useFakeTimers();
+        try {
+            const fetchMock = vi.fn((_url: string, init: RequestInit) =>
+                Promise.resolve({
+                    ok: true,
+                    json: () =>
+                        new Promise((_resolve, reject) => {
+                            init.signal?.addEventListener("abort", () =>
+                                reject(Object.assign(new Error("aborted"), { name: "AbortError" })),
+                            );
+                        }),
+                }),
+            );
+            vi.stubGlobal("fetch", fetchMock);
+            const result = expect(fetchFromOpenAip(52.1, 5.1, 5, "key")).rejects.toThrow("timed out");
+            await vi.advanceTimersByTimeAsync(15_000);
+            await result;
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

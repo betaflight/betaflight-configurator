@@ -56,10 +56,13 @@ export interface NotamItem {
 /** How serious it is to fly inside an airspace. */
 export type AirspaceSeverity = "danger" | "warning" | "moderate";
 
-/** An airspace limit in metres, above ground ("GND") or above mean sea level ("MSL"). */
+/**
+ * An airspace limit in metres: above ground ("GND"), above mean sea level ("MSL"), or on the
+ * standard pressure surface ("STD", flight levels), converted as if it were MSL.
+ */
 export interface AirspaceFloor {
     meters: number;
-    datum: "GND" | "MSL";
+    datum: "GND" | "MSL" | "STD";
 }
 
 // ICAO Q-code prefixes that map to specific airspace notice types
