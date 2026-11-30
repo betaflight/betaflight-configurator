@@ -235,7 +235,7 @@ function getAirspaceStatus(item: NotamItem, elevation: number | null, maxHeight:
 }
 
 /** Closer than this, an obstacle is a warning rather than a caution. */
-const OBSTACLE_CLOSE_M = 100;
+export const OBSTACLE_CLOSE_M = 100;
 
 /** The obstacle launch check, from obstacles sorted nearest first. */
 function getObstacleStatus(items: Obstacle[]): StatusResult {

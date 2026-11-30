@@ -1025,7 +1025,7 @@ import BaseTab from "./BaseTab.vue";
 import WikiButton from "../elements/WikiButton.vue";
 import UiBox from "../elements/UiBox.vue";
 import { i18n } from "@/js/localization";
-import { usePreflight, type ForecastDay, type Reading } from "@/composables/usePreflight";
+import { OBSTACLE_CLOSE_M, usePreflight, type ForecastDay, type Reading } from "@/composables/usePreflight";
 import { useDisplayUnits } from "@/composables/useDisplayUnits";
 import { useFlightWindow } from "@/composables/useFlightWindow";
 import type { LightWindow } from "@/js/utils/flightWindow";
@@ -1143,6 +1143,11 @@ function formatNotamTime(dt: Date | null): string {
         minute: "2-digit",
         timeZoneName: "short",
     });
+}
+
+/** Colour an obstacle's distance the way the obstacle launch check rates it. */
+function obstacleDistanceClass(obstacle: Obstacle): string {
+    return obstacle.distance <= OBSTACLE_CLOSE_M ? "status-warning" : "status-moderate";
 }
 
 export default defineComponent({
@@ -1776,10 +1781,6 @@ export default defineComponent({
             mast: "preflightObstacleMast",
             aerialway: "preflightObstacleAerialway",
         };
-
-        function obstacleDistanceClass(obstacle: Obstacle) {
-            return obstacle.distance <= 100 ? "status-warning" : "status-moderate";
-        }
 
         /** Name, height and voltage, whichever are tagged. */
         function obstacleDetail(obstacle: Obstacle) {

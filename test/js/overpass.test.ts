@@ -90,6 +90,7 @@ describe("parseMeters", () => {
         ["45.5m", 45.5],
         ["100 ft", 30.48],
         ["100'", 30.48],
+        [" 120 m ", 120],
     ])("parses %s", (value, meters) => {
         expect(parseMeters(value)).toBeCloseTo(meters, 5);
     });
@@ -98,6 +99,12 @@ describe("parseMeters", () => {
         expect(parseMeters(undefined)).toBeNull();
         expect(parseMeters("tall")).toBeNull();
         expect(parseMeters("10;20")).toBeNull();
+    });
+
+    it("rejects a long run of spaces quickly", () => {
+        const start = performance.now();
+        expect(parseMeters(`1${" ".repeat(50_000)}x`)).toBeNull();
+        expect(performance.now() - start).toBeLessThan(100);
     });
 });
 
