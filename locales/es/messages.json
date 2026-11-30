@@ -1,4 +1,7 @@
 {
+    "ledStripLoadFailed": {
+        "message": "No se ha podido cargar la configuración de los LED. Vuelve a conectar y recarga esta pestaña antes de guardar."
+    },
     "yes": {
         "message": "Si",
         "description": "General Yes message to be used across the application"
@@ -31,6 +34,18 @@
     "search": {
         "message": "Buscar"
     },
+    "settingsSearchTitle": {
+        "message": "Buscar ajustes",
+        "description": "Title and accessible label for the global settings search"
+    },
+    "settingsSearchPlaceholder": {
+        "message": "Buscar ajustes...",
+        "description": "Placeholder text for the global settings search input"
+    },
+    "settingsSearchNoResults": {
+        "message": "No se han encontrado ajustes",
+        "description": "Message shown when the global settings search has no matching results"
+    },
     "dontShowAgain": {
         "message": "No volver a mostrar"
     },
@@ -41,6 +56,14 @@
     "pwaOnNeedRefreshText": {
         "message": "Necesitas refrescar la página para obtener los últimos cambios. Refrescarla ahora recargará la página y perderás cualquier cambio no guardado y abortará cualquier operación en progreso.<br><br>¿Quieres refrescar la página ahora? Tambien puedes cerrar este mensaje y refrescar la página manualmente después.",
         "description": "Text of the window that appears when the app needs to be refreshed to get the latest changes"
+    },
+    "pwaOnOfflineReadyTitle": {
+        "message": "La aplicación está lista para usarse sin conexión",
+        "description": "Title of the window that appears when the app is ready to be installed and used offline"
+    },
+    "pwaOnOfflineReadyText": {
+        "message": "Si quieres, puedes instalarla como aplicación independiente en tu dispositivo. Busca la opción en la barra de direcciones o en el menú de tu navegador.",
+        "description": "Text of the window that appears when the app is ready to be installed and used offline"
     },
     "storageDeviceNotReady": {
         "message": "El dispositivo de almacenamiento no está listo. En el caso de una tarjeta MicroSD, asegúrate de que es reconocida correctamente por tu controlador de vuelo."
@@ -62,6 +85,10 @@
         "message": "Desconectar (Manual)",
         "description": "Disconnect button label shown when connected via manual port override."
     },
+    "disconnectBridge": {
+        "message": "Desconectar ($1)",
+        "description": "Disconnect button label shown when connected to a bridge found on the network; $1 is the bridge name."
+    },
     "disconnectBluetooth": {
         "message": "Desconectar (Bluetooth)",
         "description": "Disconnect button label shown when connected via Bluetooth."
@@ -72,6 +99,23 @@
     },
     "portsSelectManual": {
         "message": "Selección Manual"
+    },
+    "networkOnlyBrowserTitle": {
+        "message": "Solo conexiones de red",
+        "description": "Title of the notice shown once on a browser without Web Serial, Web Bluetooth or WebUSB."
+    },
+    "networkOnlyBrowserText": {
+        "message": "Este navegador solo puede conectarse a un controlador de vuelo a través de la red, por ejemplo, mediante un puente Wi-Fi, un módulo ELRS o SITL. Para usar USB o Bluetooth, utiliza Chrome o Edge, o instala la aplicación de Betaflight en tu ordenador. No disponible en este navegador:",
+        "description": "Body of the network-only browser notice, followed by the list of unavailable APIs."
+    },
+    "networkOnlyBrowserNoSerial": {
+        "message": "Web Serial no está disponible."
+    },
+    "networkOnlyBrowserNoBluetooth": {
+        "message": "Web Bluetooth no está disponible."
+    },
+    "networkOnlyBrowserNoUsb": {
+        "message": "WebUSB no está disponible, por lo que la instalación de firmware mediante DFU está deshabilitada."
     },
     "portsSelectNone": {
         "message": "No hay conexión disponible"
@@ -122,6 +166,30 @@
         "message": "Introduce la ruta del puerto serie o URL a la que conectar.",
         "description": "Helper text in the connect dialog when choosing the manual port mode."
     },
+    "connectBookmarks": {
+        "message": "Conexiones guardadas",
+        "description": "Title of the saved manual connection (bookmark) list in the connect dialog."
+    },
+    "connectBookmarkName": {
+        "message": "Nombre:",
+        "description": "Label of the input naming a saved manual connection in the connect dialog."
+    },
+    "connectBookmarkNamePlaceholder": {
+        "message": "Nombre para esta conexión",
+        "description": "Placeholder of the input naming a saved manual connection in the connect dialog."
+    },
+    "connectBookmarkSave": {
+        "message": "Guardar",
+        "description": "Button that saves the entered address as a bookmark in the connect dialog."
+    },
+    "connectBookmarkUpdate": {
+        "message": "Actualizar",
+        "description": "Button that renames the bookmark already pointing at the entered address."
+    },
+    "connectBookmarkRemove": {
+        "message": "Eliminar conexión guardada",
+        "description": "Button that deletes a saved manual connection in the connect dialog."
+    },
     "autoConnect": {
         "message": "Auto-Conectar"
     },
@@ -155,6 +223,24 @@
     },
     "save": {
         "message": "Guardar"
+    },
+    "saveAndReboot": {
+        "message": "Guardar y reiniciar"
+    },
+    "refresh": {
+        "message": "Refrescar"
+    },
+    "saveToFile": {
+        "message": "Guardar en archivo"
+    },
+    "loadFromFile": {
+        "message": "Cargar desde archivo"
+    },
+    "loadFromClipboard": {
+        "message": "Cargar desde el portapapeles"
+    },
+    "copyToClipboard": {
+        "message": "Copiar al portapapeles"
     },
     "autoConnectEnabled": {
         "message": "Auto-Conectar: Activado - La aplicación intenta conectar automáticamente cuando detecta un nuevo puerto"
@@ -223,6 +309,10 @@
     "userLanguageSelect": {
         "message": "Selecciona el idioma predeterminado"
     },
+    "language_DEFAULT": {
+        "message": "Idioma del sistema ({{systemLanguage}})",
+        "description": "In the selection of languages, this is the default language of the system or English as fallback."
+    },
     "sensorDataFlashNotFound": {
         "message": "Memoria flash<br>no disponible",
         "description": "Text of the dataflash image in the header of the page."
@@ -268,6 +358,9 @@
     "rebootFlightControllerReady": {
         "message": "Controlador de vuelo disponible"
     },
+    "rebootFlightControllerFailed": {
+        "message": "El controlador de vuelo no se ha reconectado"
+    },
     "deviceRebooting": {
         "message": "Dispositivo - <span class=\"message-negative\">Reiniciando</span>"
     },
@@ -289,6 +382,10 @@
     "tabOptions": {
         "message": "Opciones"
     },
+    "sidebarSettingsMenu": {
+        "message": "Ajustes",
+        "description": "Accessible label for the gear button in the sidebar footer that opens the settings menu (Options, Log, dark mode, expert mode)."
+    },
     "sidebarToggleDarkMode": {
         "message": "Cambiar modo oscuro / claro",
         "description": "Item in the sidebar footer settings menu that toggles dark mode."
@@ -305,6 +402,9 @@
     },
     "sensorConfigHardware": {
         "message": "Sensores Hardware"
+    },
+    "sensorConfigActiveGyros": {
+        "message": "Giroscopios activos"
     },
     "sensorConfigGyroLabel": {
         "message": "Giro $1"
@@ -373,6 +473,33 @@
     "autotunePhaseMargin": {
         "message": "Margen de fase"
     },
+    "autotuneMaxPhaseMargin": {
+        "message": "Margen de fase máximo"
+    },
+    "autotuneLoopDelay": {
+        "message": "Retardo del bucle"
+    },
+    "autotuneTargetMargin": {
+        "message": "Objetivo de ajuste"
+    },
+    "autotuneMarginAggressive": {
+        "message": "Agresivo"
+    },
+    "autotuneMarginNormal": {
+        "message": "Normal"
+    },
+    "autotuneMarginConservative": {
+        "message": "Conservador"
+    },
+    "autotuneTargetUnreachable": {
+        "message": "$1: este modelo no puede alcanzar $2° de margen de fase (su límite es aproximadamente $3), por lo que se mantiene la ganancia en lugar de estimarla. Elige un objetivo inferior o añade D para aumentar el límite."
+    },
+    "autotuneSensitivityBinds": {
+        "message": "$1: en este caso, la ganancia está limitada por la sensibilidad máxima, no por el margen de fase. El bucle pasa cerca de −1 por encima de la frecuencia de cruce, por lo que la recomendación no alcanza el margen objetivo."
+    },
+    "autotuneSensitivityUnreachable": {
+        "message": "$1: ninguna ganancia alcanzable en una pasada mantiene la sensibilidad máxima dentro del límite de robustez. El valor propuesto es el mejor disponible, pero no necesariamente seguro: úsalo como punto de partida y vuelve a medir."
+    },
     "autotuneResonantPeak": {
         "message": "Pico resonante"
     },
@@ -387,6 +514,12 @@
     },
     "autotuneApplied": {
         "message": "Ganancias aplicadas y guardadas."
+    },
+    "autotuneApplyConfirmText": {
+        "message": "Al aplicar se escriben los valores de los deslizadores de ajuste en el controlador de vuelo y se guardan en la EEPROM. Las ganancias recomendadas pueden desestabilizar el modelo al armarlo por primera vez, así que prepárate para desarmar durante la primera prueba."
+    },
+    "autotuneApplyConfirmTitle": {
+        "message": "¿Aplicar las ganancias recomendadas?"
     },
     "autotuneApplyFailed": {
         "message": "Error al aplicar ganancias"
@@ -517,6 +650,10 @@
     "tabAuxiliary": {
         "message": "Modos"
     },
+    "logActionOpenWindow": {
+        "message": "Abrir en una ventana nueva",
+        "description": "Opens the activity log in a separate window that can be moved independently of the app."
+    },
     "tabLog": {
         "message": "Registro"
     },
@@ -549,6 +686,12 @@
     "connectionFailed": {
         "message": "<span class=\"message-negative\">Error</span> al conectarse al puerto seleccionado. Comprueba que el dispositivo es accesible y que los ajustes de conexión son correctos, y vuelve a intentarlo."
     },
+    "connectionLostTitle": {
+        "message": "Conexión perdida"
+    },
+    "connectionLostUnresponsive": {
+        "message": "El controlador de vuelo <span class=\"message-negative\">ha dejado de responder</span> y se ha cerrado la conexión. Vuelve a conectar la placa e inténtalo de nuevo; si el problema persiste, apaga y enciende el controlador de vuelo."
+    },
     "serialPortClosedOk": {
         "message": "Puerto serie cerrado <span class=\"message-positive\">correctamente</span>"
     },
@@ -569,6 +712,15 @@
     },
     "stm32UsbDfuNotFound": {
         "message": "USB DFU no encontrado"
+    },
+    "dfuDeviceOpenFailed": {
+        "message": "No se ha podido abrir el dispositivo DFU. Vuelve a conectar el controlador de vuelo e inténtalo de nuevo"
+    },
+    "dfuDeviceAccessDeniedLinux": {
+        "message": "Se ha denegado el acceso al dispositivo DFU. Comprueba que las reglas udev están instaladas; consulta la documentación para obtener instrucciones"
+    },
+    "dfuDeviceAccessDeniedWindows": {
+        "message": "Se ha denegado el acceso al dispositivo DFU. Instala el controlador WinUSB (ImpulseRC Driver Fixer o Zadig) y cierra cualquier otro programa que esté usando el controlador de vuelo"
     },
     "stm32DfuPermissionRequired": {
         "message": "El dispositivo se ha reiniciado en modo DFU.<br><br>Tu navegador requiere permiso USB para acceder al dispositivo DFU. Pulsa en el botón de abajo para seleccionarlo del selector de dispositivos."
@@ -672,6 +824,12 @@
     "reportProblemsDialogAPI_VERSION_MAX_SUPPORTED": {
         "message": "<span class=\"message-negative\"><strong>La versión de la aplicación usada ($1) no soporta el firmware $2</strong></span>.<br>$t(configuratorUpdateHelp.message)"
     },
+    "reportProblemsDialogMOTOR_PROTOCOL_DISABLED": {
+        "message": "<strong>No hay ningún protocolo de salida de motores seleccionado</strong>.<br>Selecciona un protocolo de salida de motores adecuado para tus ESC en '$t(configurationEscFeatures.message)' en la pestaña '$t(tabMotorTesting.message)'.<br>$t(escProtocolDisabledMessage.message)"
+    },
+    "reportProblemsDialogACC_NEEDS_CALIBRATION": {
+        "message": "<strong>El acelerómetro está activado, pero no está calibrado</strong>.<br>Si vas a usar el acelerómetro, sigue las instrucciones de '$t(initialSetupButtonCalibrateAccel.message)' en la pestaña '$t(tabSensorConfig.message)'. Si hay alguna función activada que requiera el acelerómetro (modos de autonivelación, rescate GPS, ...), no se podrá armar el modelo hasta que se haya calibrado el acelerómetro.<br>Si no vas a usar el acelerómetro, se recomienda desactivarlo en '$t(configurationSystem.message)' en la pestaña '$t(tabConfiguration.message)'."
+    },
     "infoVersionOs": {
         "message": "SO: <strong>{{operatingSystem}}</strong>",
         "description": "Message that appears in the GUI log panel indicating operating system"
@@ -772,6 +930,14 @@
         "message": "Conexión:",
         "description": "Connection time text shown in the status bar"
     },
+    "statusbar_expand": {
+        "message": "Mostrar detalles de estado",
+        "description": "Accessible label for the status bar expand button on the compact phone layout"
+    },
+    "statusbar_collapse": {
+        "message": "Ocultar detalles de estado",
+        "description": "Accessible label for the status bar collapse button on the compact phone layout"
+    },
     "dfu_erased_kilobytes": {
         "message": "Borrados $1 kB de flash <span class=\"message-positive\">correctamente</span>"
     },
@@ -790,8 +956,14 @@
     "defaultHardwareHead": {
         "message": "Hardware"
     },
+    "defaultHardwareText": {
+        "message": "Betaflight funciona en controladores de vuelo de muchos fabricantes, que aparecen en la pestaña de instalación de firmware. El soporte de tu hardware lo proporciona su fabricante; consulta <a href=\"https://betaflight.com/support\" target=\"_blank\" rel=\"noopener noreferrer\">Soporte de hardware</a>.<br /><br />Utilidades y controladores de hardware útiles:<ul><li>Para hardware antiguo que use un chip USB a serie CP210x, puedes descargar los últimos <b>controladores CP210x</b> desde <a href=\"https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers\" target=\"_blank\" rel=\"noopener noreferrer\">aquí</a></li><li>Puedes descargar la última versión de <b>Zadig</b> para instalar controladores USB en Windows desde <a href=\"https://zadig.akeo.ie/\" target=\"_blank\" rel=\"noopener noreferrer\">aquí</a></li><li>Puedes descargar <b>ImpulseRC Driver Fixer</b> desde <a href=\"https://github.com/ImpulseRC/ImpulseRC_Driver_Fixer\" target=\"_blank\" rel=\"noopener noreferrer\">aquí</a></li></ul>"
+    },
     "defaultSoftwareHead": {
         "message": "Software"
+    },
+    "defaultSoftwareText": {
+        "message": "Nuestro visor de registros Blackbox está integrado en esta aplicación. Abre la pestaña <strong>Visor Blackbox</strong> para analizar tus registros de vuelo.<br /><br />Nuestra colección de <a href=\"https://github.com/betaflight/betaflight-tx-lua-scripts/releases\" target=\"_blank\" rel=\"noopener noreferrer\">scripts Lua para emisoras</a> está disponible en GitHub.<br /><br />Puedes descargar el <a href=\"https://github.com/betaflight\" target=\"_blank\" rel=\"noopener noreferrer\">código fuente</a> del firmware y de esta aplicación desde GitHub."
     },
     "defaultContributingHead": {
         "message": "Contribuir"
@@ -851,6 +1023,9 @@
     "defaultSupportSubline2": {
         "message": "Desarrollador"
     },
+    "defaultSupport": {
+        "message": "El equipo de Betaflight corrige los errores de Betaflight: informa de ellos en GitHub. Para obtener ayuda con tu hardware, contacta con su fabricante. Para obtener ayuda con tu montaje y configuración, pregunta a la comunidad en Discord o busca en la wiki.<br /><br />"
+    },
     "defaultSupport2": {
         "message": "<a href=\"https://betaflight.com/docs/wiki\" target=\"_blank\" rel=\"noopener noreferrer\">Wiki de Betaflight</a>"
     },
@@ -859,6 +1034,9 @@
     },
     "defaultSupport4": {
         "message": "<a href=\"https://github.com/Betaflight\" target=\"_blank\" rel=\"noopener noreferrer\">GitHub</a>"
+    },
+    "defaultSupport5": {
+        "message": "<a href=\"https://discord.betaflight.com/invite\" target=\"_blank\" rel=\"noopener noreferrer\">Comunidad de Betaflight en Discord</a>"
     },
     "initialSetupButtonCalibrateAccel": {
         "message": "Calibrar Acelerómetro"
@@ -1077,6 +1255,10 @@
         "message": "Mantener posición está activado",
         "description": "Message that pops up to describe the POSHOLD arming disable flag"
     },
+    "initialSetupArmingDisableFlagsTooltipAUTOPILOT": {
+        "message": "El interruptor del modo de piloto automático está activo",
+        "description": "Message that pops up to describe the AUTOPILOT arming disable flag"
+    },
     "initialSetupArmingDisableFlagsTooltipARM_SWITCH": {
         "message": "Una de las otras banderas de desarmado estaba activa al armar",
         "description": "Message that pops up to describe the ARM_SWITCH arming disable flag"
@@ -1161,6 +1343,12 @@
     },
     "initialSetupAccelCalibEnded": {
         "message": "Calibración del acelerómetro <span class=\"message-positive\">finalizada</span>"
+    },
+    "initialSetupMagCalibStarted": {
+        "message": "Calibración del magnetómetro iniciada"
+    },
+    "initialSetupMagCalibEnded": {
+        "message": "Calibración del magnetómetro <span class=\"message-positive\">finalizada</span>"
     },
     "initialSetupSettingsRestored": {
         "message": "Ajustes <strong>por defecto</strong> restaurados"
@@ -1266,6 +1454,12 @@
     "featureRX_SPI": {
         "message": "SPI Rx (ej. Rx incorporado)"
     },
+    "escSensorSerialPort": {
+        "message": "Puerto serie de telemetría del ESC"
+    },
+    "escSensorSerialPortHelp": {
+        "message": "UART en la que se recibe la telemetría del ESC. A partir de la API 1.49 se configura en el propio sensor del ESC; la pestaña Puertos solo la muestra."
+    },
     "featureESC_SENSOR": {
         "message": "Usar telemetría KISS/BLHeli_32 ESC <b>sobre un cable independiente</b>"
     },
@@ -1292,6 +1486,27 @@
     },
     "configurationTelemetry": {
         "message": "Telemetría"
+    },
+    "telemetryInstanceTitle": {
+        "message": "Telemetría $1"
+    },
+    "telemetryInstanceProtocol": {
+        "message": "Protocolo"
+    },
+    "telemetryInstancePort": {
+        "message": "Puerto serie"
+    },
+    "telemetryInstanceBaud": {
+        "message": "Velocidad en baudios"
+    },
+    "rcdeviceSectionTitle": {
+        "message": "Control de cámara"
+    },
+    "rcdeviceSerialPort": {
+        "message": "Puerto serie"
+    },
+    "rcdeviceSerialPortHelp": {
+        "message": "UART a la que está conectada una cámara con protocolo RunCam. A partir de la API 1.49 se configura en el propio dispositivo; la pestaña Puertos solo la muestra."
     },
     "configurationTelemetryHelp": {
         "message": "Salida de telemetría desde el receptor"
@@ -1324,6 +1539,18 @@
         "message": "Telémetro",
         "description": "Don't translate!!!"
     },
+    "rangefinderSerialPort": {
+        "message": "Puerto serie del telémetro"
+    },
+    "rangefinderSerialPortHelp": {
+        "message": "UART a la que está conectado el telémetro. A partir de la API 1.49 se configura en el propio telémetro; la pestaña Puertos solo la muestra."
+    },
+    "opticalflowSerialPort": {
+        "message": "Puerto serie del flujo óptico"
+    },
+    "opticalflowSerialPortHelp": {
+        "message": "UART a la que está conectado el sensor de flujo óptico. Si un módulo proporciona flujo y distancia, debes configurar cada uno por separado."
+    },
     "configurationOpticalflow": {
         "message": "Flujo óptico",
         "description": "Don't translate!!!"
@@ -1345,6 +1572,93 @@
     },
     "configurationBoardAlignmentHelp": {
         "message": "Rotación arbitraria de la placa en grados, para permitir montaje de lado / boca abajo / rotada etc. Al ejecutar sensores externos, usa la alineación del sensor (Giro, Acc, Mag) para definir la posición del sensor independientemente de la orientación de la placa. "
+    },
+    "boardAlignmentWizard-Launch": {
+        "message": "Detectar automáticamente la alineación de la placa"
+    },
+    "boardAlignmentWizard-DialogTitle": {
+        "message": "Asistente de alineación de la placa"
+    },
+    "boardAlignmentWizard-Intro": {
+        "message": "Este asistente detecta cómo está montado tu controlador de vuelo guiándote a través de cuatro movimientos sencillos. Coloca el dron en una superficie plana con la cámara apuntando en dirección contraria a ti (hacia la pantalla) y sigue las instrucciones."
+    },
+    "boardAlignmentWizard-Start": {
+        "message": "Iniciar"
+    },
+    "boardAlignmentWizard-HintFlat": {
+        "message": "Coloca el dron en posición horizontal con la cámara apuntando en dirección contraria a ti (hacia la pantalla)."
+    },
+    "boardAlignmentWizard-HintPitchDown": {
+        "message": "Inclina el morro hacia abajo unos 45°, de modo que la cámara apunte al suelo."
+    },
+    "boardAlignmentWizard-HintRollRight": {
+        "message": "Inclina el lado derecho hacia abajo unos 45°, bajando los brazos derechos y levantando los izquierdos."
+    },
+    "boardAlignmentWizard-HintYawCW": {
+        "message": "Gira el dron unos 45° en el sentido de las agujas del reloj (visto desde arriba)."
+    },
+    "boardAlignmentWizard-HintLevel": {
+        "message": "Devuelve el dron a la posición horizontal."
+    },
+    "boardAlignmentWizard-HoldSteady": {
+        "message": "Mantenlo quieto..."
+    },
+    "boardAlignmentWizard-Settling": {
+        "message": "Estabilizando"
+    },
+    "boardAlignmentWizard-Tilting": {
+        "message": "Sigue inclinando"
+    },
+    "boardAlignmentWizard-LevelOut": {
+        "message": "Vuelve a nivelarlo"
+    },
+    "boardAlignmentWizard-AxisDetected": {
+        "message": "Eje detectado: mantenlo quieto"
+    },
+    "boardAlignmentWizard-YawProgress": {
+        "message": "Rotación"
+    },
+    "boardAlignmentWizard-Computing": {
+        "message": "Calculando alineación..."
+    },
+    "boardAlignmentWizard-ResultTitle": {
+        "message": "Alineación detectada"
+    },
+    "boardAlignmentWizard-ResultNoChange": {
+        "message": "La alineación de tu placa parece correcta; no hace falta realizar cambios."
+    },
+    "boardAlignmentWizard-ResultCurrent": {
+        "message": "Actual"
+    },
+    "boardAlignmentWizard-ResultDetected": {
+        "message": "Detectada"
+    },
+    "boardAlignmentWizard-Apply": {
+        "message": "Aplicar"
+    },
+    "boardAlignmentWizard-Cancel": {
+        "message": "Cancelar"
+    },
+    "boardAlignmentWizard-Retry": {
+        "message": "Intentar de nuevo"
+    },
+    "boardAlignmentWizard-LowConfidence": {
+        "message": "La confianza de la detección es reducida; comprueba el resultado con la orientación mostrada en tiempo real antes de aplicarlo."
+    },
+    "boardAlignmentWizard-NoAccelerometer": {
+        "message": "Se necesita un acelerómetro para ejecutar este asistente."
+    },
+    "boardAlignmentWizard-AccNeedsCalibration": {
+        "message": "Calibra el acelerómetro antes de ejecutar este asistente."
+    },
+    "boardAlignmentWizard-Error-missing_samples": {
+        "message": "No se han recogido algunas muestras. Inténtalo de nuevo."
+    },
+    "boardAlignmentWizard-Error-no_gravity": {
+        "message": "El acelerómetro no detecta la gravedad. Asegúrate de que el controlador de vuelo esté conectado y no se esté moviendo."
+    },
+    "boardAlignmentWizard-Confirmed": {
+        "message": "¡Capturado!"
     },
     "configurationSensorGyroToUse": {
         "message": "Giro/Acel"
@@ -1430,6 +1744,9 @@
     },
     "configurationThrottleMaximum": {
         "message": "Acelerador Máximo (valor más alto de ESC al estar armado)"
+    },
+    "configurationMotorKv": {
+        "message": "KV del motor"
     },
     "configurationThrottleMinimumCommand": {
         "message": "Comando Mínimo (valor de ESC al estar desarmado)"
@@ -1573,6 +1890,34 @@
     "configurationGPSubxSbas": {
         "message": "Tipo de Asistencia en Tierra"
     },
+    "gpsSerialPort": {
+        "message": "Puerto serie"
+    },
+    "gpsSerialPortHelp": {
+        "message": "UART a la que está conectado el módulo GPS. Cambiarla requiere reiniciar."
+    },
+    "gpsSerialBaud": {
+        "message": "Velocidad en baudios"
+    },
+    "gpsSerialBaudHelp": {
+        "message": "Velocidad a la que se espera que funcione el módulo GPS. Betaflight también prueba las demás velocidades si no consigue comunicarse, por lo que esta es un punto de partida y no un ajuste fijo."
+    },
+    "gpsSerialPortSaveFailed": {
+        "message": "No se ha podido configurar el puerto serie del GPS, por lo que no se ha guardado nada."
+    },
+    "gpsProtocolUnknown": {
+        "message": "Desconocido ({{1}})",
+        "description": "Shown in the GPS protocol list when the FC reports a provider this build cannot name; {{1}} is the raw provider index."
+    },
+    "dronecanCanDevice": {
+        "message": "Bus CAN"
+    },
+    "dronecanCanDeviceHelp": {
+        "message": "Bus CAN al que están conectados los módulos DroneCAN. Este ajuste corresponde a DroneCAN en su conjunto, por lo que al cambiarlo se trasladan todos los dispositivos DroneCAN, no solo el GPS. Cambiarlo requiere reiniciar."
+    },
+    "dronecanSaveFailed": {
+        "message": "No se ha podido cambiar la configuración de DroneCAN, por lo que no se ha guardado nada."
+    },
     "configurationGPSAutoBaud": {
         "message": "Velocidad automática"
     },
@@ -1595,8 +1940,24 @@
         "message": "Cuando se activa, sólo el primer armado después de que la batería se conecte será usado como punto origen. Si no se activa, cada vez que la aeronave se arme, el punto origen será actualizado.",
         "description": "Help text for the option to set the Home Point with the first arm only, not with each arm in the GPS Configuration"
     },
+    "configurationGPSNotInBuild": {
+        "message": "Esta compilación de firmware no incluye compatibilidad con GPS. Vuelve a compilar el firmware con la opción de compilación GPS para configurar y usar el GPS.",
+        "description": "Shown in the GPS Configuration box when the connected firmware was built without the GPS build option"
+    },
     "configurationSerialRX": {
         "message": "Proveedor del Receptor Serie"
+    },
+    "portsPortNone": {
+        "message": "Ninguno"
+    },
+    "receiverSerialPort": {
+        "message": "Puerto serie"
+    },
+    "receiverSerialPortHelp": {
+        "message": "UART a la que está conectado el receptor serie. La velocidad en baudios depende del proveedor, por lo que no hay nada que configurar aquí. Cambiar el puerto requiere reiniciar."
+    },
+    "receiverSerialPortSaveFailed": {
+        "message": "No se ha podido configurar el puerto serie del receptor, por lo que no se ha guardado nada."
     },
     "someRXTypesDisabled": {
         "message": "Algunos proveedores del receptor no están soportados por la configuración de compilación actual."
@@ -1606,6 +1967,12 @@
     },
     "configurationSpiRX": {
         "message": "Proveedor del Receptor Bus SPI"
+    },
+    "configurationSaved": {
+        "message": "Configuración guardada"
+    },
+    "configurationSaveFailed": {
+        "message": "No se ha podido guardar la configuración"
     },
     "dialogClose": {
         "message": "Cerrar"
@@ -1645,6 +2012,123 @@
     },
     "portsMSPHelp": {
         "message": "<strong>Nota:</strong> <span class=\"message-negative\">NO</span> desactives MSP en el primer puerto serie a menos que sepas lo que estás haciendo. Puede que tengas que reinstalar y borrar la configuración si lo haces."
+    },
+    "portsTilesHelp": {
+        "message": "Este firmware asigna los puertos serie en la pestaña de cada función. Cada recuadro muestra lo que está conectado a la placa y la función que utiliza actualmente cada puerto."
+    },
+    "portsPeripheralsUnsupported": {
+        "message": "Este firmware todavía no proporciona el inventario de sus periféricos."
+    },
+    "portsSectionSerial": {
+        "message": "Puertos serie"
+    },
+    "portsSectionDronecan": {
+        "message": "DroneCAN"
+    },
+    "portsSectionSensors": {
+        "message": "Sensores"
+    },
+    "portsTileUnassigned": {
+        "message": "Sin asignar"
+    },
+    "portsTileConfigure": {
+        "message": "Configurar"
+    },
+    "portsTileCanNode": {
+        "message": "Nodo"
+    },
+    "portsClaimActiveHelp": {
+        "message": "El puerto está activo para esta función"
+    },
+    "portsClaimInactiveHelp": {
+        "message": "Asignado pero inactivo: ha perdido un conflicto de puertos o hay un reinicio pendiente"
+    },
+    "portsInactiveSoftSerialFeature": {
+        "message": "Inactivo: activa la función SOFTSERIAL en la pestaña Configuración"
+    },
+    "portsInactiveNoPins": {
+        "message": "Inactivo: no hay pines asignados a este puerto"
+    },
+    "portsInactiveReason": {
+        "message": "Inactivo: {{1}}"
+    },
+    "portsPortInactive": {
+        "message": "inactivo"
+    },
+    "portsPortFree": {
+        "message": "libre"
+    },
+    "portsClaimMsp": {
+        "message": "MSP"
+    },
+    "portsClaimGps": {
+        "message": "GPS"
+    },
+    "portsClaimRx": {
+        "message": "Receptor serie"
+    },
+    "portsClaimBlackbox": {
+        "message": "Registro de Caja Negra"
+    },
+    "portsClaimEscSensor": {
+        "message": "Telemetría del ESC"
+    },
+    "portsClaimRcdevice": {
+        "message": "Cámara (dispositivo RunCam)"
+    },
+    "portsClaimGimbal": {
+        "message": "Cardán"
+    },
+    "portsClaimVtx": {
+        "message": "Transmisor de vídeo"
+    },
+    "portsClaimRangefinder": {
+        "message": "Telémetro"
+    },
+    "portsClaimOpticalflow": {
+        "message": "Flujo óptico"
+    },
+    "portsClaimOsd": {
+        "message": "OSD"
+    },
+    "portsClaimOsdCustomText": {
+        "message": "Texto personalizado del OSD"
+    },
+    "portsClaimTelemetry": {
+        "message": "Telemetría"
+    },
+    "portsConflictTitle": {
+        "message": "Puerto ya en uso"
+    },
+    "portsConflictWarning": {
+        "message": "Estás asignando un puerto serie que ya está usando otra función. Al guardar se restablecerán todos los puertos a sus valores predeterminados (sin configurar):"
+    },
+    "portsConflictItem": {
+        "message": "<strong>{{port}}</strong> está siendo utilizado por {{features}}"
+    },
+    "portsConflictQuestion": {
+        "message": "¿Quieres guardar de todos modos?"
+    },
+    "portsConflictSaveAnyway": {
+        "message": "Guardar de todos modos"
+    },
+    "portsConflictCancel": {
+        "message": "Cancelar"
+    },
+    "portsSensorGyro": {
+        "message": "Giroscopio"
+    },
+    "portsSensorAcc": {
+        "message": "Acelerómetro"
+    },
+    "portsSensorBaro": {
+        "message": "Barómetro"
+    },
+    "portsSensorMag": {
+        "message": "Magnetómetro"
+    },
+    "portsSensorNotDetected": {
+        "message": "Configurado pero no detectado"
     },
     "portsTelemetryDisabled": {
         "message": "Desactivado"
@@ -1708,6 +2192,12 @@
     },
     "portsFunction_VTX_MSP": {
         "message": "VTX (MSP + Displayport)"
+    },
+    "portsFunction_GIMBAL": {
+        "message": "Cardán"
+    },
+    "portsFunction_OSD_CUSTOM_TEXT": {
+        "message": "Texto personalizado del OSD"
     },
     "pidTuningProfileOption": {
         "message": "Perfil $1"
@@ -1952,6 +2442,26 @@
         "message": "Un factor impulsor adicional, derivado exclusivamente de la entrada de mandos, que ayuda a empujar la nave rápidamente hacia movimientos rápidos de mandos.<br><br>La prealimentación no puede causar oscilación, permite un P más bajo para conseguir una respuestas similar de los mandos, y contraresta la oposición natural de D a los movimientos.<br><br>Valores bajos o cero resultarán en una respuesta más suave pero más retrasada a las entradas de mandos.",
         "description": "Feedforward Term helpicon message on PID table titlebar"
     },
+    "pidTuningPhysicalUnits": {
+        "message": "Unidades físicas",
+        "description": "Section label above the PID gains expressed in physical units"
+    },
+    "pidTuningPhysicalUnitsHelp": {
+        "message": "Estos valores muestran las ganancias anteriores en unidades físicas. No puedes editarlos. Durante el vuelo, TPA, la compensación de caída de batería y la mezcla de motores modifican los valores efectivos.",
+        "description": "Help for the physical units section of the PID table"
+    },
+    "pidTuningPhysicalUnitP": {
+        "message": "% / 100°/s",
+        "description": "Unit label for P in physical units"
+    },
+    "pidTuningPhysicalUnitPHelp": {
+        "message": "Salida de motor de P para un error de velocidad angular de 100 grados/s, en porcentaje del rango del motor.",
+        "description": "Help for P in physical units"
+    },
+    "pidTuningPhysicalUnitI": {
+        "message": "Tiempo de integración ms",
+        "description": "Unit label for I in physical units"
+    },
     "pidTuningMaxRateWarning": {
         "message": "<span class=\"message-negative\"><b>Atención:</b></span> tasas muy altas pueden causar desincronizaciones en deceleraciones rápidas."
     },
@@ -2195,6 +2705,13 @@
     "auxiliaryToggleUnused": {
         "message": "Ocultar modos no usados"
     },
+    "auxiliarySearch": {
+        "message": "Buscar modos",
+        "description": "Accessible label and placeholder for the Modes tab search field. Matches any part of a mode name from the second character."
+    },
+    "auxiliaryNoModesFound": {
+        "message": "Ningún modo coincide con los filtros actuales."
+    },
     "auxiliaryMin": {
         "message": "Mín"
     },
@@ -2427,6 +2944,10 @@
         "message": "Cambia el VTX a modo Pit (potencia de salida baja, si es compatible)",
         "description": "Help text to VTX PIT MODE mode"
     },
+    "auxiliaryHelpMode_WPCAPTURE": {
+        "message": "Captura puntos de ruta en vuelo: una pulsación corta añade la posición actual al plan de vuelo como punto de ruta; mantener el interruptor durante 1,5 segundos elimina el último punto de ruta",
+        "description": "Help text to WP CAPTURE mode"
+    },
     "auxiliaryHelpMode_LAPTIMERRESET": {
         "message": "Reiniciar el cronómetro del transpondedor",
         "description": "Help text to LAP TIMER RESET mode"
@@ -2586,6 +3107,9 @@
     },
     "servosChangeDirection": {
         "message": "Cambiar dirección en TX para Igualar"
+    },
+    "servosForwardChannel": {
+        "message": "Reenviar canal {{channel}} al servo {{servo}}"
     },
     "servosName": {
         "message": "Nombre"
@@ -2754,6 +3278,32 @@
     },
     "flightPlanLongitude": {
         "message": "Longitud <span class=\"units\">°</span>"
+    },
+    "flightPlanAltitudeWithUnit": {
+        "message": "Altitud <span class=\"units\">{{unit}} AMSL</span>",
+        "description": "Waypoint editor label. {{unit}} is the selected altitude unit: ft or m"
+    },
+    "flightPlanAltitudeAria": {
+        "message": "Altitud en {{unit}} AMSL",
+        "description": "Plain-text aria-label variant of flightPlanAltitudeWithUnit for screen readers. {{unit}} is ft or m"
+    },
+    "flightPlanSpeedWithUnit": {
+        "message": "Velocidad <span class=\"units\">{{unit}}</span>",
+        "description": "Waypoint editor label. {{unit}} is the selected speed unit: mph or km/h"
+    },
+    "flightPlanSpeedAria": {
+        "message": "Velocidad en {{unit}}",
+        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is mph or km/h"
+    },
+    "flightPlanUnits": {
+        "message": "Unidades",
+        "description": "Label of the Flight Plan tab selector that switches between imperial and metric display units"
+    },
+    "flightPlanUnitsImperial": {
+        "message": "Imperial (pies, kts, nm)"
+    },
+    "flightPlanUnitsMetric": {
+        "message": "Métrico (m, km/h, km)"
     },
     "flightPlanType": {
         "message": "Tipo de punto de ruta"
@@ -3155,6 +3705,9 @@
     "sensorsSonarSelect": {
         "message": "Sonar"
     },
+    "sensorsPitotSelect": {
+        "message": "Pitot"
+    },
     "sensorsDebugSelect": {
         "message": "Depuración"
     },
@@ -3175,6 +3728,9 @@
     },
     "sensorsSonarTitle": {
         "message": "Sonar - cm"
+    },
+    "sensorsPitotTitle": {
+        "message": "Velocidad del aire - cm/s"
     },
     "cliInfo": {
         "message": "<strong>Nota:</strong> Abandonar la pestaña CLI o pulsar Desconectar enviará \"<strong>exit</strong>\" <strong>automáticamente</strong> a la placa. En los últimos firmwares esto hace que el controlador <strong>reinicie</strong> y los cambios no salvados se <strong>perderán</strong>. <p><strong><span class=\"message-negative\">Atención:</span></strong> En CLI algunos comandos pueden resultar en señales arbitrarias enviadas a los pines de salida de motores. Esto puede provocar que los motores giren si la batería está conectada. Por lo tanto es altamente recomendable asegurarse de que <strong>no hay ninguna batería conectada antes de introducir comandos en CLI</strong>."
@@ -3208,6 +3764,9 @@
     },
     "cliConfirmSnippetBtn": {
         "message": "Ejecutar"
+    },
+    "cliSnippetPreviewLabel": {
+        "message": "Vista previa del fragmento"
     },
     "cliPanelTitle": {
         "message": "Interfaz de línea de comandos"
@@ -3378,6 +3937,9 @@
     "firmwareFlasherReleaseDate": {
         "message": "Fecha:"
     },
+    "firmwareFlasherReleaseCommit": {
+        "message": "Commit:"
+    },
     "firmwareFlasherReleaseTarget": {
         "message": "Placa:"
     },
@@ -3429,6 +3991,12 @@
     "firmwareFlasherNoReboot": {
         "message": "No reiniciar"
     },
+    "firmwareFlasherBuildTypeLabel": {
+        "message": "Tipo de compilación"
+    },
+    "firmwareFlasherBoardLabel": {
+        "message": "Placa"
+    },
     "firmwareFlasherOnlineSelectBuildType": {
         "message": "Selecciona el tipo de versión para ver las placas disponibles."
     },
@@ -3461,6 +4029,21 @@
     },
     "firmwareFlasherManualBaudDescription": {
         "message": "Selección manual de la velocidad de transmisión para placas que no soportan la velocidad por defecto o para instalar por bluetooth.<br /><span class=\"message-negative\">Nota:</span> No se usa cuando la instalación es por USB DFU."
+    },
+    "firmwareFlasherShowReleaseOptions": {
+        "message": "Mostrar opciones de versiones"
+    },
+    "firmwareFlasherShowReleaseOptionsDescription": {
+        "message": "Elige qué versiones mostrar"
+    },
+    "firmwareFlasherOptionLabelShowReleases": {
+        "message": "Mostrar versiones"
+    },
+    "firmwareFlasherOptionLabelShowAllReleases": {
+        "message": "Mostrar todas las versiones"
+    },
+    "firmwareFlasherOptionLabelShowDevelopmentReleases": {
+        "message": "Mostrar versiones de desarrollo"
     },
     "firmwareFlasherOptionLabelSelectFirmwareVersion": {
         "message": "Elige una versión de Firmware"
@@ -3522,6 +4105,9 @@
     },
     "firmwareFlasherFirmwareSize": {
         "message": "{{bytes}} bytes"
+    },
+    "firmwareFlasherFirmwareLocalLoaded": {
+        "message": "Firmware local cargado: {{filename}} ({{bytes}} bytes). No procede de la compilación en la nube de Betaflight, por lo que su soporte corresponde a quien lo haya compilado."
     },
     "firmwareFlasherFirmwareOnlineLoaded": {
         "message": "Cargado Firmware Internet {{filename}} ({{bytes}} bytes)"
@@ -3618,6 +4204,9 @@
     },
     "unstableFirmwareAcknowledgementDialog": {
         "message": "Estás a punto de instalar una <strong>versión en desarrollo del firmware</strong>. Estas versiones son un trabajo en curso, y puede que suceda cualquiera de estas situaciones:<strong><ul><li>el firmware no funcione en absoluto;</li><li>el firmware no sea volable;</li><li>haya problemas de seguridad con el firmware, por ejemplo que se vaya volando;</li><li>el firmware puede causar que la controladora no responda, o quede dañada;</li></ul></strong>Si decides instalar este firmware, <strong>estás asumiendo toda la responsabilidad por el riesgo de que cualquiera de las situaciones anteriores suceda</strong>. Además reconoces que es necesario realizar <strong>pruebas completas de banco sin hélices</strong> antes de cualquier intento de volar este firmware."
+    },
+    "developmentFirmwareAcknowledgement": {
+        "message": "He leído lo anterior y <strong>asumo toda la responsabilidad</strong> por instalar firmware de desarrollo"
     },
     "unstableFirmwareAcknowledgementFlash": {
         "message": "Instalar"
@@ -4857,6 +5446,9 @@
     "powerBatteryProfileOption": {
         "message": "Perfil de batería $1"
     },
+    "powerReceivedBatteryProfile": {
+        "message": "Perfil de batería establecido por el controlador de vuelo: <strong class=\"message-positive\">$1</strong>"
+    },
     "powerBatteryProfileNamePlaceholder": {
         "message": "ej. LiPo, Li-Ion"
     },
@@ -4899,8 +5491,14 @@
     "powerBatteryCapacity": {
         "message": "Capacidad (mAh)"
     },
+    "powerBatteryCapacityHelp": {
+        "message": "Capacidad del perfil de batería activo. Cuando hay perfiles de batería disponibles, el firmware utiliza este valor para los mAh restantes y las advertencias de capacidad del OSD."
+    },
     "osdSetupTitle": {
         "message": "OSD"
+    },
+    "osdToggleElementVisibility": {
+        "message": "Cambiar la visibilidad de {{element}} para el perfil {{profile}}"
     },
     "osdSetupNoOsdChipDetectWarning": {
         "message": "<span class=\"message-negative\"><b>ADVERTENCIA:</b></span> No se detectó ningún chip OSD. Algunos controladores de vuelo no alimentarán correctamente el chip OSD a menos que se conecte a la batería. Por favor, conecta la batería antes de conectar el USB (¡SIN HELICES!)."
@@ -5000,6 +5598,30 @@
         "message": "HD",
         "description": "Option for the video format in the OSD"
     },
+    "osdProtocol": {
+        "message": "Protocolo del OSD"
+    },
+    "osdProtocolHelp": {
+        "message": "Protocolo utilizado para dibujar el OSD. MAX7456 y FrSky OSD controlan un chip o módulo analógico; MSP envía el OSD por la UART indicada abajo, como esperan las gafas DJI, HDZero y Walksnail."
+    },
+    "osdSerialPort": {
+        "message": "Puerto serie del OSD"
+    },
+    "osdSerialPortHelp": {
+        "message": "UART a la que está conectado un OSD serie. A partir de la API 1.49 se configura en el propio OSD; la pestaña Puertos solo la muestra."
+    },
+    "osdCustomTextSerialPort": {
+        "message": "Puerto serie de texto personalizado"
+    },
+    "osdCustomTextSerialPortHelp": {
+        "message": "UART por la que se recibe el texto personalizado del OSD."
+    },
+    "osdCustomTextSerialBaud": {
+        "message": "Velocidad en baudios del texto personalizado"
+    },
+    "osdCustomTextSerialBaudHelp": {
+        "message": "Velocidad en baudios del puerto de texto personalizado del OSD."
+    },
     "osdSetupUnitsTitle": {
         "message": "Unidades"
     },
@@ -5078,6 +5700,18 @@
     },
     "osdSetupUploadingFontFailed": {
         "message": "Error al cargar"
+    },
+    "osdSetupUploadFontWarningNeedSmallFont": {
+        "message": "El OSD está en modo de fuente pequeña, pero la fuente seleccionada es de tamaño estándar. No se mostrará correctamente. ¿Cargar de todos modos?",
+        "description": "Confirmation shown before uploading a standard font to a framebuffer OSD running in small font mode"
+    },
+    "osdSetupUploadFontWarningNeedStandardFont": {
+        "message": "La fuente seleccionada es una fuente pequeña para OSD con framebuffer, pero este OSD utiliza fuentes de tamaño estándar. No se mostrará correctamente. ¿Cargar de todos modos?",
+        "description": "Confirmation shown before uploading a small font to an OSD that uses standard size fonts"
+    },
+    "osdSetupSaveOptions": {
+        "message": "Opciones para guardar el OSD",
+        "description": "Accessible label for the toolbar dropdown button"
     },
     "osdTextElementMainBattVoltage": {
         "message": "Batería: voltaje",
@@ -5691,6 +6325,14 @@
     "osdDescElementLinkQuality": {
         "message": "Indicador de calidad de enlace basado en el porcentaje de paquetes de datos no corruptos recibidos con éxito"
     },
+    "osdTextElementLinkQualityVariantRfMode": {
+        "message": "Modo RF:Calidad de enlace",
+        "description": "One of the variants of the Link Quality element of the OSD"
+    },
+    "osdTextElementLinkQualityVariantQualityOnly": {
+        "message": "Solo calidad de enlace",
+        "description": "One of the variants of the Link Quality element of the OSD"
+    },
     "osdTextElementFlightDist": {
         "message": "Vuelo: distancia",
         "description": "One of the elements of the OSD"
@@ -6223,6 +6865,9 @@
         "message": "Batería: capacidad superada",
         "description": "One of the warnings that can be selected to be shown in the OSD"
     },
+    "osdWarningOverCap": {
+        "message": "Advierte cuando los mAh consumidos superan la capacidad del perfil de batería activo o la alarma de capacidad antigua del OSD si no se ha establecido una capacidad en el perfil"
+    },
     "osdWarningTextRSNR": {
         "message": "RX: RSNR",
         "description": "One of the warnings that can be selected to be shown in the OSD"
@@ -6245,6 +6890,14 @@
     "osdWarningPosHoldFailed": {
         "message": "Error al mantener posición",
         "description": "Warns when the position hold fails (e.g. in GPS mode)"
+    },
+    "osdWarningTextAutopilotAbort": {
+        "message": "Misión del piloto automático abortada",
+        "description": "One of the warnings that can be selected to be shown in the OSD"
+    },
+    "osdWarningAutopilotAbort": {
+        "message": "Misión del piloto automático abortada",
+        "description": "Warns when a waypoint mission aborts (GPS lost, stalled or flyaway)"
     },
     "osdWarningTextUnknown": {
         "message": "Desconocido $1"
@@ -6279,9 +6932,21 @@
     "osdButtonSaved": {
         "message": "Guardado"
     },
+    "vtxHelp": {
+        "message": "Aquí puedes configurar los valores de tu transmisor de vídeo (VTX). Puedes ver y cambiar los valores de transmisión, incluidas las tablas VTX, si el controlador de vuelo y el VTX lo permiten.<br>Para configurar tu VTX sigue estos pasos:<br>1. Ve a <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://betaflight.com/docs/wiki/guides/current/VTX#vtx-tables\">esta</a> página;<br>2. Busca y descarga el archivo de configuración VTX adecuado para tu país y tu modelo de VTX;<br>3. Haz clic en '$t(loadFromFile.message)' abajo, selecciona el archivo de configuración VTX y cárgalo;<br>4. Comprueba que los ajustes sean correctos;<br>5. Haz clic en '$t(save.message)' para guardar los ajustes VTX en el controlador de vuelo.<br>6. Opcionalmente, haz clic en '$t(vtxButtonSaveLua.message)' para guardar un archivo de configuración Lua que puedes usar con los scripts Lua de Betaflight (más información <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://github.com/betaflight/betaflight-tx-lua-scripts/\">aquí</a>.)",
+        "description": "Introduction message in the VTX tab"
+    },
+    "vtxMessageNotSupported": {
+        "message": "<span class=\"message-negative\">Atención:</span> Ningún VTX está respondiendo todavía. Selecciona abajo el protocolo que utiliza el VTX y la UART a la que está conectado y guarda; los demás ajustes aparecerán cuando el dispositivo responda.",
+        "description": "Message to show when the VTX is not supported in the VTX tab"
+    },
     "vtxMessageTableNotConfigured": {
         "message": "<span class=\"message-negative\">Atención:</span> Necesitas configurar y guardar PRIMERO la Tabla VTX de abajo antes de que puedas hacer uso de los campos de $t(vtxSelectedMode.message).",
         "description": "Message to show when the VTX is not supported in the VTX tab"
+    },
+    "vtxMessageVerifyTable": {
+        "message": "<span class=\"message-negative\">Atención:</span> Los valores de la tabla VTX se han cargado, pero todavía no se han guardado en el controlador de vuelo. Debes comprobar y modificar los valores para asegurarte de que son válidos y legales en tu país y después pulsar el botón $t(save.message) para guardarlos en el controlador de vuelo.",
+        "description": "Message to show when the VTX Table has been loaded from a external source"
     },
     "vtxFrequencyChannel": {
         "message": "Introducir frecuencia directamente",
@@ -6411,6 +7076,24 @@
         "message": "Frecuencia a la que el Modo Pit cambia cuando se activa.",
         "description": "Help text for the pit mode field of the VTX tab"
     },
+    "vtxDeviceSetup": {
+        "message": "Dispositivo VTX"
+    },
+    "vtxProtocol": {
+        "message": "Protocolo"
+    },
+    "vtxProtocolHelp": {
+        "message": "Protocolo de control que utiliza el VTX. SmartAudio y Tramp usan la UART indicada abajo; MSP la comparte con MSP, como hacen DJI, HDZero y Walksnail."
+    },
+    "vtxSerialPort": {
+        "message": "Puerto serie"
+    },
+    "vtxSerialPortHelp": {
+        "message": "UART utilizada por el protocolo de control del VTX. A partir de la API 1.49 se configura en el propio VTX; la pestaña Puertos solo la muestra."
+    },
+    "vtxSerialPortMspHelp": {
+        "message": "Un VTX MSP responde por el mismo enlace MSP utilizado para mostrar el OSD en las gafas, por lo que sigue el puerto serie del OSD de la pestaña OSD y no se puede configurar aquí."
+    },
     "vtxLowPowerDisarm": {
         "message": "Desarme de Baja Energía",
         "description": "Text of one of the fields of the VTX tab"
@@ -6511,9 +7194,17 @@
         "message": "<span class=\"message-negative\">Error</span> al cargar la información de Configuración VTX desde el portapapeles. Puede que el contenido no sea correcto.",
         "description": "Message in the GUI log when the VTX Config file is pasted from clipboard"
     },
+    "vtxButtonSaveFileOptions": {
+        "message": "Opciones de exportación de la tabla VTX",
+        "description": "Accessible label for the toolbar dropdown button"
+    },
     "vtxButtonSaveLua": {
         "message": "Guardar Scrip Lua",
         "description": "Save Lua script button in the VTX tab"
+    },
+    "vtxButtonLoadOptions": {
+        "message": "Opciones de carga de la tabla VTX",
+        "description": "Accessible label for the toolbar dropdown button"
     },
     "buttonSaving": {
         "message": "Guardando",
@@ -6570,6 +7261,9 @@
     },
     "configurationBaroHardware": {
         "message": "Barómetro"
+    },
+    "configurationPitot": {
+        "message": "Pitot"
     },
     "configurationMagHardware": {
         "message": "Magnetómetro"
@@ -6640,6 +7334,12 @@
     "magCalibrationQualityPoor": {
         "message": "Deficiente"
     },
+    "magCalibrationFirmwareOffsets": {
+        "message": "Desplazamientos del firmware"
+    },
+    "magCalibrationUnguided": {
+        "message": "Calibración del firmware (antigua)"
+    },
     "magCalibrationUnguidedDesc": {
         "message": "Girar libremente — se autoguarda en el firmware después de 30 segundos"
     },
@@ -6651,6 +7351,12 @@
     },
     "magCalibrationUnguidedDone": {
         "message": "¡Calibración de firmware completada!"
+    },
+    "magCalibrationNotSent": {
+        "message": "No se ha podido iniciar la calibración: el controlador de vuelo no ha recibido el comando."
+    },
+    "magCalibrationLegacyStarting": {
+        "message": "Iniciando..."
     },
     "magCalibrationCheck": {
         "message": "Comprobar"
@@ -6697,6 +7403,12 @@
     "magCalibrationFullZones": {
         "message": "{{covered}} / {{total}} zonas cubiertas"
     },
+    "magCalibrationFullCompute": {
+        "message": "Finalizar calibración"
+    },
+    "magCalibrationFullCoverageHint": {
+        "message": "Cuantas más zonas se cubran, mayor será la precisión; intenta alcanzar 20 / 20 para obtener la mejor calibración y detección de alineación."
+    },
     "magCalibrationFullCoverage": {
         "message": "Cobertura:"
     },
@@ -6709,6 +7421,9 @@
     "magCalibrationFullOffsets": {
         "message": "Calibración:"
     },
+    "magCalibrationFullResidual": {
+        "message": "Residual:"
+    },
     "magCalibrationFullCopyCli": {
         "message": "Copiar CLI"
     },
@@ -6720,6 +7435,24 @@
     },
     "magCalibrationFullInsufficientSamples": {
         "message": "No hay suficientes muestras — girar más tiempo"
+    },
+    "magCalibrationFullRefused": {
+        "message": "Calibración rechazada: {{reason}}"
+    },
+    "magCalibrationFullNoGeo": {
+        "message": "Sin ubicación por GPS, navegador o IP: introduce las coordenadas manualmente para continuar"
+    },
+    "magCalibrationManualLocationTitle": {
+        "message": "Se necesita la ubicación para la calibración"
+    },
+    "magCalibrationManualLocationPlaceholder": {
+        "message": "p. ej. 63.728263, -68.446117"
+    },
+    "magCalibrationManualLocationInvalid": {
+        "message": "Formato de coordenadas no válido. Introdúcelas como: latitud, longitud (p. ej. 63.728263, -68.446117)"
+    },
+    "magCalibrationManualLocationFailed": {
+        "message": "No se ha podido calcular una referencia magnética para esas coordenadas. Compruébalas e inténtalo de nuevo."
     },
     "magCalibrationFullCliCopied": {
         "message": "Comandos CLI copiados al portapapeles"
@@ -6798,6 +7531,9 @@
     },
     "onboardLoggingBlackbox": {
         "message": "Dispositivo de caja negra"
+    },
+    "onboardLoggingSerialPort": {
+        "message": "Puerto serie"
     },
     "onboardLoggingRateOfLogging": {
         "message": "Frecuencia de muestreo"
@@ -7034,6 +7770,10 @@
         "message": "Error al cargar preajustes desde internet",
         "description": "Error report when failed to load presets index or a specific preset"
     },
+    "presetsButtonClearSelection": {
+        "message": "Borrar selección",
+        "description": "Clear the picked presets without applying them to the flight controller"
+    },
     "presetsApplyingPresets": {
         "message": "Aplicando configuración...",
         "description": "First label in the progress dialog when applying configuration (presets or user config)"
@@ -7262,8 +8002,17 @@
     "firmwareFlasherOSDProtocolNotSelectedContinue": {
         "message": "Continuar sin protocolo OSD"
     },
+    "firmwareFlasherOptionLabelVerifiedPartner": {
+        "message": "✅ Soportada por Betaflight"
+    },
     "firmwareFlasherOptionLabelLegacy": {
         "message": "Antiguo"
+    },
+    "firmwareFlasherOptionLabelNotQualified": {
+        "message": "⚠️ Target con soporte del fabricante. Para obtener ayuda con esta placa, contacta con su fabricante."
+    },
+    "firmwareFlasherOptionLabelLegacyTarget": {
+        "message": "⚠️ Placa antigua, que ya no recibe mantenimiento. Úsala bajo tu responsabilidad."
     },
     "coreBuild": {
         "message": "Versión base"
@@ -7328,6 +8077,69 @@
     "osdDescElementBatteryProfileName": {
         "message": "Muestra el nombre o índice del perfil de batería activo"
     },
+    "osdTextElementWpNumber": {
+        "message": "Número de punto de ruta",
+        "description": "One of the elements of the OSD"
+    },
+    "osdDescElementWpNumber": {
+        "message": "Muestra el número del punto de ruta actual y el total del plan de vuelo activo"
+    },
+    "osdTextElementWpCurrentLat": {
+        "message": "Latitud del punto de ruta",
+        "description": "One of the elements of the OSD"
+    },
+    "osdDescElementWpCurrentLat": {
+        "message": "Muestra la latitud del punto de ruta actual"
+    },
+    "osdTextElementWpCurrentLon": {
+        "message": "Longitud del punto de ruta",
+        "description": "One of the elements of the OSD"
+    },
+    "osdDescElementWpCurrentLon": {
+        "message": "Muestra la longitud del punto de ruta actual"
+    },
+    "osdTextElementWpCurrentAlt": {
+        "message": "Altitud del punto de ruta",
+        "description": "One of the elements of the OSD"
+    },
+    "osdDescElementWpCurrentAlt": {
+        "message": "Muestra la altitud del punto de ruta actual"
+    },
+    "osdTextElementWpDistance": {
+        "message": "Distancia al punto de ruta",
+        "description": "One of the elements of the OSD"
+    },
+    "osdDescElementWpDistance": {
+        "message": "Muestra la distancia al punto de ruta actual"
+    },
+    "osdTextElementWpDirection": {
+        "message": "Dirección del punto de ruta",
+        "description": "One of the elements of the OSD"
+    },
+    "osdDescElementWpDirection": {
+        "message": "Muestra una flecha que apunta hacia el punto de ruta actual"
+    },
+    "osdTextElementWpNextNumber": {
+        "message": "Número del siguiente punto de ruta",
+        "description": "One of the elements of the OSD"
+    },
+    "osdDescElementWpNextNumber": {
+        "message": "Muestra el número del siguiente punto de ruta en el plan de vuelo activo"
+    },
+    "osdTextElementWpEta": {
+        "message": "Tiempo estimado de llegada al punto de ruta",
+        "description": "One of the elements of the OSD"
+    },
+    "osdDescElementWpEta": {
+        "message": "Muestra el tiempo estimado de llegada al punto de ruta actual"
+    },
+    "osdTextElementNavMap": {
+        "message": "Mapa de navegación",
+        "description": "One of the elements of the OSD"
+    },
+    "osdDescElementNavMap": {
+        "message": "Minimapa que muestra el punto de inicio, el plan de vuelo y la trayectoria recorrida"
+    },
     "osdSetupPreviewCheckRulers": {
         "message": "Reglas",
         "description": "Label for the checkbox to toggle OSD preview rulers around the preview"
@@ -7376,6 +8188,12 @@
     },
     "userProfileUpdateFailed": {
         "message": "Error al actualizar el perfil"
+    },
+    "userAccountDeleteSuccess": {
+        "message": "Tu cuenta de Betaflight ha sido eliminada"
+    },
+    "userAccountDeleteFailed": {
+        "message": "No se ha podido eliminar la cuenta"
     },
     "userBackupsLoadFailed": {
         "message": "No se pudieron cargar las copias de seguridad"
@@ -7596,6 +8414,10 @@
     "backupNoBackupsAvailable": {
         "message": "No hay copias de seguridad disponibles"
     },
+    "backupRequiresConnection": {
+        "message": "Conecta un controlador de vuelo para habilitar esta acción",
+        "description": "Tooltip shown on disabled backup and restore buttons when no flight controller is connected"
+    },
     "titleEditBackup": {
         "message": "Editar copia de seguridad"
     },
@@ -7604,6 +8426,18 @@
     },
     "sectionUserPasskeys": {
         "message": "Llaves de acceso del usuario"
+    },
+    "sectionDeleteAccount": {
+        "message": "Eliminar cuenta"
+    },
+    "deleteAccountDescription": {
+        "message": "Elimina permanentemente tu cuenta de Betaflight, incluidos tu perfil, claves de acceso, tokens de inicio de sesión y copias de seguridad en la nube. Esta acción no se puede deshacer."
+    },
+    "actionDeleteAccount": {
+        "message": "Eliminar cuenta"
+    },
+    "confirmDeleteAccount": {
+        "message": "Esto eliminará permanentemente tu cuenta de Betaflight, incluidos tu perfil, claves de acceso, tokens de inicio de sesión y todas las copias de seguridad en la nube. Esta acción no se puede deshacer y los datos no se podrán recuperar. ¿Seguro que quieres continuar?"
     },
     "osdPresetPositionAlignTitle": {
         "message": "Alinear a la posición",
@@ -7688,6 +8522,21 @@
     "preflightWmoFog": {
         "message": "Niebla"
     },
+    "preflightWmoLightDrizzle": {
+        "message": "Llovizna ligera"
+    },
+    "preflightWmoModerateDrizzle": {
+        "message": "Llovizna moderada"
+    },
+    "preflightWmoDenseDrizzle": {
+        "message": "Llovizna intensa"
+    },
+    "preflightWmoLightFreezingDrizzle": {
+        "message": "Llovizna helada ligera"
+    },
+    "preflightWmoDenseFreezingDrizzle": {
+        "message": "Llovizna helada intensa"
+    },
     "preflightWmoSlightRain": {
         "message": "Lluvia ligera"
     },
@@ -7696,6 +8545,48 @@
     },
     "preflightWmoHeavyRain": {
         "message": "Lluvia intensa"
+    },
+    "preflightWmoLightFreezingRain": {
+        "message": "Lluvia helada ligera"
+    },
+    "preflightWmoHeavyFreezingRain": {
+        "message": "Lluvia helada intensa"
+    },
+    "preflightWmoSlightSnow": {
+        "message": "Nieve ligera"
+    },
+    "preflightWmoModerateSnow": {
+        "message": "Nieve moderada"
+    },
+    "preflightWmoHeavySnow": {
+        "message": "Nieve intensa"
+    },
+    "preflightWmoSnowGrains": {
+        "message": "Granos de nieve"
+    },
+    "preflightWmoSlightRainShowers": {
+        "message": "Chubascos de lluvia ligeros"
+    },
+    "preflightWmoModerateRainShowers": {
+        "message": "Chubascos de lluvia moderados"
+    },
+    "preflightWmoViolentRainShowers": {
+        "message": "Chubascos de lluvia fuertes"
+    },
+    "preflightWmoSlightSnowShowers": {
+        "message": "Chubascos de nieve ligeros"
+    },
+    "preflightWmoHeavySnowShowers": {
+        "message": "Chubascos de nieve intensos"
+    },
+    "preflightWmoThunderstorm": {
+        "message": "Tormenta"
+    },
+    "preflightWmoThunderstormSlightHail": {
+        "message": "Tormenta con granizo ligero"
+    },
+    "preflightWmoThunderstormHeavyHail": {
+        "message": "Tormenta con granizo intenso"
     },
     "preflightKpLow": {
         "message": "Bajo"
@@ -7757,6 +8648,9 @@
     "preflightDewFogLikely": {
         "message": "Probablemente niebla / condensación"
     },
+    "preflightDewFogExpected": {
+        "message": "Se espera niebla o empañamiento de la lente"
+    },
     "preflightUvLow": {
         "message": "Bajo"
     },
@@ -7781,11 +8675,17 @@
     "preflightBatteryCold": {
         "message": "Capacidad severamente reducida"
     },
+    "preflightBatteryHot": {
+        "message": "Riesgo de hinchazón, mantén la batería a la sombra"
+    },
     "preflightBatteryExtreme": {
         "message": "No volar, calor extremo"
     },
     "preflightCheckBattery": {
         "message": "Batería"
+    },
+    "preflightCheckDensityAlt": {
+        "message": "Alt. de densidad"
     },
     "preflightFeelsLike": {
         "message": "Sensación térmica"
@@ -7808,8 +8708,23 @@
     "preflightElevation": {
         "message": "Elevación"
     },
+    "preflightDensityAlt": {
+        "message": "Altitud de densidad"
+    },
     "preflightDaNormal": {
         "message": "Rendimiento normal"
+    },
+    "preflightDaReduced": {
+        "message": "Sustentación ligeramente reducida"
+    },
+    "preflightDaLow": {
+        "message": "Rendimiento notablemente reducido"
+    },
+    "preflightDaPoor": {
+        "message": "Reducción significativa de la sustentación"
+    },
+    "preflightCivilTwilight": {
+        "message": "Periodo de crepúsculo civil"
     },
     "preflightRefresh": {
         "message": "Actualizar"
@@ -7844,17 +8759,62 @@
     "preflightFlightWindow": {
         "message": "Ventana de vuelo"
     },
+    "preflightTimelineDescription": {
+        "message": "Línea temporal que muestra la noche, la hora azul, la hora dorada y el día, con marcadores de amanecer y atardecer"
+    },
+    "preflightTimelineHelp": {
+        "message": "Pasa el cursor, toca o selecciona un segmento para ver sus horas. Usa la leyenda para resaltar todos los periodos de un tipo."
+    },
+    "preflightTimelineHint": {
+        "message": "Pasa el cursor o toca un segmento para ver las horas exactas."
+    },
+    "preflightTimelineNight": {
+        "message": "Noche y otros crepúsculos"
+    },
+    "preflightBlueHour": {
+        "message": "Hora azul"
+    },
+    "preflightGoldenHour": {
+        "message": "Hora dorada"
+    },
+    "preflightMorning": {
+        "message": "Mañana"
+    },
+    "preflightEvening": {
+        "message": "Tarde"
+    },
     "preflightSunrise": {
         "message": "Salida del sol"
     },
     "preflightSunset": {
         "message": "Puesta del sol"
     },
+    "preflightDaylight": {
+        "message": "Luz diurna"
+    },
     "preflightUvIndex": {
         "message": "Índice UV"
     },
+    "preflightTempRange": {
+        "message": "Rango de temperatura"
+    },
+    "preflightNow": {
+        "message": "Ahora"
+    },
     "preflightCurrentlyDay": {
         "message": "Actualmente"
+    },
+    "preflightDaytime": {
+        "message": "Día"
+    },
+    "preflightNighttime": {
+        "message": "Noche"
+    },
+    "preflightWindForecast": {
+        "message": "Previsión del viento en altura"
+    },
+    "preflightWindForecastHelp": {
+        "message": "La velocidad del viento a diferentes altitudes es fundamental para los vuelos FPV de largo alcance y a gran altura. Normalmente el viento es más fuerte a mayor altitud."
     },
     "preflightTime": {
         "message": "Hora"
@@ -7873,6 +8833,54 @@
     },
     "preflightRainProb": {
         "message": "Lluvia %"
+    },
+    "preflightWindUnit": {
+        "message": "Velocidad del viento en m/s. Altitudes sobre el nivel del suelo (AGL)."
+    },
+    "preflightSolarActivity": {
+        "message": "Actividad solar"
+    },
+    "preflightSolarHelp": {
+        "message": "Una actividad solar elevada (Kp > 5) provoca interferencias ionosféricas que pueden reducir la precisión del GPS y afectar a la fiabilidad del rescate GPS."
+    },
+    "preflightGeoStorm": {
+        "message": "Tormenta geomagnética"
+    },
+    "preflightSolarRadiation": {
+        "message": "Radiación solar"
+    },
+    "preflightRadioBlackout": {
+        "message": "Apagón de radio"
+    },
+    "preflightLastMeasurement": {
+        "message": "Última medición"
+    },
+    "preflightLoadingSolar": {
+        "message": "Cargando datos solares..."
+    },
+    "preflightGNSS": {
+        "message": "Estado GNSS / GPS"
+    },
+    "preflightGNSSHelp": {
+        "message": "La actividad solar afecta a la calidad de la señal de los satélites GNSS. Los valores altos de Kp pueden reducir la precisión de la posición GPS y la fiabilidad del rescate GPS."
+    },
+    "preflightGNSSNote": {
+        "message": "Las condiciones solares y geomagnéticas afectan a la precisión del GPS. Conecta tu dron para ver los datos de satélites en tiempo real en la pestaña GPS."
+    },
+    "preflightKpEffect": {
+        "message": "Impacto ionosférico"
+    },
+    "preflightGPSRescue": {
+        "message": "Estado del rescate GPS"
+    },
+    "preflightMagDeclination": {
+        "message": "Declinación magnética"
+    },
+    "preflightMagInclination": {
+        "message": "Inclinación magnética"
+    },
+    "preflightAirspace": {
+        "message": "Espacio aéreo y zonas de exclusión aérea"
     },
     "preflightMap": {
         "message": "Mapa de ubicación"
@@ -7982,16 +8990,136 @@
     "preflightNotamProviderFaa": {
         "message": "FAA NOTAM API (EE. UU., clave API requerida)"
     },
+    "preflightNotamOpenAipApiKeyLabel": {
+        "message": "Clave API de OpenAIP"
+    },
     "preflightNotamRadius": {
         "message": "Radio de búsqueda"
     },
     "preflightNotamRadiusUnitKm": {
         "message": "km"
     },
+    "preflightNotamSettings": {
+        "message": "Ajustes de datos del espacio aéreo"
+    },
+    "preflightNotamPrivacyNote": {
+        "message": "La consulta de datos del espacio aéreo envía tus coordenadas al proveedor seleccionado. No se transmite ningún otro dato personal."
+    },
+    "preflightNotamLoading": {
+        "message": "Obteniendo datos del espacio aéreo..."
+    },
+    "preflightNotamEmpty": {
+        "message": "No se han encontrado avisos para esta ubicación y radio"
+    },
+    "preflightNotamApiKeyRequired": {
+        "message": "El proveedor seleccionado requiere una clave API. Introduce tu clave en los ajustes de arriba."
+    },
+    "preflightNotamFetchError": {
+        "message": "No se han podido obtener los datos del espacio aéreo"
+    },
+    "preflightNotamActiveNow": {
+        "message": "Activo ahora"
+    },
+    "preflightNotamPermanent": {
+        "message": "Permanente"
+    },
+    "preflightNotamExpired": {
+        "message": "Caducado"
+    },
+    "preflightNotamAltFrom": {
+        "message": "Inferior"
+    },
+    "preflightNotamAltTo": {
+        "message": "Superior"
+    },
     "preflightNotamShowMore": {
         "message": "Mostrar más"
     },
     "preflightNotamShowLess": {
         "message": "Mostrar menos"
+    },
+    "preflightNotamLastFetched": {
+        "message": "Última consulta"
+    },
+    "pidTuningWingSettings": {
+        "message": "Ajustes de ala"
+    },
+    "pidTuningWingSterm": {
+        "message": "Término S"
+    },
+    "pidTuningWingSpaMode": {
+        "message": "Modo"
+    },
+    "pidTuningWingSpaModeHelp": {
+        "message": "Modo SPA para cada eje"
+    },
+    "pidTuningWingSpaCenter": {
+        "message": "Centro"
+    },
+    "pidTuningWingSpaWidth": {
+        "message": "Anchura"
+    },
+    "pidTuningWingSpaWidthHelp": {
+        "message": "Anchura de la transición suave alrededor de spa_center"
+    },
+    "pidTuningWingSpaModeOff": {
+        "message": "DESACTIVADO"
+    },
+    "pidTuningWingSpaModeIFreeze": {
+        "message": "CONGELAR I"
+    },
+    "pidTuningWingSpaModePID": {
+        "message": "PID"
+    },
+    "pidTuningWingSpaModePDIFreeze": {
+        "message": "PD Y CONGELAR I"
+    },
+    "pidTuningWingTPA": {
+        "message": "TPA"
+    },
+    "pidTuningWingTpaSpeedType": {
+        "message": "Tipo de velocidad"
+    },
+    "pidTuningWingTpaSpeedTypeHelp": {
+        "message": "Tipo de modelo de estimación de la velocidad del aire"
+    },
+    "pidTuningWingTpaSpeedBasic": {
+        "message": "Básico"
+    },
+    "pidTuningWingTpaSpeedAdvanced": {
+        "message": "Avanzado"
+    },
+    "pidTuningWingTpaSpeedPitot": {
+        "message": "Sensor Pitot"
+    },
+    "pidTuningWingTpaCurveType": {
+        "message": "Tipo de curva"
+    },
+    "pidTuningWingTpaAdvSpeedCurveExpo": {
+        "message": "Expo"
+    },
+    "speedCurvesReferenceSpeed": {
+        "message": "Velocidad de referencia"
+    },
+    "speedCurvesReferenceSpeedHelp": {
+        "message": "Velocidad de referencia, m/s: las curvas tienen un valor de 1.0 en este punto"
+    },
+    "speedCurvesPower": {
+        "message": "Potencia de las curvas"
+    },
+    "speedCurvesPowerHelp": {
+        "message": "Potencia de las curvas hiperbólicas, *0.1"
+    },
+    "speedCurvesCurveMin": {
+        "message": "Valor mínimo de las curvas"
+    },
+    "speedCurvesCurveMinHelp": {
+        "message": "Límite del valor mínimo de las curvas hiperbólicas, *0.01"
+    },
+    "speedCurvesCurveMax": {
+        "message": "Valor máximo de las curvas"
+    },
+    "speedCurvesCurveMaxHelp": {
+        "message": "Límite del valor máximo de las curvas hiperbólicas, *0.01"
     }
 }

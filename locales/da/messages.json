@@ -1,6 +1,6 @@
 {
     "ledStripLoadFailed": {
-        "message": "LED-konfiguration kunne ikke indlæses. Genopret forbindelse og genindlæs denne fane før du gemmer."
+        "message": "LED konfiguration kunne ikke indlæses. Genopret forbindelse og genindlæs denne fane før du gemmer."
     },
     "yes": {
         "message": "Ja",
@@ -857,6 +857,21 @@
     },
     "tabSwitchWaitForOperation": {
         "message": "Du <span class=\"message-negative\">kan ikke</span> gøre dette lige nu, afvent aktuel operations færdiggørelse..."
+    },
+    "unsavedChangesTitle": {
+        "message": "Ændringer som ikke er gemt"
+    },
+    "unsavedChangesText": {
+        "message": "Denne fane har ændringer, der ikke er gemt endnu."
+    },
+    "unsavedChangesSave": {
+        "message": "Gem ændringer"
+    },
+    "unsavedChangesLeave": {
+        "message": "Forlad uden at gemme"
+    },
+    "unsavedChangesStay": {
+        "message": "Bliv på fane"
     },
     "tabSwitchUpgradeRequired": {
         "message": "Du skal <strong>opgradere</strong> din firmware til seneste version af Betaflight, inden du kan benytte $1-fanen."
@@ -2451,6 +2466,10 @@
         "message": "En ekstra faktor, der udelukkende styres af værdi fra pind flyt, som hjælper med at skubbe fartøjet hurtigt ind i hurtig pind skift.<br><br>FF kan ikke forårsage svingninger, tillader en lavere P for lignende pind flyt, og forskyder den naturlige modstand af D mod støj ved pind flyt.<br><br>Lav eller nul værdi vil resultere i en mere glat bevægelse, men også en mere forsinket reaktion på flyt af pind.",
         "description": "Feedforward Term helpicon message on PID table titlebar"
     },
+    "pidTuningPhysicalUnitP": {
+        "message": "% / 100°/s",
+        "description": "Unit label for P in physical units"
+    },
     "pidTuningMaxRateWarning": {
         "message": "<span class=\"message-negative\"><b>Advarsel:</b></span> meget høje hastigheder kan resultere i desynk ved hurtige deaccelerationer."
     },
@@ -3278,11 +3297,11 @@
     },
     "flightPlanSpeedWithUnit": {
         "message": "Hastighed <span class=\"units\">{{unit}}</span>",
-        "description": "Waypoint editor label. {{unit}} is the selected speed unit: kts or km/h"
+        "description": "Waypoint editor label. {{unit}} is the selected speed unit: mph or km/h"
     },
     "flightPlanSpeedAria": {
         "message": "Hastighed i {{unit}}",
-        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is kts or km/h"
+        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is mph or km/h"
     },
     "flightPlanUnits": {
         "message": "Enhed",
@@ -3708,6 +3727,15 @@
     },
     "sensorsMagTitle": {
         "message": "Kompas"
+    },
+    "sensorsAltitudeDisplayTitle": {
+        "message": "Højde - {{unit}}"
+    },
+    "sensorsSonarDisplayTitle": {
+        "message": "Sonar - {{unit}}"
+    },
+    "sensorsPitotDisplayTitle": {
+        "message": "Luftfart - {{unit}}"
     },
     "sensorsAltitudeTitle": {
         "message": "Højde - meter"
@@ -5030,6 +5058,10 @@
     },
     "failsafeChannelFallbackSettingsTitle": {
         "message": "Indstilling - Trin 1 - fejlsikring via kanal"
+    },
+    "failsafeChannelServoBadge": {
+        "message": "Servo {{servo}} {{min}}–{{max}}",
+        "description": "Badge on a failsafe channel that a servo forwards, with the servo's output range in µs"
     },
     "failsafeChannelFallbackSettingsValueAuto": {
         "message": "Auto",
@@ -7183,9 +7215,17 @@
         "message": "<span class=\"message-negative\">Fejl</span> under indlæsning af VTX konfiguration fra udklipsholder. Måske er indholdet ikke korrekt",
         "description": "Message in the GUI log when the VTX Config file is pasted from clipboard"
     },
+    "vtxButtonSaveFileOptions": {
+        "message": "Eksport af indstillinger i VTX tabel",
+        "description": "Accessible label for the toolbar dropdown button"
+    },
     "vtxButtonSaveLua": {
         "message": "Gem i Lua format",
         "description": "Save Lua script button in the VTX tab"
+    },
+    "vtxButtonLoadOptions": {
+        "message": "Import af indstillinger i VTX tabel",
+        "description": "Accessible label for the toolbar dropdown button"
     },
     "buttonSaving": {
         "message": "Gemmer",
@@ -7789,6 +7829,10 @@
     "presetsLoadError": {
         "message": "Fejl ved hent af predefineret opsætning fra internettet",
         "description": "Error report when failed to load presets index or a specific preset"
+    },
+    "presetsButtonClearSelection": {
+        "message": "Slet valgte",
+        "description": "Clear the picked presets without applying them to the flight controller"
     },
     "presetsApplyingPresets": {
         "message": "Anvender opsætning...",
@@ -8855,6 +8899,21 @@
     },
     "preflightRainProb": {
         "message": "Nedbør %"
+    },
+    "displayUnits": {
+        "message": "Vis enheder"
+    },
+    "displayUnitsMetric": {
+        "message": "Metrisk"
+    },
+    "displayUnitsBritish": {
+        "message": "Britisk"
+    },
+    "displayUnitsImperial": {
+        "message": "Imperiel"
+    },
+    "preflightWindUnitDynamic": {
+        "message": "Vindhastighed i {{unit}}. Højde over jordoverflade (AGL)."
     },
     "preflightWindUnit": {
         "message": "Vindhastighed i m/s. Højde over jordoverfladen (AGL)."

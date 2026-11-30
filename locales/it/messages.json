@@ -885,6 +885,21 @@
     "tabSwitchWaitForOperation": {
         "message": "<span class=\"message-negative\">Non puoi</span> eseguire questa operazione ora, attendere il completamento dell'operazione in corso..."
     },
+    "unsavedChangesTitle": {
+        "message": "Modifiche non salvate"
+    },
+    "unsavedChangesText": {
+        "message": "Questa scheda contiene modifiche che non sono state ancora salvate."
+    },
+    "unsavedChangesSave": {
+        "message": "Salva modifiche"
+    },
+    "unsavedChangesLeave": {
+        "message": "Esci senza salvare"
+    },
+    "unsavedChangesStay": {
+        "message": "Rimani nella scheda"
+    },
     "tabSwitchUpgradeRequired": {
         "message": "Devi <strong>aggiornare</strong> il firmware all'ultima versione di Betaflight prima di poter usare la sezione $1."
     },
@@ -3357,11 +3372,11 @@
     },
     "flightPlanSpeedWithUnit": {
         "message": "Velocità <span class=\"units\">{{unit}}</span>",
-        "description": "Waypoint editor label. {{unit}} is the selected speed unit: kts or km/h"
+        "description": "Waypoint editor label. {{unit}} is the selected speed unit: mph or km/h"
     },
     "flightPlanSpeedAria": {
         "message": "Velocità in {{unit}}",
-        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is kts or km/h"
+        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is mph or km/h"
     },
     "flightPlanUnits": {
         "message": "Unità",
@@ -5112,6 +5127,10 @@
     },
     "failsafeChannelFallbackSettingsTitle": {
         "message": "Fase 1- Impostazioni del Canale Fallback"
+    },
+    "failsafeChannelServoBadge": {
+        "message": "Servo {{servo}} {{min}}–{{max}}",
+        "description": "Badge on a failsafe channel that a servo forwards, with the servo's output range in µs"
     },
     "failsafeChannelFallbackSettingsValueAuto": {
         "message": "Auto",

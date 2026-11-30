@@ -1,4 +1,7 @@
 {
+    "ledStripLoadFailed": {
+        "message": "تعذر تحميل إعدادات LED. أعد الاتصال وإعادة تحميل علامة التبويب هذه قبل الحفظ."
+    },
     "yes": {
         "message": "نعم",
         "description": "General Yes message to be used across the application"
@@ -3298,11 +3301,11 @@
     },
     "flightPlanSpeedWithUnit": {
         "message": "السرعة <span class=\"units\">knots</span>",
-        "description": "Waypoint editor label. {{unit}} is the selected speed unit: kts or km/h"
+        "description": "Waypoint editor label. {{unit}} is the selected speed unit: mph or km/h"
     },
     "flightPlanSpeedAria": {
         "message": "السرعة في {{unit}}",
-        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is kts or km/h"
+        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is mph or km/h"
     },
     "flightPlanUnits": {
         "message": "وحدات",

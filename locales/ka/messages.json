@@ -3345,11 +3345,11 @@
     },
     "flightPlanSpeedWithUnit": {
         "message": "სიჩქარე <span class=\"units\">კვანძები</span>",
-        "description": "Waypoint editor label. {{unit}} is the selected speed unit: kts or km/h"
+        "description": "Waypoint editor label. {{unit}} is the selected speed unit: mph or km/h"
     },
     "flightPlanSpeedAria": {
         "message": "სიჩქარეში{{unit}}",
-        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is kts or km/h"
+        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is mph or km/h"
     },
     "flightPlanUnits": {
         "message": "ერთეული",
@@ -5096,6 +5096,10 @@
     },
     "failsafeChannelFallbackSettingsTitle": {
         "message": "ეტაპი 1 - არხის დაბრუნების პარამეტრები"
+    },
+    "failsafeChannelServoBadge": {
+        "message": "სერვო {{servo}} {{min}}–{{max}}",
+        "description": "Badge on a failsafe channel that a servo forwards, with the servo's output range in µs"
     },
     "failsafeChannelFallbackSettingsValueAuto": {
         "message": "ავტო",
