@@ -146,6 +146,28 @@ describe("antimeridian", () => {
         expect(geometryDistance(eastOf180, -16, 179.99)).toBeCloseTo(6_420, -2);
     });
 
+    it("doesn't join far-apart vertices through the point", () => {
+        // From longitude 0.1, eastOf180 is half the world away.
+        expect(geometryContains(eastOf180, -16, 0.1)).toBe(false);
+        expect(geometryDistance(eastOf180, -16, 0.1)).toBeGreaterThan(10_000_000);
+        // A square around longitude 0, seen from 180°.
+        const square = {
+            type: "Polygon",
+            coordinates: [
+                [
+                    [-1, -1],
+                    [1, -1],
+                    [1, 1],
+                    [-1, 1],
+                    [-1, -1],
+                ],
+            ],
+        };
+        expect(geometryContains(square, 0, 180)).toBe(false);
+        expect(geometryDistance(square, 1.01, 180)).toBeGreaterThan(10_000_000);
+        expect(geometryContains(square, 0, 0)).toBe(true);
+    });
+
     it("finds a point inside a polygon that crosses it, from either side", () => {
         expect(geometryContains(across180, -16, 179.95)).toBe(true);
         expect(geometryContains(across180, -16, -179.95)).toBe(true);

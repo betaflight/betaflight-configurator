@@ -205,6 +205,7 @@
                 >
                     <UIcon
                         class="size-4"
+                        aria-hidden="true"
                         :name="
                             chk.level === 'good'
                                 ? 'i-lucide-circle-check'
@@ -214,6 +215,8 @@
                         "
                     />
                     {{ $t(chk.nameKey) }}
+                    <!-- The result, for screen readers; sighted users get the colour, icon and tooltip. -->
+                    <span class="sr-only">: {{ $t(chk.label) }}</span>
                 </span>
             </div>
 
@@ -789,7 +792,7 @@
                                                 step="any"
                                                 class="notam-radius-input"
                                                 :aria-label="$t('preflightNotamRadius')"
-                                                @change="onNotamSettingChange"
+                                                @change="onNotamRadiusChange"
                                             />
                                             <span>{{ usesMetricLength ? "km" : "NM" }}</span>
                                         </div>
@@ -804,7 +807,7 @@
                                                 step="1"
                                                 class="notam-radius-input"
                                                 :aria-label="$t('preflightMaxFlightHeight')"
-                                                @change="preflight.persistNotamSettings()"
+                                                @change="onMaxFlightHeightChange"
                                             />
                                             <span>{{ usesMetricLength ? "m" : "ft" }} AGL</span>
                                         </div>
@@ -992,7 +995,7 @@
                                     min="1"
                                     step="1"
                                     class="notam-radius-input"
-                                    @change="preflight.persistNotamSettings()"
+                                    @change="onMaxFlightHeightChange"
                                 />
                                 <span>{{ usesMetricLength ? "m" : "ft" }}</span>
                             </div>
@@ -1905,7 +1908,11 @@ export default defineComponent({
         const displayNotamRadius = computed({
             get: () => notamRadiusInDisplayUnits(preflight.notamSettings.radius),
             set: (value: number) => {
-                if (!Number.isFinite(value) || value === notamRadiusInDisplayUnits(preflight.notamSettings.radius))
+                if (
+                    !Number.isFinite(value) ||
+                    value <= 0 ||
+                    value === notamRadiusInDisplayUnits(preflight.notamSettings.radius)
+                )
                     return;
                 const storedInKm = preflight.notamSettings.radiusUnit === "km";
                 if (storedInKm === usesMetricLength.value) {
@@ -1926,6 +1933,33 @@ export default defineComponent({
                 preflight.notamSettings.maxHeight = usesMetricLength.value ? value : value * 0.3048;
             },
         });
+
+        /**
+         * Put the value in use back into a number input when what was typed isn't a positive number.
+         * The setter ignores such input, so Vue would otherwise leave it on screen.
+         * @returns whether the typed value is valid
+         */
+        function keepValidNumber(event: Event, current: number): boolean {
+            const input = event.target as HTMLInputElement;
+            const value = Number(input.value);
+            if (input.value.trim() !== "" && Number.isFinite(value) && value > 0) {
+                return true;
+            }
+            input.value = String(current);
+            return false;
+        }
+
+        function onNotamRadiusChange(event: Event) {
+            if (keepValidNumber(event, displayNotamRadius.value)) {
+                onNotamSettingChange();
+            }
+        }
+
+        function onMaxFlightHeightChange(event: Event) {
+            if (keepValidNumber(event, displayMaxFlightHeight.value)) {
+                preflight.persistNotamSettings();
+            }
+        }
 
         const OBSTACLE_KIND_LABELS: Record<ObstacleKind, string> = {
             powerLine: "preflightObstaclePowerLine",
@@ -2202,6 +2236,8 @@ export default defineComponent({
             usesMetricLength,
             displayNotamRadius,
             displayMaxFlightHeight,
+            onNotamRadiusChange,
+            onMaxFlightHeightChange,
             airspaceStatusFor,
             OBSTACLE_KIND_LABELS,
             obstacleRadius: OBSTACLE_RADIUS_M,

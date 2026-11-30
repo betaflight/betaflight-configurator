@@ -648,3 +648,39 @@ describe("usePreflight terrain", () => {
         expect(preflight.terrain.profile?.launch).toBe(7);
     });
 });
+
+describe("usePreflight stored settings", () => {
+    afterEach(() => {
+        setConfig({
+            preflight_notam_provider: null,
+            preflight_notam_faa_api_key: "",
+            preflight_notam_openaip_api_key: "",
+            preflight_openaip_countries: "",
+        });
+        vi.resetModules();
+    });
+
+    it("ignores stored values of the wrong type", async () => {
+        setConfig({
+            preflight_notam_provider: "nope",
+            preflight_notam_faa_api_key: 7,
+            preflight_notam_openaip_api_key: { key: "x" },
+            preflight_openaip_countries: 42,
+        });
+        vi.resetModules();
+        const { usePreflight: freshPreflight } = await import("../../src/composables/usePreflight");
+        expect(freshPreflight().notamSettings).toMatchObject({
+            provider: null,
+            faaApiKey: "",
+            openAipApiKey: "",
+            openAipCountries: "",
+        });
+    });
+
+    it("keeps valid stored values", async () => {
+        setConfig({ preflight_notam_provider: "openaip", preflight_openaip_countries: "CH, AT" });
+        vi.resetModules();
+        const { usePreflight: freshPreflight } = await import("../../src/composables/usePreflight");
+        expect(freshPreflight().notamSettings).toMatchObject({ provider: "openaip", openAipCountries: "CH, AT" });
+    });
+});

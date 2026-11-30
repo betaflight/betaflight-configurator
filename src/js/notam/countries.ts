@@ -40,15 +40,17 @@ export async function countriesNear(lat: number, lon: number, radiusM: number): 
     // Loaded on first use: the border data is large and only needed for OpenAIP.
     const { featuresContaining } = await import("@rapideditor/country-coder");
     const dLat = radiusM / METERS_PER_DEGREE;
-    const dLon = dLat / Math.max(Math.cos((lat * Math.PI) / 180), 0.01);
     const south = Math.max(-90, lat - dLat);
     const north = Math.min(90, lat + dLat);
+    // The circle is widest in longitude at its poleward edge, so size the box there.
+    const poleward = Math.max(Math.abs(lat - dLat), Math.abs(lat + dLat));
+    const dLon = dLat / Math.max(Math.cos((Math.min(poleward, 90) * Math.PI) / 180), 0.01);
     const west = lon - dLon;
     const east = lon + dLon;
     // The library returns nothing for a box whose west edge is east of its east edge.
     let boxes: [number, number, number, number][];
-    if (east - west >= 360) {
-        // Near a pole the box can span every longitude.
+    if (lat + dLat >= 90 || lat - dLat <= -90 || east - west >= 360) {
+        // The circle reaches a pole, or is wider than the world: every longitude.
         boxes = [[-180, south, 180, north]];
     } else if (west < -180) {
         boxes = [

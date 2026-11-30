@@ -540,7 +540,7 @@ const solar = reactive({
 const savedLocations = reactive<SavedLocation[]>([]);
 
 const notamSettings = reactive({
-    // A NotamProvider when set from the UI; loaded from storage unvalidated, as before.
+    // A NotamProvider; values from storage are checked when loaded.
     provider: null as string | null,
     faaApiKey: "",
     openAipApiKey: "",
@@ -590,10 +590,13 @@ function loadNotamSettings() {
         MAX_FLIGHT_HEIGHT_KEY,
         OPENAIP_COUNTRIES_KEY,
     ]);
-    notamSettings.provider = stored[NOTAM_PROVIDER_KEY] ?? null;
-    notamSettings.faaApiKey = stored[NOTAM_FAA_API_KEY] ?? "";
-    notamSettings.openAipApiKey = stored[NOTAM_OPENAIP_API_KEY] ?? "";
-    notamSettings.openAipCountries = stored[OPENAIP_COUNTRIES_KEY] ?? "";
+    // Storage can hold anything, so only values of the right type are used.
+    const text = (value: unknown) => (typeof value === "string" ? value : "");
+    const provider = stored[NOTAM_PROVIDER_KEY];
+    notamSettings.provider = provider === "faa" || provider === "openaip" ? provider : null;
+    notamSettings.faaApiKey = text(stored[NOTAM_FAA_API_KEY]);
+    notamSettings.openAipApiKey = text(stored[NOTAM_OPENAIP_API_KEY]);
+    notamSettings.openAipCountries = text(stored[OPENAIP_COUNTRIES_KEY]);
     const radius = Number(stored[NOTAM_RADIUS_KEY]);
     notamSettings.radius = Number.isFinite(radius) && radius > 0 ? radius : 25;
     notamSettings.radiusUnit = stored[NOTAM_RADIUS_UNIT_KEY] === "km" ? "km" : "NM";

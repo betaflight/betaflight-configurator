@@ -24,8 +24,8 @@
  *
  * Coordinates are GeoJSON order: [longitude, latitude]. Rings are treated as planar in
  * degrees, which is accurate enough for airspace-sized polygons away from the poles.
- * Longitudes are taken relative to the point and wrapped to ±180°, so polygons on the other
- * side of the antimeridian, or crossing it, are handled.
+ * Each ring is unwrapped into one continuous longitude frame around the point, so polygons on the
+ * other side of the antimeridian, or crossing it, are handled. Rings enclosing a pole are not.
  */
 
 export type Position = number[];
@@ -43,19 +43,37 @@ export interface MultiPolygonGeometry {
 
 export type AreaGeometry = PolygonGeometry | MultiPolygonGeometry;
 
-/** Longitude of a vertex relative to the point, wrapped to [-180, 180). */
-function relativeLon(vertexLon: number, lon: number): number {
-    return ((((vertexLon - lon + 180) % 360) + 360) % 360) - 180;
+/** A longitude difference wrapped to [-180, 180). */
+function wrap(degrees: number): number {
+    return ((((degrees + 180) % 360) + 360) % 360) - 180;
 }
 
-/** Even-odd ray casting test of one ring, with the point at the origin of relative longitudes. */
-function ringContains(ring: Ring, lon: number, lat: number): boolean {
+/**
+ * A ring as [x, y] in degrees, with x the longitude relative to the point. Each vertex follows on
+ * from the previous one, so every edge stays continuous across the ±180° seam; wrapping each vertex
+ * on its own would join far-apart vertices through the point. The ring is then shifted by whole
+ * turns so its centre is nearest the point.
+ */
+function unwrapRing(ring: Ring, lon: number): [number, number][] {
+    const out: [number, number][] = [];
+    let x = wrap(ring[0][0] - lon);
+    for (let i = 0; i < ring.length; i++) {
+        if (i > 0) {
+            x += wrap(ring[i][0] - ring[i - 1][0]);
+        }
+        out.push([x, ring[i][1]]);
+    }
+    const xs = out.map(([vx]) => vx);
+    const shift = -360 * Math.round((Math.min(...xs) + Math.max(...xs)) / 2 / 360);
+    return shift === 0 ? out : out.map(([vx, vy]) => [vx + shift, vy]);
+}
+
+/** Even-odd ray casting test of one unwrapped ring, for the point at x = 0. */
+function ringContains(ring: [number, number][], lat: number): boolean {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const xi = relativeLon(ring[i][0], lon);
-        const yi = ring[i][1];
-        const xj = relativeLon(ring[j][0], lon);
-        const yj = ring[j][1];
+        const [xi, yi] = ring[i];
+        const [xj, yj] = ring[j];
         if (yi > lat !== yj > lat && 0 < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
             inside = !inside;
         }
@@ -65,10 +83,10 @@ function ringContains(ring: Ring, lon: number, lat: number): boolean {
 
 /** The first ring is the outer boundary, the rest are holes. */
 function polygonContains(rings: Ring[], lon: number, lat: number): boolean {
-    if (!ringContains(rings[0], lon, lat)) {
+    if (!ringContains(unwrapRing(rings[0], lon), lat)) {
         return false;
     }
-    return !rings.slice(1).some((hole) => ringContains(hole, lon, lat));
+    return !rings.slice(1).some((hole) => ringContains(unwrapRing(hole, lon), lat));
 }
 
 /**
@@ -115,16 +133,18 @@ export function geometryDistance(geometry: unknown, lat: number, lon: number): n
     const xScale = METERS_PER_DEGREE * Math.cos((lat * Math.PI) / 180);
     let best = Infinity;
     for (const ring of polygons.flat()) {
+        // The same unwrapped frame as the inside test.
+        const points = unwrapRing(ring, lon);
         // Like ringContains, join the last position to the first, so unclosed rings are measured too.
-        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-            const [lon1, lat1] = ring[j];
-            const [lon2, lat2] = ring[i];
+        for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+            const [x1, lat1] = points[j];
+            const [x2, lat2] = points[i];
             best = Math.min(
                 best,
                 segmentDistance(
-                    relativeLon(lon1, lon) * xScale,
+                    x1 * xScale,
                     (lat1 - lat) * METERS_PER_DEGREE,
-                    relativeLon(lon2, lon) * xScale,
+                    x2 * xScale,
                     (lat2 - lat) * METERS_PER_DEGREE,
                 ),
             );

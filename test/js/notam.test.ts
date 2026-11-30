@@ -521,6 +521,69 @@ describe("OpenAIP fetchFromOpenAip", () => {
         expect(fetchMock).toHaveBeenCalledTimes(3);
     });
 
+    it.each([
+        { items: [{ _id: "a", type: 1 }], totalPages: "2" },
+        { items: [{ _id: "a", type: 1 }] },
+        { items: [{ _id: "a", type: 1 }], totalPages: 0 },
+        { items: [{ _id: "a", type: 1 }], totalPages: 1.5 },
+    ])("rejects a page without a usable page count: %j", async (body) => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => body }));
+        await expect(fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"])).rejects.toThrow("Unexpected response from OpenAIP");
+    });
+
+    it("accepts an empty result that reports 0 pages", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [], totalPages: 0 }) }),
+        );
+        await expect(fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"])).resolves.toEqual([]);
+    });
+
+    it.each([[[null]], [[{ _id: "a", name: "No type" }]], [["x"]]])(
+        "rejects unreadable records without caching them: %j",
+        async (items) => {
+            const fetchMock = vi
+                .fn()
+                .mockResolvedValueOnce({ ok: true, json: async () => ({ items, totalPages: 1 }) })
+                .mockResolvedValue({ ok: true, json: async () => ({ items: [], totalPages: 1 }) });
+            vi.stubGlobal("fetch", fetchMock);
+            await expect(fetchFromOpenAip(52.1, 5.1, 5, "key")).rejects.toThrow("Unexpected response from OpenAIP");
+            await expect(fetchFromOpenAip(52.1, 5.1, 5, "key")).resolves.toEqual([]);
+        },
+    );
+
+    it("doesn't join a request made with a different API key", async () => {
+        const fetchMock = vi.fn((_url: string, init: RequestInit) => {
+            const key = (init.headers as Record<string, string>)["x-openaip-api-key"];
+            return Promise.resolve(
+                key === "old"
+                    ? { ok: false, status: 401 }
+                    : { ok: true, json: async () => ({ items: [{ _id: "a", type: 1 }], totalPages: 1 }) },
+            );
+        });
+        vi.stubGlobal("fetch", fetchMock);
+        const [old, fixed] = await Promise.allSettled([
+            fetchFromOpenAip(52.1, 5.1, 5, "old"),
+            fetchFromOpenAip(52.1, 5.1, 5, "new"),
+        ]);
+        expect(old.status).toBe("rejected");
+        expect(fixed).toMatchObject({ status: "fulfilled", value: [expect.objectContaining({ id: "a" })] });
+    });
+
+    it("keeps records without an id, even when they share a name", async () => {
+        stubFetch([
+            { type: 1, name: "Same", geometry: square(52, 5, 0.2) },
+            { type: 1, name: "Same", geometry: square(52.0, 5.4, 0.2) },
+            { type: 3, name: "Same" },
+        ]);
+        const items = await fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"]);
+        // The far one is filtered by distance; the other two remain.
+        expect(items.map((item) => [item.body, item.containsPoint])).toEqual([
+            ["Restricted: Same", true],
+            ["Prohibited: Same", null],
+        ]);
+    });
+
     it.each([{ items: null, totalPages: 1 }, {}, null])("rejects a page without an item list: %j", async (body) => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => body }));
         await expect(fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"])).rejects.toThrow("Unexpected response from OpenAIP");
@@ -539,6 +602,10 @@ describe("OpenAIP fetchFromOpenAip", () => {
     it("times out when the response body stalls", async () => {
         vi.useFakeTimers();
         try {
+            // Resolved once the body read is stalled, i.e. after the timeout has been set; the
+            // country lookup before it may still be loading its data.
+            let bodyStalled: () => void = () => {};
+            const stalled = new Promise<void>((resolve) => (bodyStalled = resolve));
             const fetchMock = vi.fn((_url: string, init: RequestInit) =>
                 Promise.resolve({
                     ok: true,
@@ -547,11 +614,13 @@ describe("OpenAIP fetchFromOpenAip", () => {
                             init.signal?.addEventListener("abort", () =>
                                 reject(Object.assign(new Error("aborted"), { name: "AbortError" })),
                             );
+                            bodyStalled();
                         }),
                 }),
             );
             vi.stubGlobal("fetch", fetchMock);
             const result = expect(fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"])).rejects.toThrow("timed out");
+            await stalled;
             await vi.advanceTimersByTimeAsync(15_000);
             await result;
         } finally {

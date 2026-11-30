@@ -227,24 +227,40 @@ async function fetchPage(
         clearTimeout(timeoutId);
     }
     if (Array.isArray(data)) {
-        return { items: data, totalPages: 1 };
+        return { items: checkRecords(data), totalPages: 1 };
     }
     // A page without an item list is not an empty page: reading it as one would report clear airspace.
     if (!Array.isArray(data?.items)) {
         throw new Error("Unexpected response from OpenAIP");
     }
-    const totalPages = Number(data.totalPages);
-    return {
-        items: data.items,
-        totalPages: Number.isInteger(totalPages) && totalPages > 0 ? totalPages : 1,
-    };
+    // Without a usable page count, later pages could be missed and a partial list cached as complete.
+    // An empty result may report 0 pages.
+    const totalPages = data.totalPages;
+    if (!Number.isInteger(totalPages) || totalPages < 0 || (totalPages === 0 && data.items.length > 0)) {
+        throw new Error("Unexpected response from OpenAIP");
+    }
+    return { items: checkRecords(data.items), totalPages };
+}
+
+/**
+ * Check that every record is an airspace object with a numeric type. A record that can't be read
+ * would otherwise be dropped by the type filter, and the airspace reported clear.
+ */
+function checkRecords(items: unknown[]): OpenAipAirspace[] {
+    for (const item of items) {
+        if (!item || typeof item !== "object" || !Number.isFinite((item as { type?: unknown }).type)) {
+            throw new Error("Unexpected response from OpenAIP");
+        }
+    }
+    return items as OpenAipAirspace[];
 }
 
 type CachedCountry = { items: OpenAipAirspace[]; fetchedAt: number };
 
 // Per country for the session. Keyed by country only: the data is the same for every API key.
 const countryCache = new Map<string, CachedCountry>();
-// Requests in flight, so a refresh while loading joins them instead of fetching again.
+// Requests in flight, so a refresh while loading joins them instead of fetching again. Keyed by
+// country and API key, so a lookup with a corrected key never joins one made with the old key.
 const pendingCountries = new Map<string, Promise<OpenAipAirspace[]>>();
 
 /** Forget cached countries; for tests. */
@@ -282,15 +298,16 @@ async function fetchCountry(country: string, apiKey: string): Promise<OpenAipAir
     if (cached && Date.now() - cached.fetchedAt < COUNTRY_CACHE_TTL_MS) {
         return cached.items;
     }
-    let pending = pendingCountries.get(country);
+    const pendingKey = `${country}\n${apiKey}`;
+    let pending = pendingCountries.get(pendingKey);
     if (!pending) {
         pending = fetchCountryPages(country, apiKey)
             .then((items) => {
                 countryCache.set(country, { items, fetchedAt: Date.now() });
                 return items;
             })
-            .finally(() => pendingCountries.delete(country));
-        pendingCountries.set(country, pending);
+            .finally(() => pendingCountries.delete(pendingKey));
+        pendingCountries.set(pendingKey, pending);
     }
     return pending;
 }
@@ -321,15 +338,22 @@ export async function fetchFromOpenAip(
     if (codes.length === 0) {
         throw new Error("No country found near this location. Add the country codes in the OpenAIP settings.");
     }
+    // De-duplicated by id only: names aren't unique, and a record without an id is always kept.
     const byId = new Map<string, OpenAipAirspace>();
+    const withoutId: OpenAipAirspace[] = [];
     // One country at a time, to go easy on the API's rate limits.
     for (const country of codes) {
         for (const item of await fetchCountry(country, trimmedApiKey)) {
-            byId.set(String(item._id ?? item.id ?? `${country}:${item.name}`), item);
+            const id = item._id ?? item.id;
+            if (id === undefined) {
+                withoutId.push(item);
+            } else {
+                byId.set(String(id), item);
+            }
         }
     }
 
-    return [...byId.values()]
+    return [...byId.values(), ...withoutId]
         .filter((item) => {
             if (!SUA_TYPES.has(item.type)) {
                 return false;
