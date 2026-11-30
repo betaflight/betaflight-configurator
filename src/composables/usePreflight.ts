@@ -28,6 +28,7 @@ import { sortNotams, kmToNm, type NotamItem } from "../js/notam/index";
 import { fetchFromFaa } from "../js/notam/faa";
 import { fetchFromOpenAip } from "../js/notam/openaip";
 import { fetchObstacles as fetchOverpassObstacles, type Obstacle } from "../js/obstacles/overpass";
+import { analyseTerrain, fetchTerrain, type TerrainAnalysis, type TerrainProfile } from "../js/terrain/terrain";
 import { METERS_TO_FEET } from "../js/utils/common";
 
 export type StatusLevel = "unknown" | "good" | "moderate" | "warning" | "danger";
@@ -246,6 +247,19 @@ function getObstacleStatus(items: Obstacle[]): StatusResult {
         return { level: "warning", label: "preflightObstaclesClose", cssClass: STATUS_CSS.warning };
     }
     return { level: "moderate", label: "preflightObstaclesNearby", cssClass: STATUS_CSS.moderate };
+}
+
+/**
+ * The terrain launch check for a flight up to `flightHeight` metres above the launch point.
+ */
+function getTerrainStatus(analysis: TerrainAnalysis, flightHeight: number): StatusResult {
+    if (analysis.highest.highestRise >= flightHeight) {
+        return { level: "warning", label: "preflightTerrainAboveFlight", cssClass: STATUS_CSS.warning };
+    }
+    if (analysis.rays.some((ray) => ray.blocked)) {
+        return { level: "moderate", label: "preflightTerrainBlocked", cssClass: STATUS_CSS.moderate };
+    }
+    return { level: "good", label: "preflightTerrainClear", cssClass: STATUS_CSS.good };
 }
 
 function getWindDirectionLabel(deg: Reading): string {
@@ -538,6 +552,15 @@ const obstacles = reactive({
 // Obstacles rarely change, so each location is fetched once per session, keyed to ~10 m.
 const obstacleCache = new Map<string, CachedObstacles>();
 
+const terrain = reactive({
+    loading: false,
+    error: null as string | null,
+    profile: null as TerrainProfile | null,
+});
+
+// Terrain never changes, so each location is fetched once per session, keyed to ~10 m.
+const terrainCache = new Map<string, TerrainProfile>();
+
 const notams = reactive({
     loading: false,
     error: null as string | null,
@@ -580,6 +603,7 @@ let solarRequestId = 0;
 let elevationRequestId = 0;
 let notamRequestId = 0;
 let obstacleRequestId = 0;
+let terrainRequestId = 0;
 
 function loadSavedLocations() {
     const stored = getConfig(SAVED_LOCATIONS_KEY);
@@ -918,8 +942,23 @@ const obstacleCheck = computed((): StatusResult | null => {
     return getObstacleStatus(obstacles.items);
 });
 
+/** The terrain around the location, for the planned flight height; null until it has been fetched. */
+const terrainAnalysis = computed((): TerrainAnalysis | null =>
+    terrain.profile ? analyseTerrain(terrain.profile, notamSettings.maxHeight) : null,
+);
+
+const terrainCheck = computed((): StatusResult | null =>
+    terrainAnalysis.value ? getTerrainStatus(terrainAnalysis.value, notamSettings.maxHeight) : null,
+);
+
 const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
-    if (!weather.current && solar.kpIndex === null && !airspaceCheck.value && !obstacleCheck.value) {
+    if (
+        !weather.current &&
+        solar.kpIndex === null &&
+        !airspaceCheck.value &&
+        !obstacleCheck.value &&
+        !terrainCheck.value
+    ) {
         return { level: "unknown", label: "preflightStatusNoData", cssClass: "status-unknown", checks: [] };
     }
 
@@ -953,6 +992,9 @@ const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
     }
     if (obstacleCheck.value) {
         track("preflightCheckObstacles", obstacleCheck.value);
+    }
+    if (terrainCheck.value) {
+        track("preflightCheckTerrain", terrainCheck.value);
     }
 
     const labels: Record<KnownLevel, string> = {
@@ -1206,6 +1248,39 @@ async function fetchObstacles(lat: number, lon: number, force = false): Promise<
     }
 }
 
+/**
+ * Fetch the terrain around a location.
+ * @param force  query again even when the location is cached, e.g. for a retry.
+ */
+async function fetchTerrainAround(lat: number, lon: number, force = false): Promise<void> {
+    const requestId = ++terrainRequestId;
+    const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+    terrain.error = null;
+    const cached = force ? undefined : terrainCache.get(key);
+    if (cached) {
+        terrain.profile = cached;
+        terrain.loading = false;
+        return;
+    }
+    terrain.profile = null;
+    terrain.loading = true;
+    try {
+        const profile = await fetchTerrain(lat, lon);
+        terrainCache.set(key, profile);
+        if (requestId === terrainRequestId) {
+            terrain.profile = profile;
+        }
+    } catch (err) {
+        if (requestId === terrainRequestId) {
+            terrain.error = messageOf(err);
+        }
+    } finally {
+        if (requestId === terrainRequestId) {
+            terrain.loading = false;
+        }
+    }
+}
+
 async function refreshAll() {
     if (location.latitude === null || location.longitude === null) {
         return;
@@ -1219,6 +1294,7 @@ async function refreshAll() {
         fetchElevation(lat, lon),
         fetchNotams(lat, lon),
         fetchObstacles(lat, lon),
+        fetchTerrainAround(lat, lon),
     ]);
 }
 
@@ -1238,12 +1314,15 @@ export function usePreflight() {
         notams,
         notamSettings,
         obstacles,
+        terrain,
+        terrainAnalysis,
         isLoading,
         launchStatus,
         fetchWeather,
         fetchSolarActivity,
         fetchNotams,
         fetchObstacles,
+        fetchTerrain: fetchTerrainAround,
         persistNotamSettings,
         useGeolocation,
         useIpGeolocationFallback,
@@ -1260,6 +1339,7 @@ export function usePreflight() {
         getKpStatus,
         getAirspaceStatus,
         getObstacleStatus,
+        getTerrainStatus,
         getWindStatus,
         getVisibilityStatus,
         getPrecipitationStatus,

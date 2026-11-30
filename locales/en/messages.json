@@ -8926,9 +8926,55 @@
     "preflightObstacleAerialway": {
         "message": "Cable car or lift"
     },
+    "preflightCheckTerrain": {
+        "message": "Terrain"
+    },
+    "preflightTerrain": {
+        "message": "Terrain and Line of Sight"
+    },
+    "preflightTerrainHelp": {
+        "message": "Terrain within {{distance}} of your location, from the Copernicus GLO-90 elevation model (90 m grid). It partly includes forest and buildings, but not masts or wires. The chart shows, for each direction, how far an aircraft at your max flight height stays in line of sight from the launch point (green), and where hills block it (orange). The triangle marks the highest terrain.",
+        "description": "{{distance}} is the radius checked, e.g. 2000 m"
+    },
+    "preflightTerrainLoading": {
+        "message": "Loading terrain..."
+    },
+    "preflightTerrainChart": {
+        "message": "Line of sight around the launch point, north up"
+    },
+    "preflightTerrainHighest": {
+        "message": "Highest terrain: {{rise}} above launch, {{distance}} {{direction}}",
+        "description": "e.g. Highest terrain: 85 m above launch, 1333 m NE"
+    },
+    "preflightTerrainNoRise": {
+        "message": "No terrain within {{distance}} is higher than the launch point"
+    },
+    "preflightTerrainReturnAltitude": {
+        "message": "GPS Rescue return altitude: at least {{altitude}}",
+        "description": "Highest terrain above launch plus a 30 m margin, rounded up"
+    },
+    "preflightTerrainBlockedIn": {
+        "message": "Line of sight lost to the {{directions}}",
+        "description": "{{directions}} lists compass directions with the distance where sight is lost, e.g. NE (700 m), E (1000 m)"
+    },
+    "preflightTerrainVisible": {
+        "message": "In line of sight in every direction up to {{distance}}"
+    },
+    "preflightTerrainSource": {
+        "message": "Terrain: Copernicus GLO-90 via Open-Meteo.com"
+    },
+    "preflightTerrainClear": {
+        "message": "Terrain stays below your flight height and in line of sight"
+    },
+    "preflightTerrainBlocked": {
+        "message": "Hills block line of sight in some directions"
+    },
+    "preflightTerrainAboveFlight": {
+        "message": "Terrain nearby rises above your max flight height"
+    },
     "preflightMaxFlightHeight": {
         "message": "Max flight height",
-        "description": "Planned maximum height above ground, compared with the floor of nearby airspace"
+        "description": "Planned maximum height above the launch point, compared with nearby airspace and terrain"
     },
     "preflightFeelsLike": {
         "message": "Feels Like"

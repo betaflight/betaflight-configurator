@@ -4,6 +4,7 @@ import { set as setConfig } from "../../src/js/ConfigStorage";
 import { IP_GEOLOCATION_CONSENT_KEY } from "../../src/js/utils/ipGeolocation";
 import type { NotamItem } from "../../src/js/notam/index";
 import type { Obstacle } from "../../src/js/obstacles/overpass";
+import { TERRAIN_BEARINGS, TERRAIN_RINGS, sampleDistances } from "../../src/js/terrain/terrain";
 
 const preflight = usePreflight();
 
@@ -446,5 +447,82 @@ describe("usePreflight flight-window weather", () => {
         } finally {
             fetch.mockRestore();
         }
+    });
+});
+
+describe("usePreflight terrain", () => {
+    const flatRays = () =>
+        Array.from({ length: TERRAIN_BEARINGS }, () => Array.from({ length: TERRAIN_RINGS }, () => 10));
+
+    beforeEach(() => {
+        preflight.weather.current = null;
+        preflight.solar.kpIndex = null;
+        preflight.notams.items = [];
+        preflight.obstacles.lastFetched = null;
+        preflight.notamSettings.maxHeight = 120;
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        preflight.terrain.profile = null;
+        preflight.terrain.error = null;
+    });
+
+    it("rates terrain by height first, then line of sight", () => {
+        preflight.terrain.profile = { launch: 10, distances: sampleDistances(), rays: flatRays() };
+        // Change the terrain through the reactive state, so the checks recompute.
+        const rays = preflight.terrain.profile.rays;
+        expect(preflight.launchStatus.value.checks).toEqual([
+            {
+                nameKey: "preflightCheckTerrain",
+                level: "good",
+                label: "preflightTerrainClear",
+                cssClass: "status-good",
+            },
+        ]);
+
+        rays[3][2] = 70;
+        expect(preflight.launchStatus.value.checks[0]).toMatchObject({
+            level: "moderate",
+            label: "preflightTerrainBlocked",
+        });
+
+        rays[5][4] = 140;
+        expect(preflight.launchStatus.value.checks[0]).toMatchObject({
+            level: "warning",
+            label: "preflightTerrainAboveFlight",
+        });
+
+        // A higher flight clears the hill.
+        preflight.notamSettings.maxHeight = 400;
+        expect(preflight.launchStatus.value.checks[0]).toMatchObject({ level: "good" });
+    });
+
+    it("fetches each location once, refetches when forced, and keeps errors", async () => {
+        const fetchMock = vi.fn(async (url: string) => {
+            const count = new URL(url).searchParams.get("latitude")!.split(",").length;
+            return { ok: true, status: 200, json: async () => ({ elevation: Array.from({ length: count }, () => 5) }) };
+        });
+        vi.stubGlobal("fetch", fetchMock);
+
+        // A function, so the null assignments below don't narrow the type.
+        const launch = () => preflight.terrain.profile?.launch;
+        await preflight.fetchTerrain(12, 22);
+        expect(launch()).toBe(5);
+        const calls = fetchMock.mock.calls.length;
+
+        preflight.terrain.profile = null;
+        await preflight.fetchTerrain(12, 22);
+        expect(fetchMock).toHaveBeenCalledTimes(calls);
+        expect(launch()).toBe(5);
+
+        await preflight.fetchTerrain(12, 22, true);
+        expect(fetchMock).toHaveBeenCalledTimes(2 * calls);
+
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
+        await preflight.fetchTerrain(13, 23);
+        expect(preflight.terrain.error).toBe("Terrain request failed: 500");
+        expect(preflight.terrain.profile).toBeNull();
+        expect(preflight.terrain.loading).toBe(false);
     });
 });

@@ -950,6 +950,117 @@
                         </div>
                     </UiBox>
 
+                    <!-- Terrain and line of sight (Open-Meteo elevation) -->
+                    <UiBox
+                        v-if="preflight.location.latitude !== null"
+                        :title="$t('preflightTerrain')"
+                        type="neutral"
+                        collapsible
+                        :help="$t('preflightTerrainHelp', { distance: formatElevation(terrainRadius) })"
+                    >
+                        <template #title>
+                            <UIcon name="i-lucide-mountain" class="size-4" />
+                        </template>
+                        <div class="terrain-info">
+                            <div class="terrain-height-row">
+                                <label for="terrain-flight-height">{{ $t("preflightMaxFlightHeight") }}</label>
+                                <input
+                                    id="terrain-flight-height"
+                                    v-model.number="displayMaxFlightHeight"
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    class="notam-radius-input"
+                                    @change="preflight.persistNotamSettings()"
+                                />
+                                <span>{{ usesMetricLength ? "m" : "ft" }}</span>
+                            </div>
+                            <div v-if="preflight.terrain.loading" class="obstacles-state">
+                                <em class="fas fa-spinner fa-spin"></em> {{ $t("preflightTerrainLoading") }}
+                            </div>
+                            <div v-else-if="preflight.terrain.error" class="obstacles-error">
+                                <span>{{ preflight.terrain.error }}</span>
+                                <UButton size="xs" variant="outline" icon="i-lucide-refresh-cw" @click="retryTerrain">
+                                    {{ $t("preflightObstaclesRetry") }}
+                                </UButton>
+                            </div>
+                            <div v-else-if="preflight.terrainAnalysis" class="terrain-body">
+                                <svg
+                                    class="terrain-chart"
+                                    viewBox="-112 -112 224 224"
+                                    role="img"
+                                    :aria-label="$t('preflightTerrainChart')"
+                                >
+                                    <path
+                                        v-for="sector in terrainSectors"
+                                        :key="sector.bearing"
+                                        :d="sector.visiblePath"
+                                        class="terrain-visible"
+                                    />
+                                    <path
+                                        v-for="sector in terrainSectors.filter((s) => s.blockedPath)"
+                                        :key="`b${sector.bearing}`"
+                                        :d="sector.blockedPath"
+                                        class="terrain-blocked"
+                                    />
+                                    <circle
+                                        v-for="ring in [25, 50, 75, 100]"
+                                        :key="ring"
+                                        :r="ring"
+                                        class="terrain-ring"
+                                    />
+                                    <path :d="terrainHighestMarker" class="terrain-highest" />
+                                    <circle r="3" class="terrain-launch" />
+                                    <text x="0" y="-102" class="terrain-compass">N</text>
+                                </svg>
+                                <ul class="terrain-facts">
+                                    <li>
+                                        <template v-if="preflight.terrainAnalysis.highest.highestRise > 0">
+                                            {{
+                                                $t("preflightTerrainHighest", {
+                                                    rise: formatElevation(
+                                                        preflight.terrainAnalysis.highest.highestRise,
+                                                    ),
+                                                    distance: formatElevation(
+                                                        preflight.terrainAnalysis.highest.highestDistance,
+                                                    ),
+                                                    direction: preflight.getWindDirectionLabel(
+                                                        preflight.terrainAnalysis.highest.bearing,
+                                                    ),
+                                                })
+                                            }}
+                                        </template>
+                                        <template v-else>
+                                            {{
+                                                $t("preflightTerrainNoRise", {
+                                                    distance: formatElevation(terrainRadius),
+                                                })
+                                            }}
+                                        </template>
+                                    </li>
+                                    <li>
+                                        {{
+                                            $t("preflightTerrainReturnAltitude", {
+                                                altitude: formatReturnAltitude(
+                                                    preflight.terrainAnalysis.minReturnAltitude,
+                                                ),
+                                            })
+                                        }}
+                                    </li>
+                                    <li v-if="terrainBlockedText" class="status-moderate">
+                                        {{ $t("preflightTerrainBlockedIn", { directions: terrainBlockedText }) }}
+                                    </li>
+                                    <li v-else class="status-good">
+                                        {{
+                                            $t("preflightTerrainVisible", { distance: formatElevation(terrainRadius) })
+                                        }}
+                                    </li>
+                                </ul>
+                            </div>
+                            <p class="obstacles-attribution">{{ $t("preflightTerrainSource") }}</p>
+                        </div>
+                    </UiBox>
+
                     <!-- Map -->
                     <UiBox :title="$t('preflightMap')" type="neutral" collapsible class="preflight-map-box">
                         <template #title>
@@ -1032,6 +1143,7 @@ import type { LightWindow } from "@/js/utils/flightWindow";
 import { useMapViewport } from "@/composables/useMapViewport";
 import { getNotamStatus, type NotamItem, type NotamStatus } from "@/js/notam/index";
 import { OBSTACLE_RADIUS_M, formatVoltage, type Obstacle, type ObstacleKind } from "@/js/obstacles/overpass";
+import { TERRAIN_BEARINGS, TERRAIN_RADIUS_M } from "@/js/terrain/terrain";
 import { initMap, type MapLayer } from "../../js/utils/map";
 import { fromLonLat } from "ol/proj";
 
@@ -1797,6 +1909,66 @@ export default defineComponent({
             }
         }
 
+        function retryTerrain() {
+            const { latitude, longitude } = preflight.location;
+            if (latitude !== null && longitude !== null) {
+                preflight.fetchTerrain(latitude, longitude, true);
+            }
+        }
+
+        /** A minimum altitude, rounded up to 10 in the display unit. */
+        function formatReturnAltitude(meters: number) {
+            return usesMetricLength.value ? `${meters} m` : `${Math.ceil(meters / 0.3048 / 10) * 10} ft`;
+        }
+
+        /** A point `r` chart units from the centre on a bearing, north up. */
+        function polar(bearing: number, r: number) {
+            const rad = (bearing * Math.PI) / 180;
+            return `${(r * Math.sin(rad)).toFixed(2)} ${(-r * Math.cos(rad)).toFixed(2)}`;
+        }
+
+        /** An annular sector of the chart, centred on a bearing; radii in chart units (100 = edge). */
+        function sectorPath(bearing: number, r0: number, r1: number) {
+            const half = 180 / TERRAIN_BEARINGS;
+            const a0 = bearing - half;
+            const a1 = bearing + half;
+            const outer = `M ${polar(a0, r1)} A ${r1} ${r1} 0 0 1 ${polar(a1, r1)}`;
+            const inner = r0 > 0 ? `L ${polar(a1, r0)} A ${r0} ${r0} 0 0 0 ${polar(a0, r0)}` : "L 0 0";
+            return `${outer} ${inner} Z`;
+        }
+
+        const toChart = (meters: number) => (meters / TERRAIN_RADIUS_M) * 100;
+
+        /** One sector per ray: in line of sight out to the visible range, blocked beyond it. */
+        const terrainSectors = computed(() =>
+            (preflight.terrainAnalysis?.rays ?? []).map((ray) => {
+                const visible = toChart(ray.visibleRange);
+                return {
+                    bearing: ray.bearing,
+                    visiblePath: visible > 0 ? sectorPath(ray.bearing, 0, visible) : "",
+                    blockedPath: ray.blocked ? sectorPath(ray.bearing, visible, 100) : "",
+                };
+            }),
+        );
+
+        /** A triangle at the highest terrain. */
+        const terrainHighestMarker = computed(() => {
+            const highest = preflight.terrainAnalysis?.highest;
+            if (!highest || highest.highestRise <= 0) {
+                return "";
+            }
+            const [x, y] = polar(highest.bearing, toChart(highest.highestDistance)).split(" ").map(Number);
+            return `M ${x} ${y - 6} L ${x + 5} ${y + 3} L ${x - 5} ${y + 3} Z`;
+        });
+
+        /** Directions where line of sight is lost, e.g. "NE (700 m), E (1000 m)". */
+        const terrainBlockedText = computed(() =>
+            (preflight.terrainAnalysis?.rays ?? [])
+                .filter((ray) => ray.blocked)
+                .map((ray) => `${preflight.getWindDirectionLabel(ray.bearing)} (${formatElevation(ray.visibleRange)})`)
+                .join(", "),
+        );
+
         function airspaceStatusFor(item: NotamItem) {
             return preflight.getAirspaceStatus(item, preflight.location.elevation, preflight.notamSettings.maxHeight);
         }
@@ -2018,6 +2190,12 @@ export default defineComponent({
             obstacleDistanceClass,
             obstacleDetail,
             retryObstacles,
+            terrainRadius: TERRAIN_RADIUS_M,
+            retryTerrain,
+            formatReturnAltitude,
+            terrainSectors,
+            terrainHighestMarker,
+            terrainBlockedText,
             formatElevation,
             notamRadiusInDisplayUnits,
             notamNeedsApiKey,
@@ -3047,8 +3225,9 @@ export default defineComponent({
         }
     }
 
-    /* Nearby obstacles */
-    .obstacles-info {
+    /* Nearby obstacles; the terrain box shares the loading, error and attribution styles */
+    .obstacles-info,
+    .terrain-info {
         font-size: 12px;
 
         .obstacles-state {
@@ -3105,6 +3284,76 @@ export default defineComponent({
                 color: inherit;
                 text-decoration: underline;
             }
+        }
+    }
+
+    /* Terrain and line of sight */
+    .terrain-info {
+        font-size: 12px;
+
+        .terrain-height-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 8px;
+
+            label {
+                margin-inline-end: auto;
+            }
+        }
+
+        .terrain-body {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .terrain-chart {
+            width: 160px;
+            height: 160px;
+            flex-shrink: 0;
+        }
+
+        .terrain-visible {
+            fill: var(--severity-good);
+            fill-opacity: 0.35;
+        }
+
+        .terrain-blocked {
+            fill: var(--severity-moderate);
+            fill-opacity: 0.45;
+        }
+
+        .terrain-ring {
+            fill: none;
+            stroke: var(--surface-700);
+            stroke-opacity: 0.5;
+            stroke-width: 1;
+            stroke-dasharray: 3 3;
+        }
+
+        .terrain-highest {
+            fill: var(--severity-warning);
+        }
+
+        .terrain-launch {
+            fill: var(--surface-950);
+        }
+
+        .terrain-compass {
+            fill: var(--surface-700);
+            font-size: 12px;
+            font-weight: bold;
+            text-anchor: middle;
+        }
+
+        .terrain-facts {
+            flex: 1;
+            min-width: 180px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
         }
     }
 
