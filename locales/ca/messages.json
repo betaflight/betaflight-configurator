@@ -889,6 +889,21 @@
     "tabSwitchWaitForOperation": {
         "message": "Encara <span class=\"message-negative\">no</span> pots fer això. Espera que la operació actual acabi ..."
     },
+    "unsavedChangesTitle": {
+        "message": "Canvis no desats"
+    },
+    "unsavedChangesText": {
+        "message": "Aquesta pestanya conté canvis que encara no s'han desat."
+    },
+    "unsavedChangesSave": {
+        "message": "Desa els canvis"
+    },
+    "unsavedChangesLeave": {
+        "message": "Sortir sense desar"
+    },
+    "unsavedChangesStay": {
+        "message": "Queda't a la pestanya"
+    },
     "tabSwitchUpgradeRequired": {
         "message": "Has <strong>d'actualitzar</strong> el teu firmware a la última versió abans d'utilitzar la pestanya $1."
     },
@@ -3361,11 +3376,11 @@
     },
     "flightPlanSpeedWithUnit": {
         "message": "Velocitat <span class=\"units\">{{unit}}</span>",
-        "description": "Waypoint editor label. {{unit}} is the selected speed unit: kts or km/h"
+        "description": "Waypoint editor label. {{unit}} is the selected speed unit: mph or km/h"
     },
     "flightPlanSpeedAria": {
         "message": "Velocitat en {{unit}}",
-        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is kts or km/h"
+        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is mph or km/h"
     },
     "flightPlanUnits": {
         "message": "Unitats",
@@ -3791,6 +3806,15 @@
     },
     "sensorsMagTitle": {
         "message": "Magnetòmetre"
+    },
+    "sensorsAltitudeDisplayTitle": {
+        "message": "Altitud - {{unit}}"
+    },
+    "sensorsSonarDisplayTitle": {
+        "message": "Sonar - {{unit}}"
+    },
+    "sensorsPitotDisplayTitle": {
+        "message": "Velocitat vent - {{unit}}"
     },
     "sensorsAltitudeTitle": {
         "message": "Altitud - metres"
@@ -5116,6 +5140,10 @@
     },
     "failsafeChannelFallbackSettingsTitle": {
         "message": "Etapa 1: Configuració de reserva del canal"
+    },
+    "failsafeChannelServoBadge": {
+        "message": "Servo {{servo}} {{min}}–{{max}}",
+        "description": "Badge on a failsafe channel that a servo forwards, with the servo's output range in µs"
     },
     "failsafeChannelFallbackSettingsValueAuto": {
         "message": "Automàtic",
@@ -8581,6 +8609,9 @@
     "deleteAccountDescription": {
         "message": "Suprimeix definitivament el teu compte de Betaflight, incloent-hi el perfil, les claus d'accés, els tokens d'inici de sessió i les còpies de seguretat al núvol. Aquesta acció és irreversible."
     },
+    "deleteAccountTypeEmail": {
+        "message": "Introduïu la vostra adreça de correu electrònic per confirmar"
+    },
     "actionDeleteAccount": {
         "message": "Suprimeix el compte"
     },
@@ -8984,6 +9015,24 @@
     },
     "preflightRainProb": {
         "message": "Pluja %"
+    },
+    "displayUnitsHelp": {
+        "message": "Controla les visualitzacions de l'aplicació i el pla de vol. La configuració del controlador de vol i les unitats de l'OSD es configuren per separat."
+    },
+    "displayUnits": {
+        "message": "Mostra les unitats"
+    },
+    "displayUnitsMetric": {
+        "message": "Mètric"
+    },
+    "displayUnitsBritish": {
+        "message": "Anglès"
+    },
+    "displayUnitsImperial": {
+        "message": "Imperial"
+    },
+    "preflightWindUnitDynamic": {
+        "message": "Velocitats del vent en {{unit}}. Altituds sobre el nivell del terra (AGL)."
     },
     "preflightWindUnit": {
         "message": "Velocitats del vent en m/s. Altituds sobre el nivell del terra (AGL)."

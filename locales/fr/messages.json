@@ -877,6 +877,21 @@
     "tabSwitchWaitForOperation": {
         "message": "Veuillez <span class=\"message-negative\">attendre</span> la fin de l'opération en cours."
     },
+    "unsavedChangesTitle": {
+        "message": "Modifications non enregistrées"
+    },
+    "unsavedChangesText": {
+        "message": "Cet onglet contient des modifications qui n'ont pas encore été enregistrées."
+    },
+    "unsavedChangesSave": {
+        "message": "Enregistrer les modifications"
+    },
+    "unsavedChangesLeave": {
+        "message": "Quitter sans enregistrer"
+    },
+    "unsavedChangesStay": {
+        "message": "Rester sur l'onglet"
+    },
     "tabSwitchUpgradeRequired": {
         "message": "Veuillez <strong>mettre à jour</strong> le firmware pour accéder à la rubrique $1 tab."
     },
@@ -3338,11 +3353,11 @@
     },
     "flightPlanSpeedWithUnit": {
         "message": "Vitesse <span class=\"units\">{{unit}}</span>",
-        "description": "Waypoint editor label. {{unit}} is the selected speed unit: kts or km/h"
+        "description": "Waypoint editor label. {{unit}} is the selected speed unit: mph or km/h"
     },
     "flightPlanSpeedAria": {
         "message": "Vitesse en {{unit}}",
-        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is kts or km/h"
+        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is mph or km/h"
     },
     "flightPlanUnits": {
         "message": "Unités",
@@ -3768,6 +3783,15 @@
     },
     "sensorsMagTitle": {
         "message": "Magnétomètre"
+    },
+    "sensorsAltitudeDisplayTitle": {
+        "message": "Altitude - {{unit}}"
+    },
+    "sensorsSonarDisplayTitle": {
+        "message": "Sonar - {{unit}}"
+    },
+    "sensorsPitotDisplayTitle": {
+        "message": "Vitesse de l'air - {{unit}}"
     },
     "sensorsAltitudeTitle": {
         "message": "Altitude - mètres"
@@ -5089,6 +5113,10 @@
     },
     "failsafeChannelFallbackSettingsTitle": {
         "message": "Étape 1 - Réglage de sécurité du canal"
+    },
+    "failsafeChannelServoBadge": {
+        "message": "Servo {{servo}} {{min}}–{{max}}",
+        "description": "Badge on a failsafe channel that a servo forwards, with the servo's output range in µs"
     },
     "failsafeChannelFallbackSettingsValueAuto": {
         "message": "Auto",
@@ -8554,6 +8582,9 @@
     "deleteAccountDescription": {
         "message": "Supprimez définitivement votre compte Betaflight, y compris votre profil, votre mot de passe, vos jetons de connexion et vos sauvegardes dans le cloud. Cela ne peut pas être annulé."
     },
+    "deleteAccountTypeEmail": {
+        "message": "Tapez votre adresse e-mail pour confirmer"
+    },
     "actionDeleteAccount": {
         "message": "Supprimer le compte"
     },
@@ -8957,6 +8988,24 @@
     },
     "preflightRainProb": {
         "message": "% de pluie"
+    },
+    "displayUnitsHelp": {
+        "message": "Contrôle l'affichage des applications et le plan de vol. Les paramètres du contrôleur de vol et des unités OSD sont configurés séparément."
+    },
+    "displayUnits": {
+        "message": "Unités d'affichage"
+    },
+    "displayUnitsMetric": {
+        "message": "Métrique"
+    },
+    "displayUnitsBritish": {
+        "message": "Britannique"
+    },
+    "displayUnitsImperial": {
+        "message": "Impériale"
+    },
+    "preflightWindUnitDynamic": {
+        "message": "Vitesse du vent en {{unit}}. Altitudes au-dessus du niveau du sol (AGL)."
     },
     "preflightWindUnit": {
         "message": "Vitesse du vent en m/s. Altitudes au-dessus du niveau du sol (AGL)."
