@@ -380,6 +380,19 @@ describe("OpenAIP fetchFromOpenAip", () => {
         await expect(fetchFromOpenAip(52.1, 5.1, 5, "key")).rejects.toThrow("500");
     });
 
+    it.each([{ items: null, totalPages: 1 }, {}, null])("rejects a page without an item list: %j", async (body) => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => body }));
+        await expect(fetchFromOpenAip(52.1, 5.1, 5, "key")).rejects.toThrow("Unexpected response from OpenAIP");
+    });
+
+    it("accepts an empty item list", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [], totalPages: 1 }) }),
+        );
+        expect(await fetchFromOpenAip(52.1, 5.1, 5, "key")).toEqual([]);
+    });
+
     it("accepts a bare array response", async () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [{ _id: "a", type: 1 }] }));
         expect((await fetchFromOpenAip(52.1, 5.1, 5, "key")).map((item) => item.id)).toEqual(["a"]);

@@ -174,9 +174,13 @@ async function fetchPage(
     if (Array.isArray(data)) {
         return { items: data, totalPages: 1 };
     }
-    const totalPages = Number(data?.totalPages);
+    // A page without an item list is not an empty page: reading it as one would report clear airspace.
+    if (!Array.isArray(data?.items)) {
+        throw new Error("Unexpected response from OpenAIP");
+    }
+    const totalPages = Number(data.totalPages);
     return {
-        items: Array.isArray(data?.items) ? data.items : [],
+        items: data.items,
         totalPages: Number.isInteger(totalPages) && totalPages > 0 ? totalPages : 1,
     };
 }
