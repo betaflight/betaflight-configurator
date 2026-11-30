@@ -4,12 +4,15 @@
 //! (github.com/betaflight/bridge) speaks plain TCP on port 5761 — not
 //! WebSocket — so the JS `TauriTcp` protocol drives these commands instead.
 //!
-//! A single connection is held in managed state. The reader runs on its own
-//! thread and forwards bytes to the frontend via the `tcp-data` event;
-//! `tcp-closed` fires when the peer hangs up or the socket errors. An epoch
+//! Connections are held in managed state, keyed by a caller-chosen link name
+//! (e.g. "main" for MSP, another for MAVLink), so several sockets can be open
+//! at once. Each link's reader runs on its own thread and forwards bytes to the
+//! frontend via the `tcp-data` event; `tcp-closed` fires when the peer hangs up
+//! or the socket errors. Both events carry the link name. A per-link epoch
 //! counter fences each connection so a stale reader (left over from a
 //! reconnect or disconnect) can never emit against the live socket.
 
+use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -17,6 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
 /// Total budget for the TCP handshake, across every address a hostname resolves to.
@@ -26,16 +30,47 @@ use tauri::{AppHandle, Emitter, State};
 /// to answer.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// One named connection. Each link has its own lock and epoch, so a blocking write or a
+/// reconnect on one link never stalls or fences another.
 #[derive(Default)]
-pub struct TcpState {
+struct Link {
     stream: Mutex<Option<TcpStream>>,
     epoch: Arc<AtomicU64>,
+}
+
+#[derive(Default)]
+pub struct TcpState {
+    // Links are never removed: an in-flight connect holds its Link's Arc, and removing the
+    // entry would let a later connect create a second Link whose epoch can't fence the first.
+    links: Mutex<HashMap<String, Arc<Link>>>,
+}
+
+impl TcpState {
+    fn link(&self, name: &str) -> Arc<Link> {
+        self.links.lock().unwrap().entry(name.to_owned()).or_default().clone()
+    }
+
+    fn existing(&self, name: &str) -> Option<Arc<Link>> {
+        self.links.lock().unwrap().get(name).cloned()
+    }
+}
+
+#[derive(Clone, Serialize)]
+struct TcpDataPayload<'a> {
+    link: &'a str,
+    data: &'a [u8],
+}
+
+#[derive(Clone, Serialize)]
+struct TcpClosedPayload<'a> {
+    link: &'a str,
 }
 
 #[tauri::command]
 pub async fn tcp_connect(
     app: AppHandle,
     state: State<'_, TcpState>,
+    link: String,
     ip: String,
     port: u16,
 ) -> Result<(), String> {
@@ -43,7 +78,8 @@ pub async fn tcp_connect(
     // runs off the main thread (see below), so a slow/stale attempt can overlap a later
     // tcp_disconnect or tcp_connect; bumping here — rather than only after connecting — lets
     // the check below detect that and refuse to install a superseded connection.
-    let epoch = state.epoch.clone();
+    let conn = state.link(&link);
+    let epoch = conn.epoch.clone();
     let my_epoch = epoch.fetch_add(1, Ordering::SeqCst) + 1;
 
     // The blocking connect itself moves to a dedicated thread (`spawn_blocking`) so it can't
@@ -81,12 +117,12 @@ pub async fn tcp_connect(
             // failed attempt never replaced it. Restart a reader for it — but only if
             // nothing else raced ahead of us (a newer connect/disconnect) in the meantime,
             // since that case is already handled correctly on its own.
-            let guard = state.stream.lock().unwrap();
+            let guard = conn.stream.lock().unwrap();
             if epoch.load(Ordering::SeqCst) == my_epoch
                 && let Some(old) = guard.as_ref()
                 && let Ok(reader) = old.try_clone()
             {
-                spawn_reader(app, epoch.clone(), my_epoch, reader);
+                spawn_reader(app, link, epoch.clone(), my_epoch, reader);
             }
             return Err(e);
         }
@@ -101,7 +137,7 @@ pub async fn tcp_connect(
     // disconnect or a newer connect attempt would have bumped the epoch already). Checking
     // and installing under the same lock keeps this atomic against a concurrent disconnect.
     {
-        let mut guard = state.stream.lock().unwrap();
+        let mut guard = conn.stream.lock().unwrap();
         if epoch.load(Ordering::SeqCst) != my_epoch {
             drop(guard);
             let _ = stream.shutdown(Shutdown::Both);
@@ -112,14 +148,20 @@ pub async fn tcp_connect(
         }
     }
 
-    spawn_reader(app, epoch, my_epoch, reader);
+    spawn_reader(app, link, epoch, my_epoch, reader);
 
     Ok(())
 }
 
 /// Forwards bytes from `reader` to the frontend until the peer hangs up, the socket errors,
 /// or `epoch` no longer matches `my_epoch` (a later reconnect or disconnect superseded it).
-fn spawn_reader(app: AppHandle, epoch: Arc<AtomicU64>, my_epoch: u64, mut reader: TcpStream) {
+fn spawn_reader(
+    app: AppHandle,
+    link: String,
+    epoch: Arc<AtomicU64>,
+    my_epoch: u64,
+    mut reader: TcpStream,
+) {
     thread::spawn(move || {
         let mut buf = [0u8; 4096];
         loop {
@@ -130,7 +172,7 @@ fn spawn_reader(app: AppHandle, epoch: Arc<AtomicU64>, my_epoch: u64, mut reader
             match reader.read(&mut buf) {
                 Ok(0) | Err(_) => {
                     if epoch.load(Ordering::SeqCst) == my_epoch {
-                        let _ = app.emit("tcp-closed", ());
+                        let _ = app.emit("tcp-closed", TcpClosedPayload { link: &link });
                     }
                     break;
                 }
@@ -138,7 +180,13 @@ fn spawn_reader(app: AppHandle, epoch: Arc<AtomicU64>, my_epoch: u64, mut reader
                     if epoch.load(Ordering::SeqCst) != my_epoch {
                         break;
                     }
-                    let _ = app.emit("tcp-data", buf[..n].to_vec());
+                    let _ = app.emit(
+                        "tcp-data",
+                        TcpDataPayload {
+                            link: &link,
+                            data: &buf[..n],
+                        },
+                    );
                 }
             }
         }
@@ -146,8 +194,11 @@ fn spawn_reader(app: AppHandle, epoch: Arc<AtomicU64>, my_epoch: u64, mut reader
 }
 
 #[tauri::command]
-pub fn tcp_send(state: State<'_, TcpState>, data: Vec<u8>) -> Result<(), String> {
-    let mut guard = state.stream.lock().unwrap();
+pub fn tcp_send(state: State<'_, TcpState>, link: String, data: Vec<u8>) -> Result<(), String> {
+    let Some(conn) = state.existing(&link) else {
+        return Err("TCP socket is not connected".into());
+    };
+    let mut guard = conn.stream.lock().unwrap();
     match guard.as_mut() {
         Some(stream) => stream.write_all(&data).map_err(|e| e.to_string()),
         None => Err("TCP socket is not connected".into()),
@@ -155,11 +206,46 @@ pub fn tcp_send(state: State<'_, TcpState>, data: Vec<u8>) -> Result<(), String>
 }
 
 #[tauri::command]
-pub fn tcp_disconnect(state: State<'_, TcpState>) -> Result<(), String> {
+pub fn tcp_disconnect(state: State<'_, TcpState>, link: String) -> Result<(), String> {
+    let Some(conn) = state.existing(&link) else {
+        return Ok(());
+    };
     // Fence the reader first so its closure doesn't emit a spurious tcp-closed.
-    state.epoch.fetch_add(1, Ordering::SeqCst);
-    if let Some(stream) = state.stream.lock().unwrap().take() {
+    conn.epoch.fetch_add(1, Ordering::SeqCst);
+    if let Some(stream) = conn.stream.lock().unwrap().take() {
         let _ = stream.shutdown(Shutdown::Both);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    #[test]
+    fn same_name_returns_the_same_link() {
+        let state = TcpState::default();
+        assert!(Arc::ptr_eq(&state.link("main"), &state.link("main")));
+        assert!(state.existing("mavlink").is_none());
+    }
+
+    #[test]
+    fn links_have_independent_streams_and_epochs() {
+        let state = TcpState::default();
+        let main = state.link("main");
+        let mavlink = state.link("mavlink");
+        assert!(!Arc::ptr_eq(&main, &mavlink));
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let stream = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        *main.stream.lock().unwrap() = Some(stream);
+        main.epoch.fetch_add(1, Ordering::SeqCst);
+
+        // Holding main's stream lock must not block access to the other link.
+        let _held = main.stream.lock().unwrap();
+        assert!(mavlink.stream.try_lock().unwrap().is_none());
+        assert_eq!(mavlink.epoch.load(Ordering::SeqCst), 0);
+        assert_eq!(main.epoch.load(Ordering::SeqCst), 1);
+    }
 }
