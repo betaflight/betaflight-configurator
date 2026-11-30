@@ -133,34 +133,16 @@ export function normalise(raw: OpenAipAirspace): NotamItem {
     };
 }
 
-/**
- * Fetch airspace data from OpenAIP for a given location.
- * @param radiusNm  search radius in nautical miles (converted to metres for the API, capped at 200 km)
- */
-export async function fetchFromOpenAip(
-    lat: number,
-    lon: number,
-    radiusNm: number,
-    apiKey: unknown,
-): Promise<NotamItem[]> {
-    if (typeof apiKey !== "string" || !apiKey.trim()) {
-        throw new Error("OpenAIP API key is required");
-    }
-    const trimmedApiKey = apiKey.trim();
+/** Items per page; the largest page size known to be accepted. */
+const PAGE_LIMIT = 1000;
+/** More pages than this means the radius is too large for a useful list. */
+const MAX_PAGES = 5;
 
-    const radiusM = Math.min(MAX_DIST_M, Math.max(MIN_DIST_M, Math.round(nmToKm(radiusNm) * 1000)));
-
-    // Filter by type on the server too, so large airspaces (FIR, UIR, ...) don't use up the
-    // page limit before the nearby restricted areas are returned.
-    const params = new URLSearchParams({
-        pos: `${lat.toFixed(4)},${lon.toFixed(4)}`,
-        dist: String(radiusM),
-        limit: "100",
-    });
-    for (const type of SUA_TYPES) {
-        params.append("type", String(type));
-    }
-
+/** Fetch one page of airspaces. */
+async function fetchPage(
+    params: URLSearchParams,
+    apiKey: string,
+): Promise<{ items: OpenAipAirspace[]; totalPages: number }> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15_000);
     let response;
@@ -168,7 +150,7 @@ export async function fetchFromOpenAip(
         response = await fetch(`${BASE_URL}?${params}`, {
             signal: controller.signal,
             headers: {
-                "x-openaip-api-key": trimmedApiKey,
+                "x-openaip-api-key": apiKey,
             },
         });
     } catch (err) {
@@ -188,7 +170,57 @@ export async function fetchFromOpenAip(
         throw new Error(`OpenAIP API error: ${response.status}`);
     }
     const data = await response.json();
-    const items: OpenAipAirspace[] = data?.items ?? (Array.isArray(data) ? data : []);
+    if (Array.isArray(data)) {
+        return { items: data, totalPages: 1 };
+    }
+    const totalPages = Number(data?.totalPages);
+    return {
+        items: Array.isArray(data?.items) ? data.items : [],
+        totalPages: Number.isInteger(totalPages) && totalPages > 0 ? totalPages : 1,
+    };
+}
+
+/**
+ * Fetch airspace data from OpenAIP for a given location.
+ * Reads every page of results, so the list is never silently cut short.
+ * @param radiusNm  search radius in nautical miles (converted to metres for the API, capped at 200 km)
+ */
+export async function fetchFromOpenAip(
+    lat: number,
+    lon: number,
+    radiusNm: number,
+    apiKey: unknown,
+): Promise<NotamItem[]> {
+    if (typeof apiKey !== "string" || !apiKey.trim()) {
+        throw new Error("OpenAIP API key is required");
+    }
+    const trimmedApiKey = apiKey.trim();
+
+    const radiusM = Math.min(MAX_DIST_M, Math.max(MIN_DIST_M, Math.round(nmToKm(radiusNm) * 1000)));
+
+    // Filter by type on the server too, so large airspaces (FIR, UIR, ...) aren't fetched at all.
+    const params = new URLSearchParams({
+        pos: `${lat.toFixed(4)},${lon.toFixed(4)}`,
+        dist: String(radiusM),
+        limit: String(PAGE_LIMIT),
+    });
+    for (const type of SUA_TYPES) {
+        params.append("type", String(type));
+    }
+
+    const items: OpenAipAirspace[] = [];
+    let totalPages = 1;
+    for (let page = 1; page <= totalPages; page++) {
+        params.set("page", String(page));
+        const result = await fetchPage(params, trimmedApiKey);
+        if (page === 1) {
+            totalPages = result.totalPages;
+            if (totalPages > MAX_PAGES) {
+                throw new Error("Too many airspaces within the search radius. Reduce the search radius.");
+            }
+        }
+        items.push(...result.items);
+    }
 
     return items.filter((item) => SUA_TYPES.has(item.type)).map(normalise);
 }
