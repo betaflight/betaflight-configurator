@@ -326,6 +326,31 @@ describe("usePreflight obstacles", () => {
         expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
+    it("measures distances from each launch point, even when they share a lookup", async () => {
+        // Both points round to (14.0000, 24.0000) and are ~9 m apart. One mast 100 m north of the
+        // first point, another 495 m south of the second (~504 m from the first).
+        const mPerDegLat = 111_320;
+        const first = { lat: 14.00004, lon: 24 };
+        const second = { lat: 13.99996, lon: 24 };
+        const fetchMock = stubOverpass([
+            { type: "node", id: 1, lat: first.lat + 100 / mPerDegLat, lon: 24, tags: { man_made: "mast" } },
+            { type: "node", id: 2, lat: second.lat - 495 / mPerDegLat, lon: 24, tags: { man_made: "mast" } },
+        ]);
+
+        await preflight.fetchObstacles(first.lat, first.lon);
+        const query = (fetchMock.mock.calls[0][1].body as URLSearchParams).get("data");
+        expect(query).toContain("(around:515,14.00000,24.00000)");
+        // node/2 is beyond 500 m from this point, so it's left out here but not below.
+        expect(preflight.obstacles.items.map((o) => [o.id, Math.round(o.distance)])).toEqual([["node/1", 100]]);
+
+        await preflight.fetchObstacles(second.lat, second.lon);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(preflight.obstacles.items.map((o) => [o.id, Math.round(o.distance)])).toEqual([
+            ["node/1", 109],
+            ["node/2", 495],
+        ]);
+    });
+
     /** A fetch whose responses resolve only when released, in call order. */
     function stubDeferredOverpass() {
         const releases: (() => void)[] = [];

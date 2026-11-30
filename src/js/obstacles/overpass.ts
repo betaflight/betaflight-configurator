@@ -50,7 +50,7 @@ export interface OverpassElement {
     lat?: number;
     lon?: number;
     tags?: Record<string, string>;
-    /** Way geometry; entries outside the output bounding box are null. */
+    /** Way geometry. Overpass marks clipped or missing positions as null. */
     geometry?: ({ lat: number; lon: number } | null)[];
 }
 
@@ -59,10 +59,6 @@ const BASE_URL = "https://overpass-api.de/api/interpreter";
 /** Search radius around the launch point, in metres. */
 export const OBSTACLE_RADIUS_M = 500;
 
-// Way geometry is clipped to the search area plus this margin, so a span between two pylons
-// that crosses the search area keeps both ends.
-const CLIP_MARGIN_M = 2_000;
-
 const METERS_PER_DEGREE_LAT = 111_320;
 
 // Aerial lifts that run high enough to hit; surface lifts (drag lifts, rope tows, ...) are left out.
@@ -70,12 +66,12 @@ const OVERHEAD_AERIALWAYS = "cable_car|gondola|mixed_lift|chair_lift|zip_line|go
 
 /**
  * Build the Overpass QL query for obstacles within `radius` metres.
+ *
+ * Way geometry is not clipped: `around` matches a way by its segments, so a long span can cross the
+ * search area with both ends far outside it. Clipping would leave it without a usable segment.
  */
 export function buildQuery(lat: number, lon: number, radius: number): string {
     const around = `(around:${radius},${lat.toFixed(5)},${lon.toFixed(5)})`;
-    const dLat = (radius + CLIP_MARGIN_M) / METERS_PER_DEGREE_LAT;
-    const dLon = dLat / Math.max(Math.cos((lat * Math.PI) / 180), 0.01);
-    const bbox = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map((v) => v.toFixed(5)).join(",");
     return [
         "[out:json][timeout:25];",
         "(",
@@ -84,7 +80,7 @@ export function buildQuery(lat: number, lon: number, radius: number): string {
         `nw["man_made"~"^(mast|tower)$"]${around};`,
         `way["aerialway"~"^(${OVERHEAD_AERIALWAYS})$"]${around};`,
         ");",
-        `out tags geom(${bbox});`,
+        "out tags geom;",
     ].join("\n");
 }
 
@@ -116,7 +112,7 @@ export function distanceTo(element: OverpassElement, lat: number, lon: number): 
     let previous: [number, number] | null = null;
     for (const point of element.geometry ?? []) {
         if (!point) {
-            // Clipped away: don't join the points on either side.
+            // Missing position: don't join the points on either side.
             previous = null;
             continue;
         }
@@ -203,9 +199,15 @@ export function formatVoltage(volts: number): string {
 const RUNTIME_ERROR = /runtime error|timed out|out of memory/i;
 
 /**
- * Fetch obstacles within `radius` metres of a location.
+ * Fetch the OpenStreetMap elements for obstacles within `radius` metres of a location. They are
+ * returned raw, so distances can be measured from a slightly different point later; see
+ * `parseObstacles`.
  */
-export async function fetchObstacles(lat: number, lon: number, radius = OBSTACLE_RADIUS_M): Promise<Obstacle[]> {
+export async function fetchObstacleElements(
+    lat: number,
+    lon: number,
+    radius = OBSTACLE_RADIUS_M,
+): Promise<OverpassElement[]> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30_000);
     let data;
@@ -238,5 +240,5 @@ export async function fetchObstacles(lat: number, lon: number, radius = OBSTACLE
     if (!Array.isArray(data?.elements)) {
         throw new Error("Unexpected response from the OpenStreetMap obstacle server");
     }
-    return parseObstacles(data.elements, lat, lon, radius);
+    return data.elements;
 }

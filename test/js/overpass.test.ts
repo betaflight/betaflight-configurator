@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     buildQuery,
     distanceTo,
-    fetchObstacles,
+    fetchObstacleElements,
     formatVoltage,
     parseMeters,
     parseObstacles,
@@ -43,14 +43,8 @@ describe("buildQuery", () => {
         expect(query).toMatch(/way\["aerialway"~"\^\(cable_car\|gondola/);
     });
 
-    it("clips way geometry to the search area plus a margin", () => {
-        const match = /out tags geom\(([^)]+)\);$/.exec(query);
-        expect(match).not.toBeNull();
-        const [south, west, north, east] = match![1].split(",").map(Number);
-        expect((north - LAT) * M_PER_DEG_LAT).toBeCloseTo(2500, -1);
-        expect((LAT - south) * M_PER_DEG_LAT).toBeCloseTo(2500, -1);
-        expect((east - LON) * M_PER_DEG_LON).toBeCloseTo(2500, -1);
-        expect((LON - west) * M_PER_DEG_LON).toBeCloseTo(2500, -1);
+    it("returns whole ways, without clipping their geometry", () => {
+        expect(query).toMatch(/\nout tags geom;$/);
     });
 });
 
@@ -72,7 +66,21 @@ describe("distanceTo", () => {
         expect(distanceTo(line, LAT, LON)).toBeCloseTo(100, 0);
     });
 
-    it("does not join points on either side of a clipped gap", () => {
+    it("measures a long span whose ends are both far outside the search radius", () => {
+        // One span from 5 km south-west to 5 km north-east, passing 200 m from the location.
+        const line = way(
+            1,
+            [
+                [-5000 + 141.42, -5000 - 141.42],
+                [5000 + 141.42, 5000 - 141.42],
+            ],
+            { power: "minor_line" },
+        );
+        expect(distanceTo(line, LAT, LON)).toBeCloseTo(200, 0);
+        expect(parseObstacles([line], LAT, LON, 500).map((o) => o.id)).toEqual(["way/1"]);
+    });
+
+    it("does not join points on either side of a missing position", () => {
         const line = way(1, [[100, -1000], null, [100, 1000]], {});
         expect(distanceTo(line, LAT, LON)).toBeCloseTo(Math.hypot(100, 1000), 0);
     });
@@ -153,12 +161,12 @@ describe("parseObstacles", () => {
     });
 });
 
-describe("fetchObstacles", () => {
+describe("fetchObstacleElements", () => {
     afterEach(() => {
         vi.unstubAllGlobals();
     });
 
-    it("posts the query as a form and parses the elements", async () => {
+    it("posts the query as a form and returns the elements", async () => {
         const fetchMock = vi.fn().mockResolvedValue({
             ok: true,
             status: 200,
@@ -166,24 +174,24 @@ describe("fetchObstacles", () => {
         });
         vi.stubGlobal("fetch", fetchMock);
 
-        const obstacles = await fetchObstacles(LAT, LON);
+        const elements = await fetchObstacleElements(LAT, LON);
 
         const [url, init] = fetchMock.mock.calls[0];
         expect(url).toBe("https://overpass-api.de/api/interpreter");
         expect(init.method).toBe("POST");
         expect(init.body).toBeInstanceOf(URLSearchParams);
         expect(init.body.get("data")).toBe(buildQuery(LAT, LON, 500));
-        expect(obstacles.map((o) => o.id)).toEqual(["node/1"]);
+        expect(elements.map((e) => `${e.type}/${e.id}`)).toEqual(["node/1"]);
     });
 
     it.each([429, 502, 504])("reports a busy server on HTTP %i", async (status) => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status }));
-        await expect(fetchObstacles(LAT, LON)).rejects.toThrow(/busy/);
+        await expect(fetchObstacleElements(LAT, LON)).rejects.toThrow(/busy/);
     });
 
     it("reports other HTTP errors with the status", async () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 400 }));
-        await expect(fetchObstacles(LAT, LON)).rejects.toThrow("400");
+        await expect(fetchObstacleElements(LAT, LON)).rejects.toThrow("400");
     });
 
     function stubJson(body: unknown) {
@@ -195,22 +203,22 @@ describe("fetchObstacles", () => {
             elements: [],
             remark: 'runtime error: Query timed out in "query" at line 3 after 26 seconds.',
         });
-        await expect(fetchObstacles(LAT, LON)).rejects.toThrow(/did not complete/);
+        await expect(fetchObstacleElements(LAT, LON)).rejects.toThrow(/did not complete/);
     });
 
     it("rejects an out-of-memory remark even with partial elements", async () => {
         stubJson({ elements: [node(1, 50, 0, { man_made: "mast" })], remark: "runtime error: out of memory" });
-        await expect(fetchObstacles(LAT, LON)).rejects.toThrow(/did not complete/);
+        await expect(fetchObstacleElements(LAT, LON)).rejects.toThrow(/did not complete/);
     });
 
     it("rejects a response without an elements array", async () => {
         stubJson({ version: 0.6 });
-        await expect(fetchObstacles(LAT, LON)).rejects.toThrow(/Unexpected response/);
+        await expect(fetchObstacleElements(LAT, LON)).rejects.toThrow(/Unexpected response/);
     });
 
     it("accepts a genuine empty result", async () => {
         stubJson({ elements: [] });
-        await expect(fetchObstacles(LAT, LON)).resolves.toEqual([]);
+        await expect(fetchObstacleElements(LAT, LON)).resolves.toEqual([]);
     });
 
     it("times out when the response body stalls", async () => {
@@ -231,7 +239,7 @@ describe("fetchObstacles", () => {
                     }),
                 ),
             );
-            const result = expect(fetchObstacles(LAT, LON)).rejects.toThrow("timed out");
+            const result = expect(fetchObstacleElements(LAT, LON)).rejects.toThrow("timed out");
             await vi.advanceTimersByTimeAsync(30_000);
             await result;
         } finally {
