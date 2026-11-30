@@ -92,6 +92,8 @@ describe("usePreflight airspace", () => {
         preflight.solar.kpIndex = null;
         preflight.location.elevation = null;
         preflight.notamSettings.maxHeight = 120;
+        preflight.notamSettings.provider = "openaip";
+        preflight.notams.lastFetched = new Date();
         preflight.notams.items = [];
         preflight.notams.error = null;
         preflight.notams.loading = false;
@@ -99,17 +101,33 @@ describe("usePreflight airspace", () => {
 
     afterEach(() => {
         preflight.notams.items = [];
+        preflight.notams.lastFetched = null;
+        preflight.notamSettings.provider = null;
     });
 
-    it("ignores airspace the location is not inside", () => {
+    it("ignores airspace the location is not inside, or that has no position check", () => {
         expect(preflight.getAirspaceStatus(airspace({ containsPoint: false }), null, 120)).toBeNull();
-        expect(preflight.getAirspaceStatus(airspace({ containsPoint: null }), null, 120)).toBeNull();
+        expect(preflight.getAirspaceStatus(airspace({ containsPoint: undefined }), null, 120)).toBeNull();
+    });
+
+    it("reports airspace whose position couldn't be checked as unknown", () => {
+        expect(preflight.getAirspaceStatus(airspace({ containsPoint: null }), null, 120)).toMatchObject({
+            level: "unknown",
+            label: "preflightAirspaceNotChecked",
+        });
     });
 
     it("uses the airspace severity when the floor is below the max height", () => {
         expect(preflight.getAirspaceStatus(airspace(), null, 120)).toMatchObject({
             level: "danger",
-            label: "preflightAirspaceInside",
+            label: "preflightAirspaceOverlap",
+        });
+    });
+
+    it("says the flight may reach an airspace whose floor is unknown", () => {
+        expect(preflight.getAirspaceStatus(airspace({ floor: null }), null, 120)).toMatchObject({
+            level: "danger",
+            label: "preflightAirspaceMayOverlap",
         });
     });
 
@@ -128,9 +146,12 @@ describe("usePreflight airspace", () => {
         expect(preflight.getAirspaceStatus(item, 700, 120)?.level).toBe("danger");
     });
 
-    it("treats an MSL floor as reaching the ground while the elevation is unknown", () => {
+    it("treats an MSL floor as possibly reaching the ground while the elevation is unknown", () => {
         const item = airspace({ floor: { meters: 750, datum: "MSL" } });
-        expect(preflight.getAirspaceStatus(item, null, 120)?.level).toBe("danger");
+        expect(preflight.getAirspaceStatus(item, null, 120)).toMatchObject({
+            level: "danger",
+            label: "preflightAirspaceMayOverlap",
+        });
     });
 
     it("adds an airspace launch check with the worst airspace", () => {
@@ -144,7 +165,7 @@ describe("usePreflight airspace", () => {
             {
                 nameKey: "preflightCheckAirspace",
                 level: "warning",
-                label: "preflightAirspaceInside",
+                label: "preflightAirspaceOverlap",
                 cssClass: "status-warning",
             },
         ]);
@@ -163,12 +184,47 @@ describe("usePreflight airspace", () => {
         ]);
     });
 
-    it("skips the check without airspace geometry or while loading", () => {
+    it("reports clear when OpenAIP finds no airspace", () => {
+        expect(preflight.launchStatus.value.checks.map((c) => [c.nameKey, c.label])).toEqual([
+            ["preflightCheckAirspace", "preflightAirspaceClear"],
+        ]);
+    });
+
+    it("reports incomplete instead of clear when some airspace couldn't be checked", () => {
+        preflight.notams.items = [
+            airspace({ id: "out", containsPoint: false }),
+            airspace({ id: "x", containsPoint: null }),
+        ];
+        expect(preflight.launchStatus.value.checks).toEqual([
+            {
+                nameKey: "preflightCheckAirspace",
+                level: "unknown",
+                label: "preflightAirspaceIncomplete",
+                cssClass: "status-unknown",
+            },
+        ]);
+    });
+
+    it("still reports a known problem when other airspace couldn't be checked", () => {
+        preflight.notams.items = [airspace({ id: "r" }), airspace({ id: "x", containsPoint: null })];
+        expect(preflight.launchStatus.value.checks[0]).toMatchObject({
+            level: "danger",
+            label: "preflightAirspaceOverlap",
+        });
+    });
+
+    it("skips the check for other providers, while loading, or after an error", () => {
+        preflight.notamSettings.provider = "faa";
         preflight.notams.items = [airspace({ containsPoint: undefined, source: "faa" })];
         expect(preflight.launchStatus.value.checks).toEqual([]);
 
+        preflight.notamSettings.provider = "openaip";
         preflight.notams.items = [airspace()];
         preflight.notams.loading = true;
+        expect(preflight.launchStatus.value.checks).toEqual([]);
+
+        preflight.notams.loading = false;
+        preflight.notams.error = "OpenAIP API error: 500";
         expect(preflight.launchStatus.value.checks).toEqual([]);
     });
 });

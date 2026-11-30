@@ -340,6 +340,11 @@ describe("OpenAIP normalise geometry", () => {
         expect(normaliseOpenAip(raw, { lat: 51.5, lon: 5.5 }).containsPoint).toBe(false);
     });
 
+    it("leaves containsPoint unknown for malformed geometry instead of throwing", () => {
+        const raw = { type: 3, name: "P-1", geometry: { type: "Polygon", coordinates: [null] } };
+        expect(normaliseOpenAip(raw, { lat: 52.5, lon: 5.5 }).containsPoint).toBeNull();
+    });
+
     it("leaves containsPoint unknown without a point or geometry", () => {
         expect(normaliseOpenAip({ type: 3, name: "P-1", geometry: square }).containsPoint).toBeNull();
         expect(normaliseOpenAip({ type: 3, name: "P-1" }, { lat: 52.5, lon: 5.5 }).containsPoint).toBeNull();
@@ -361,7 +366,17 @@ describe("OpenAIP fetchFromOpenAip", () => {
     });
 
     function stubFetch(items: unknown[]) {
-        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items }) });
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items, totalPages: 1 }) });
+        vi.stubGlobal("fetch", fetchMock);
+        return fetchMock;
+    }
+
+    /** One response per page. */
+    function stubPages(pages: unknown[][]) {
+        const fetchMock = vi.fn();
+        for (const items of pages) {
+            fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ items, totalPages: pages.length }) });
+        }
         vi.stubGlobal("fetch", fetchMock);
         return fetchMock;
     }
@@ -396,5 +411,38 @@ describe("OpenAIP fetchFromOpenAip", () => {
         ]);
         const items = await fetchFromOpenAip(52.1, 5.1, 5, "key");
         expect(items.map((item) => item.id)).toEqual(["r"]);
+    });
+
+    it("reads every page of results", async () => {
+        const fetchMock = stubPages([
+            [{ _id: "a", type: 1, name: "A" }],
+            [{ _id: "b", type: 3, name: "B" }],
+            [{ _id: "c", type: 4, name: "C" }],
+        ]);
+        const items = await fetchFromOpenAip(52.1, 5.1, 5, "key");
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+        expect(fetchMock.mock.calls.map(([url]) => new URL(url).searchParams.get("page"))).toEqual(["1", "2", "3"]);
+        expect(items.map((item) => item.id)).toEqual(["a", "b", "c"]);
+    });
+
+    it("asks for a smaller radius instead of returning part of a huge result", async () => {
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [], totalPages: 6 }) });
+        vi.stubGlobal("fetch", fetchMock);
+        await expect(fetchFromOpenAip(52.1, 5.1, 100, "key")).rejects.toThrow(/Reduce the search radius/);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("fails rather than returning a partial list when a later page fails", async () => {
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ items: [{ type: 1, name: "A" }], totalPages: 2 }) })
+            .mockResolvedValueOnce({ ok: false, status: 500 });
+        vi.stubGlobal("fetch", fetchMock);
+        await expect(fetchFromOpenAip(52.1, 5.1, 5, "key")).rejects.toThrow("500");
+    });
+
+    it("accepts a bare array response", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [{ _id: "a", type: 1 }] }));
+        expect((await fetchFromOpenAip(52.1, 5.1, 5, "key")).map((item) => item.id)).toEqual(["a"]);
     });
 });

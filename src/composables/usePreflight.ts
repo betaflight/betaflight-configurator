@@ -195,11 +195,15 @@ const STATUS_CSS: Record<KnownLevel, string> = {
 
 /**
  * What an airspace means for a flight from the search location up to `maxHeight` metres above ground.
- * @returns null when the location is outside the airspace, or it isn't known.
+ * @returns null when the location is outside the airspace, or the airspace has no position check at all
+ *          (e.g. FAA NOTAMs); an "unknown" status when the check was attempted but couldn't be made.
  */
 function getAirspaceStatus(item: NotamItem, elevation: number | null, maxHeight: number): StatusResult | null {
-    if (item.containsPoint !== true) {
+    if (item.containsPoint === undefined || item.containsPoint === false) {
         return null;
+    }
+    if (item.containsPoint === null) {
+        return { level: "unknown", label: "preflightAirspaceNotChecked", cssClass: "status-unknown" };
     }
     const floor = item.floor;
     let floorAgl: number | null = null;
@@ -208,12 +212,15 @@ function getAirspaceStatus(item: NotamItem, elevation: number | null, maxHeight:
     } else if (floor && elevation !== null) {
         floorAgl = floor.meters - elevation;
     }
-    // An unknown floor counts as reaching the ground.
-    if (floorAgl !== null && floorAgl > maxHeight) {
+    const level = item.severity ?? "moderate";
+    if (floorAgl === null) {
+        // An unknown floor may reach the ground.
+        return { level, label: "preflightAirspaceMayOverlap", cssClass: STATUS_CSS[level] };
+    }
+    if (floorAgl > maxHeight) {
         return { level: "good", label: "preflightAirspaceAbove", cssClass: STATUS_CSS.good };
     }
-    const level = item.severity ?? "moderate";
-    return { level, label: "preflightAirspaceInside", cssClass: STATUS_CSS[level] };
+    return { level, label: "preflightAirspaceOverlap", cssClass: STATUS_CSS[level] };
 }
 
 /** Closer than this, an obstacle is a warning rather than a caution. */
@@ -867,20 +874,27 @@ async function fetchSolarActivity() {
 }
 
 /**
- * The airspace launch check: the worst status of the airspaces the location is inside.
- * @returns null when no airspace geometry was checked.
+ * The airspace launch check: the worst status of the airspaces the planned flight may reach.
+ * Airspace that couldn't be checked never reads as clear, but doesn't hide a known problem.
+ * @returns null unless OpenAIP airspace has been fetched for the location.
  */
 const airspaceCheck = computed((): StatusResult | null => {
-    if (notams.loading || notams.error || !notams.items.some((item) => typeof item.containsPoint === "boolean")) {
+    if (notamSettings.provider !== "openaip" || notams.loading || notams.error || !notams.lastFetched) {
         return null;
     }
     const LEVELS: Record<StatusLevel, number> = { unknown: -1, good: 0, moderate: 1, warning: 2, danger: 3 };
     let worst: StatusResult = { level: "good", label: "preflightAirspaceClear", cssClass: STATUS_CSS.good };
+    let incomplete = false;
     for (const item of notams.items) {
         const status = getAirspaceStatus(item, location.elevation, notamSettings.maxHeight);
-        if (status && LEVELS[status.level] > LEVELS[worst.level]) {
+        if (status?.level === "unknown") {
+            incomplete = true;
+        } else if (status && LEVELS[status.level] > LEVELS[worst.level]) {
             worst = status;
         }
+    }
+    if (incomplete && worst.level === "good") {
+        return { level: "unknown", label: "preflightAirspaceIncomplete", cssClass: "status-unknown" };
     }
     return worst;
 });
