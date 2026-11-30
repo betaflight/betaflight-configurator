@@ -1734,12 +1734,7 @@ export default defineComponent({
         });
 
         function onNotamSettingChange() {
-            preflight.persistNotamSettings();
-            const lat = preflight.location.latitude;
-            const lon = preflight.location.longitude;
-            if (lat !== null && lon !== null && !notamNeedsApiKey.value) {
-                preflight.fetchNotams(lat, lon);
-            }
+            preflight.applyNotamSettings();
         }
 
         const NOTAM_TYPE_LABELS: Record<string, string | undefined> = {
