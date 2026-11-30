@@ -21,13 +21,15 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+type Listener = (event: never) => void;
+
 const { plugin, listeners } = vi.hoisted(() => {
-    const listeners: Record<string, (event: never) => void> = {};
+    const listeners: Record<string, Listener[]> = {};
     return {
         listeners,
         plugin: {
-            addListener: vi.fn(async (name: string, listener: (event: never) => void) => {
-                listeners[name] = listener;
+            addListener: vi.fn(async (name: string, listener: Listener) => {
+                (listeners[name] ??= []).push(listener);
                 return { remove: vi.fn() };
             }),
             getDevices: vi.fn(),
@@ -41,6 +43,13 @@ const { plugin, listeners } = vi.hoisted(() => {
 vi.mock("@capacitor/core", () => ({ Capacitor: { Plugins: { BetaflightSerial: plugin } } }));
 
 const { default: CapacitorSerial } = await import("../../src/js/protocols/CapacitorSerial");
+
+/** Delivers a native event to every registered listener, as the Capacitor bridge does. */
+function emit(name: string, event: object): void {
+    for (const listener of listeners[name] ?? []) {
+        listener(event as never);
+    }
+}
 
 const device = {
     deviceId: "1155:22336:1002",
@@ -61,6 +70,9 @@ describe("CapacitorSerial", () => {
         plugin.connect.mockResolvedValue({ success: true });
         plugin.disconnect.mockResolvedValue({ success: true });
         plugin.write.mockImplementation(async ({ data }: { data: string }) => ({ bytesSent: data.length / 2 }));
+        for (const name of Object.keys(listeners)) {
+            delete listeners[name];
+        }
         serial = new CapacitorSerial();
         await serial.getDevices();
     });
@@ -92,9 +104,9 @@ describe("CapacitorSerial", () => {
         serial.addEventListener("addedDevice", added);
         const other = { ...device, deviceId: "1:2:3" };
 
-        listeners.deviceAttached(other as never);
-        listeners.deviceAttached(other as never);
-        listeners.deviceAttached(device as never);
+        emit("deviceAttached", other);
+        emit("deviceAttached", other);
+        emit("deviceAttached", device);
 
         expect(added).toHaveBeenCalledTimes(1);
         expect(serial.ports.map((port) => port.path)).toEqual([PATH, "capacitor-1:2:3"]);
@@ -106,7 +118,7 @@ describe("CapacitorSerial", () => {
 
         expect(await serial.connect(PATH, { baudRate: 57600 })).toBe(true);
 
-        expect(plugin.connect).toHaveBeenCalledWith({ deviceId: device.deviceId, baudRate: 57600 });
+        expect(plugin.connect).toHaveBeenCalledWith({ deviceId: device.deviceId, baudRate: 57600, link: "main" });
         expect(serial.connectionId).toBe(PATH);
         expect(serial.bitrate).toBe(57600);
         expect(connected.mock.calls[0][0].detail).toEqual({ usbVendorId: 1155, usbProductId: 22336 });
@@ -115,7 +127,7 @@ describe("CapacitorSerial", () => {
     it("defaults to 115200 baud", async () => {
         await serial.connect(PATH);
 
-        expect(plugin.connect).toHaveBeenCalledWith({ deviceId: device.deviceId, baudRate: 115200 });
+        expect(plugin.connect).toHaveBeenCalledWith({ deviceId: device.deviceId, baudRate: 115200, link: "main" });
     });
 
     it("fails to connect to an unknown path or when the plugin reports failure", async () => {
@@ -134,7 +146,7 @@ describe("CapacitorSerial", () => {
         const received = vi.fn();
         serial.addEventListener("receive", received);
 
-        listeners.dataReceived({ data: "0a0bff" } as never);
+        emit("dataReceived", { link: "main", data: "0a0bff" });
 
         expect(received.mock.calls[0][0].detail).toEqual(new Uint8Array([0x0a, 0x0b, 0xff]));
         expect(serial.bytesReceived).toBe(3);
@@ -155,7 +167,7 @@ describe("CapacitorSerial", () => {
 
         expect(await serial.send(new Uint8Array([0x24, 0x4d]).buffer, callback)).toEqual({ bytesSent: 2 });
 
-        expect(plugin.write).toHaveBeenCalledWith({ data: "244d" });
+        expect(plugin.write).toHaveBeenCalledWith({ data: "244d", link: "main" });
         expect(callback).toHaveBeenCalledWith({ bytesSent: 2 });
         expect(serial.bytesSent).toBe(2);
     });
@@ -167,7 +179,7 @@ describe("CapacitorSerial", () => {
         serial.addEventListener("disconnect", disconnected);
         serial.addEventListener("removedDevice", removed);
 
-        listeners.deviceDetached(device as never);
+        emit("deviceDetached", device);
 
         expect(serial.connected).toBe(false);
         expect(serial.currentDevice).toBeNull();
@@ -193,5 +205,66 @@ describe("CapacitorSerial", () => {
         expect(connected.mock.calls[0][0].detail).toBe(false);
         expect(logged).toHaveBeenCalledWith("[CAPACITORSERIAL] Failed to register the native listeners:", failure);
         logged.mockRestore();
+    });
+
+    it("passes its link on every connection call", async () => {
+        const mavlink = new CapacitorSerial({ link: "mavlink", monitorDevices: false });
+
+        expect(mavlink.link).toBe("mavlink");
+        expect(await mavlink.connect(PATH, { baudRate: 57600 })).toBe(true);
+        await mavlink.send(new Uint8Array([0xfd]));
+        await mavlink.disconnect();
+
+        expect(plugin.connect).toHaveBeenCalledWith({ deviceId: device.deviceId, baudRate: 57600, link: "mavlink" });
+        expect(plugin.write).toHaveBeenCalledWith({ data: "fd", link: "mavlink" });
+        expect(plugin.disconnect).toHaveBeenCalledWith({ link: "mavlink" });
+    });
+
+    it("hears only the connection events of its own link", async () => {
+        const mavlink = new CapacitorSerial({ link: "mavlink", monitorDevices: false });
+        await serial.connect(PATH);
+        await mavlink.connect(PATH);
+        const mainReceived = vi.fn();
+        const mavlinkReceived = vi.fn();
+        const mainDisconnected = vi.fn();
+        const mavlinkDisconnected = vi.fn();
+        serial.addEventListener("receive", mainReceived);
+        mavlink.addEventListener("receive", mavlinkReceived);
+        serial.addEventListener("disconnect", mainDisconnected);
+        mavlink.addEventListener("disconnect", mavlinkDisconnected);
+
+        emit("dataReceived", { link: "mavlink", data: "fd09" });
+        emit("connectionClosed", { link: "mavlink", reason: "error" });
+
+        expect(mavlinkReceived.mock.calls[0][0].detail).toEqual(new Uint8Array([0xfd, 0x09]));
+        expect(mainReceived).not.toHaveBeenCalled();
+        expect(mavlink.connected).toBe(false);
+        expect(mavlinkDisconnected.mock.calls[0][0].detail).toBe(true);
+        expect(serial.connected).toBe(true);
+        expect(mainDisconnected).not.toHaveBeenCalled();
+        expect(plugin.disconnect).not.toHaveBeenCalled();
+    });
+
+    it("registers no device listeners and loads no devices when not monitoring", () => {
+        plugin.addListener.mockClear();
+        plugin.getDevices.mockClear();
+
+        const mavlink = new CapacitorSerial({ link: "mavlink", monitorDevices: false });
+
+        expect(mavlink.monitorDevices).toBe(false);
+        expect(plugin.addListener.mock.calls.map(([name]) => name)).toEqual(["dataReceived", "connectionClosed"]);
+        expect(plugin.getDevices).not.toHaveBeenCalled();
+    });
+
+    it("reports one disconnect when the connected device detaches", async () => {
+        await serial.connect(PATH);
+        const disconnected = vi.fn();
+        serial.addEventListener("disconnect", disconnected);
+
+        emit("connectionClosed", { link: "main", reason: "detached" });
+        emit("deviceDetached", device);
+
+        expect(disconnected).toHaveBeenCalledTimes(1);
+        expect(serial.ports).toEqual([]);
     });
 });

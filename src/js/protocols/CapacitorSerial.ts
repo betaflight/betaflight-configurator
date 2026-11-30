@@ -41,18 +41,60 @@ export interface NativeSerialDevice {
     product?: string | null;
 }
 
-/** The native BetaflightSerial Capacitor plugin. A call that fails rejects with a message. */
+/** A connection event; `link` names the native connection it belongs to. */
+export interface NativeSerialDataEvent {
+    link?: string;
+    data: string;
+}
+
+/**
+ * The native connection ended without being asked to: its device was detached, or the
+ * reader failed.
+ */
+export interface NativeSerialClosedEvent {
+    link?: string;
+    reason: "detached" | "error";
+}
+
+/**
+ * The native BetaflightSerial Capacitor plugin. A call that fails rejects with a message.
+ * Each `link` is an independent connection, and a device can be open on only one link.
+ */
 interface BetaflightSerialPlugin {
-    addListener(eventName: "dataReceived", listener: (event: { data: string }) => void): Promise<PluginListenerHandle>;
+    addListener(
+        eventName: "dataReceived",
+        listener: (event: NativeSerialDataEvent) => void,
+    ): Promise<PluginListenerHandle>;
+    addListener(
+        eventName: "connectionClosed",
+        listener: (event: NativeSerialClosedEvent) => void,
+    ): Promise<PluginListenerHandle>;
     addListener(
         eventName: "deviceAttached" | "deviceDetached",
         listener: (device: NativeSerialDevice) => void,
     ): Promise<PluginListenerHandle>;
     getDevices(): Promise<{ devices: NativeSerialDevice[] }>;
     requestPermission(): Promise<{ devices: NativeSerialDevice[] }>;
-    connect(options: { deviceId: string; baudRate: number }): Promise<{ success: boolean; error?: string }>;
-    disconnect(): Promise<{ success: boolean }>;
-    write(options: { data: string }): Promise<{ bytesSent: number }>;
+    connect(options: {
+        deviceId: string;
+        baudRate: number;
+        link: string;
+    }): Promise<{ success: boolean; error?: string }>;
+    disconnect(options: { link: string }): Promise<{ success: boolean }>;
+    write(options: { data: string; link: string }): Promise<{ bytesSent: number }>;
+}
+
+/** The native link the MSP connection uses. */
+export const DEFAULT_SERIAL_LINK = "main";
+
+export interface CapacitorSerialOptions {
+    /** The native connection this instance drives; defaults to the MSP link. */
+    link?: string;
+    /**
+     * Whether to track device attach/detach and preload the device list. Only one instance
+     * (the MSP one) needs to; the others still hear their own connection's events.
+     */
+    monitorDevices?: boolean;
 }
 
 /** A port as this transport lists it; `device` is the native device info. */
@@ -94,6 +136,8 @@ function nativeSerial(): BetaflightSerialPlugin {
  * on Android devices using USB OTG
  */
 class CapacitorSerial extends EventTarget {
+    readonly link: string;
+    readonly monitorDevices: boolean;
     connected: boolean;
     openRequested: boolean;
     transmitting: boolean;
@@ -111,8 +155,11 @@ class CapacitorSerial extends EventTarget {
      */
     _listening: Promise<void> | null;
 
-    constructor() {
+    constructor(options: CapacitorSerialOptions = {}) {
         super();
+
+        this.link = options.link ?? DEFAULT_SERIAL_LINK;
+        this.monitorDevices = options.monitorDevices ?? true;
 
         // Set before the plugin check, so the fields hold their declared types even when
         // the plugin is missing and the constructor returns early.
@@ -138,6 +185,7 @@ class CapacitorSerial extends EventTarget {
         this.connect = this.connect.bind(this);
         this.disconnect = this.disconnect.bind(this);
         this.handleDataReceived = this.handleDataReceived.bind(this);
+        this.handleConnectionClosed = this.handleConnectionClosed.bind(this);
         this.handleDeviceAttached = this.handleDeviceAttached.bind(this);
         this.handleDeviceDetached = this.handleDeviceDetached.bind(this);
 
@@ -148,30 +196,55 @@ class CapacitorSerial extends EventTarget {
 
     // Kept out of the constructor body, which must not start async work (Sonar S7059).
     private _bootstrap(plugin: BetaflightSerialPlugin): void {
-        this._listening = registerListeners([
+        const registrations = [
             // Listen for data received from native plugin
             plugin.addListener("dataReceived", this.handleDataReceived),
-            // Listen for device attach/detach events
-            plugin.addListener("deviceAttached", this.handleDeviceAttached),
-            plugin.addListener("deviceDetached", this.handleDeviceDetached),
-        ]);
+            plugin.addListener("connectionClosed", this.handleConnectionClosed),
+        ];
+        if (this.monitorDevices) {
+            registrations.push(
+                plugin.addListener("deviceAttached", this.handleDeviceAttached),
+                plugin.addListener("deviceDetached", this.handleDeviceDetached),
+            );
+        }
+        this._listening = registerListeners(registrations);
         // connect() awaits this and reports a failure as a failed connect. This handler only
         // keeps the rejection from going unhandled before then.
         this._listening.catch((error: unknown) =>
             console.error(`${logHead} Failed to register the native listeners:`, error),
         );
 
-        // Load initial device list. loadDevices() catches and logs its own failures.
-        void this.loadDevices();
+        if (this.monitorDevices) {
+            // Load initial device list. loadDevices() catches and logs its own failures.
+            void this.loadDevices();
+        }
     }
 
-    handleDataReceived(event: { data: string }): void {
+    // An event without a link comes from a native build that predates links: the MSP link.
+    private _isOwnLink(event: { link?: string }): boolean {
+        return (event.link ?? DEFAULT_SERIAL_LINK) === this.link;
+    }
+
+    handleDataReceived(event: NativeSerialDataEvent): void {
+        if (!this._isOwnLink(event)) {
+            return;
+        }
         // Convert hex string to Uint8Array
         const data = hexStringToUint8Array(event.data);
         this.bytesReceived += data.length;
 
         // Dispatch receive event with the data
         this.dispatchEvent(new CustomEvent<Uint8Array>("receive", { detail: data }));
+    }
+
+    handleConnectionClosed(event: NativeSerialClosedEvent): void {
+        if (!this._isOwnLink(event) || !this.connected) {
+            return;
+        }
+        console.warn(`${logHead} Connection on link ${this.link} closed natively (${event.reason})`);
+        // The native side has already released the port, so there is nothing to disconnect.
+        this.cleanupConnectionState();
+        this.dispatchEvent(new CustomEvent("disconnect", { detail: true }));
     }
 
     handleDeviceAttached(device: NativeSerialDevice): CapacitorSerialPort | undefined {
@@ -289,7 +362,12 @@ class CapacitorSerial extends EventTarget {
         try {
             await this._listening;
 
-            const device = this.ports.find((port) => port.path === path);
+            let device = this.ports.find((port) => port.path === path);
+            if (!device) {
+                // An instance that does not monitor devices lists them only when asked.
+                await this.loadDevices();
+                device = this.ports.find((port) => port.path === path);
+            }
             if (!device) {
                 console.error(`${logHead} Device not found:`, path);
                 this.dispatchEvent(new CustomEvent("connect", { detail: false }));
@@ -305,6 +383,7 @@ class CapacitorSerial extends EventTarget {
             const result = await nativeSerial().connect({
                 deviceId: deviceId,
                 baudRate: baudRate,
+                link: this.link,
             });
 
             if (result.success) {
@@ -359,7 +438,7 @@ class CapacitorSerial extends EventTarget {
         }
 
         try {
-            await nativeSerial().disconnect();
+            await nativeSerial().disconnect({ link: this.link });
 
             console.log(
                 `${logHead} Connection with ID: ${this.connectionId} closed, Sent: ${this.bytesSent} bytes, Received: ${this.bytesReceived} bytes`,
@@ -393,7 +472,7 @@ class CapacitorSerial extends EventTarget {
         try {
             // Convert Uint8Array to hex string
             const hexString = uint8ArrayToHexString(bytes);
-            const result = await nativeSerial().write({ data: hexString });
+            const result = await nativeSerial().write({ data: hexString, link: this.link });
 
             this.bytesSent += result.bytesSent;
 
