@@ -1257,6 +1257,25 @@ function formatNotamTime(dt: Date | null): string {
     });
 }
 
+/** A point `r` chart units from the centre on a bearing, north up. */
+function polar(bearing: number, r: number): string {
+    const rad = (bearing * Math.PI) / 180;
+    return `${(r * Math.sin(rad)).toFixed(2)} ${(-r * Math.cos(rad)).toFixed(2)}`;
+}
+
+/** An annular sector of the chart, centred on a bearing; radii in chart units (100 = edge). */
+function sectorPath(bearing: number, r0: number, r1: number): string {
+    const half = 180 / TERRAIN_BEARINGS;
+    const a0 = bearing - half;
+    const a1 = bearing + half;
+    const outer = `M ${polar(a0, r1)} A ${r1} ${r1} 0 0 1 ${polar(a1, r1)}`;
+    const inner = r0 > 0 ? `L ${polar(a1, r0)} A ${r0} ${r0} 0 0 0 ${polar(a0, r0)}` : "L 0 0";
+    return `${outer} ${inner} Z`;
+}
+
+/** Metres to chart units; the chart edge (100) is the end of the rays. */
+const toChart = (meters: number): number => (meters / TERRAIN_RADIUS_M) * 100;
+
 /** Colour an obstacle's distance the way the obstacle launch check rates it. */
 function obstacleDistanceClass(obstacle: Obstacle): string {
     return obstacle.distance <= OBSTACLE_CLOSE_M ? "status-warning" : "status-moderate";
@@ -1921,24 +1940,6 @@ export default defineComponent({
         function formatReturnAltitude(meters: number) {
             return usesMetricLength.value ? `${meters} m` : `${Math.ceil(meters / 0.3048 / 10) * 10} ft`;
         }
-
-        /** A point `r` chart units from the centre on a bearing, north up. */
-        function polar(bearing: number, r: number) {
-            const rad = (bearing * Math.PI) / 180;
-            return `${(r * Math.sin(rad)).toFixed(2)} ${(-r * Math.cos(rad)).toFixed(2)}`;
-        }
-
-        /** An annular sector of the chart, centred on a bearing; radii in chart units (100 = edge). */
-        function sectorPath(bearing: number, r0: number, r1: number) {
-            const half = 180 / TERRAIN_BEARINGS;
-            const a0 = bearing - half;
-            const a1 = bearing + half;
-            const outer = `M ${polar(a0, r1)} A ${r1} ${r1} 0 0 1 ${polar(a1, r1)}`;
-            const inner = r0 > 0 ? `L ${polar(a1, r0)} A ${r0} ${r0} 0 0 0 ${polar(a0, r0)}` : "L 0 0";
-            return `${outer} ${inner} Z`;
-        }
-
-        const toChart = (meters: number) => (meters / TERRAIN_RADIUS_M) * 100;
 
         /** One sector per ray: in line of sight out to the visible range, blocked beyond it. */
         const terrainSectors = computed(() =>

@@ -209,7 +209,7 @@ export function analyseTerrain(profile: TerrainProfile, flightHeight: number): T
             blocked: range < (profile.distances.at(-1) ?? 0),
         };
     });
-    const highest = rays.reduce((best, ray) => (ray.highestRise > best.highestRise ? ray : best));
+    const highest = rays.reduce((best, ray) => (ray.highestRise > best.highestRise ? ray : best), rays[0]);
     // Round up to 10 m, a setting a pilot would actually enter.
     const minReturnAltitude = Math.ceil((Math.max(0, highest.highestRise) + TERRAIN_CLEARANCE_M) / 10) * 10;
     return { rays, highest, minReturnAltitude };
