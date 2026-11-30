@@ -144,7 +144,14 @@ export function toAirspaceFloor(alt: OpenAipAltitude | null | undefined): Airspa
     if (alt.unit === UNIT_FLIGHT_LEVEL || alt.referenceDatum === DATUM_STD) {
         return { meters, datum: "STD" };
     }
-    return { meters, datum: alt.referenceDatum === DATUM_GND ? "GND" : "MSL" };
+    if (alt.referenceDatum === DATUM_GND) {
+        return { meters, datum: "GND" };
+    }
+    if (alt.referenceDatum === DATUM_MSL) {
+        return { meters, datum: "MSL" };
+    }
+    // A missing or unknown datum is not known to be MSL: leave the floor unknown.
+    return null;
 }
 
 /**
