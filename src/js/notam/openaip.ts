@@ -179,14 +179,19 @@ async function fetchPage(
 ): Promise<{ items: OpenAipAirspace[]; totalPages: number }> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15_000);
-    let response;
+    let data;
+    // The timeout also covers reading the body, which can stall after the headers arrive.
     try {
-        response = await fetch(`${BASE_URL}?${params}`, {
+        const response = await fetch(`${BASE_URL}?${params}`, {
             signal: controller.signal,
             headers: {
                 "x-openaip-api-key": apiKey,
             },
         });
+        if (!response.ok) {
+            throw new Error(`OpenAIP API error: ${response.status}`);
+        }
+        data = await response.json();
     } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
             throw new Error("OpenAIP API request timed out");
@@ -200,10 +205,6 @@ async function fetchPage(
     } finally {
         clearTimeout(timeoutId);
     }
-    if (!response.ok) {
-        throw new Error(`OpenAIP API error: ${response.status}`);
-    }
-    const data = await response.json();
     if (Array.isArray(data)) {
         return { items: data, totalPages: 1 };
     }
