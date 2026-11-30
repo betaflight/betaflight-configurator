@@ -57,7 +57,7 @@ function ringContains(ring: Ring, lon: number, lat: number): boolean {
 
 /** The first ring is the outer boundary, the rest are holes. */
 function polygonContains(rings: Ring[], lon: number, lat: number): boolean {
-    if (rings.length === 0 || !ringContains(rings[0], lon, lat)) {
+    if (!ringContains(rings[0], lon, lat)) {
         return false;
     }
     return !rings.slice(1).some((hole) => ringContains(hole, lon, lat));
@@ -65,7 +65,7 @@ function polygonContains(rings: Ring[], lon: number, lat: number): boolean {
 
 /**
  * Whether the point lies inside the geometry.
- * @returns null when the geometry is missing or not an area, so callers can tell "outside" from "unknown".
+ * @returns null when the geometry is missing, malformed or not an area, so callers can tell "outside" from "unknown".
  */
 export function geometryContains(geometry: unknown, lat: number, lon: number): boolean | null {
     if (!isAreaGeometry(geometry)) {
@@ -77,10 +77,30 @@ export function geometryContains(geometry: unknown, lat: number, lon: number): b
     return geometry.coordinates.some((polygon) => polygonContains(polygon, lon, lat));
 }
 
+function isPosition(value: unknown): value is Position {
+    return Array.isArray(value) && value.length >= 2 && Number.isFinite(value[0]) && Number.isFinite(value[1]);
+}
+
+/** A closed ring needs at least 4 positions (the first repeated as the last). */
+function isRing(value: unknown): value is Ring {
+    return Array.isArray(value) && value.length >= 4 && value.every(isPosition);
+}
+
+function isPolygon(value: unknown): value is Ring[] {
+    return Array.isArray(value) && value.length > 0 && value.every(isRing);
+}
+
+/** Checks the whole structure, since it comes from an external API. */
 function isAreaGeometry(geometry: unknown): geometry is AreaGeometry {
     if (!geometry || typeof geometry !== "object") {
         return false;
     }
     const { type, coordinates } = geometry as { type?: unknown; coordinates?: unknown };
-    return (type === "Polygon" || type === "MultiPolygon") && Array.isArray(coordinates);
+    if (type === "Polygon") {
+        return isPolygon(coordinates);
+    }
+    if (type === "MultiPolygon") {
+        return Array.isArray(coordinates) && coordinates.length > 0 && coordinates.every(isPolygon);
+    }
+    return false;
 }

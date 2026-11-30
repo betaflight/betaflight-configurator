@@ -57,4 +57,16 @@ describe("geometryContains", () => {
         expect(geometryContains({ type: "Point", coordinates: [5.5, 52.5] }, 52.5, 5.5)).toBeNull();
         expect(geometryContains({ type: "Polygon" }, 52.5, 5.5)).toBeNull();
     });
+
+    it.each([
+        ["a null ring", { type: "Polygon", coordinates: [null] }],
+        ["an empty polygon", { type: "Polygon", coordinates: [] }],
+        ["a ring with too few points", { type: "Polygon", coordinates: [outer.slice(0, 3)] }],
+        ["a non-numeric position", { type: "Polygon", coordinates: [[...outer.slice(0, 4), ["5", 52]]] }],
+        ["a NaN coordinate", { type: "Polygon", coordinates: [[[Number.NaN, 52], ...outer.slice(1)]] }],
+        ["a malformed polygon in a MultiPolygon", { type: "MultiPolygon", coordinates: [[outer], [null]] }],
+        ["an empty MultiPolygon", { type: "MultiPolygon", coordinates: [] }],
+    ])("returns null for %s instead of throwing", (_name, geometry) => {
+        expect(geometryContains(geometry, 52.5, 5.5)).toBeNull();
+    });
 });

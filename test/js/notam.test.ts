@@ -340,6 +340,11 @@ describe("OpenAIP normalise geometry", () => {
         expect(normaliseOpenAip(raw, { lat: 51.5, lon: 5.5 }).containsPoint).toBe(false);
     });
 
+    it("leaves containsPoint unknown for malformed geometry instead of throwing", () => {
+        const raw = { type: 3, name: "P-1", geometry: { type: "Polygon", coordinates: [null] } };
+        expect(normaliseOpenAip(raw, { lat: 52.5, lon: 5.5 }).containsPoint).toBeNull();
+    });
+
     it("leaves containsPoint unknown without a point or geometry", () => {
         expect(normaliseOpenAip({ type: 3, name: "P-1", geometry: square }).containsPoint).toBeNull();
         expect(normaliseOpenAip({ type: 3, name: "P-1" }, { lat: 52.5, lon: 5.5 }).containsPoint).toBeNull();

@@ -8866,13 +8866,22 @@
         "message": "Airspace"
     },
     "preflightAirspaceClear": {
-        "message": "Not inside any listed airspace"
+        "message": "No listed airspace reaches your planned flight height"
     },
-    "preflightAirspaceInside": {
-        "message": "Your location is inside this airspace, below your max flight height"
+    "preflightAirspaceOverlap": {
+        "message": "Your planned flight height reaches into this airspace"
+    },
+    "preflightAirspaceMayOverlap": {
+        "message": "Your planned flight height may reach into this airspace (floor unknown)"
     },
     "preflightAirspaceAbove": {
-        "message": "Your location is under this airspace; its floor is above your max flight height"
+        "message": "You are under this airspace; its floor is above your max flight height"
+    },
+    "preflightAirspaceNotChecked": {
+        "message": "Could not check whether your location is inside this airspace"
+    },
+    "preflightAirspaceIncomplete": {
+        "message": "Some nearby airspace could not be checked"
     },
     "preflightMaxFlightHeight": {
         "message": "Max flight height",
