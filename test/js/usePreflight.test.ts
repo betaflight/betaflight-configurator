@@ -145,6 +145,18 @@ describe("usePreflight airspace", () => {
         expect(preflight.getAirspaceStatus(item, 700, 120)?.level).toBe("danger");
     });
 
+    it("needs a pressure margin before a flight-level floor counts as above", () => {
+        // FL65 is 1981.2 m on the standard atmosphere.
+        const item = airspace({ floor: { meters: 1981.2, datum: "STD" } });
+        // 131 m above ground: close enough that a low-pressure day brings it into the flight.
+        expect(preflight.getAirspaceStatus(item, 1850, 120)).toMatchObject({
+            level: "danger",
+            label: "preflightAirspaceMayOverlap",
+        });
+        // 481 m above ground: clear even with the margin.
+        expect(preflight.getAirspaceStatus(item, 1500, 120)?.level).toBe("good");
+    });
+
     it("treats an MSL floor as possibly reaching the ground while the elevation is unknown", () => {
         const item = airspace({ floor: { meters: 750, datum: "MSL" } });
         expect(preflight.getAirspaceStatus(item, null, 120)).toMatchObject({

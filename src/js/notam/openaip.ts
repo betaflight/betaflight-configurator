@@ -117,9 +117,10 @@ export function formatAlt(alt: OpenAipAltitude | null | undefined): string | nul
 }
 
 /**
- * Convert an OpenAIP altitude limit to metres above ground or above mean sea level.
- * Flight levels and other standard-pressure limits are taken as MSL, ignoring the actual
- * pressure; they are normally far above drone heights, so the error doesn't matter.
+ * Convert an OpenAIP altitude limit to metres above ground, above mean sea level, or on the
+ * standard pressure surface. Pressure-referenced limits (flight levels, STD) are converted with
+ * the standard atmosphere and tagged "STD", because their true height depends on the day's
+ * pressure; callers must allow for that.
  */
 export function toAirspaceFloor(alt: OpenAipAltitude | null | undefined): AirspaceFloor | null {
     if (!alt || !Number.isFinite(alt.value)) {
@@ -135,7 +136,10 @@ export function toAirspaceFloor(alt: OpenAipAltitude | null | undefined): Airspa
     } else {
         return null;
     }
-    return { meters, datum: alt.unit !== UNIT_FLIGHT_LEVEL && alt.referenceDatum === DATUM_GND ? "GND" : "MSL" };
+    if (alt.unit === UNIT_FLIGHT_LEVEL || alt.referenceDatum === DATUM_STD) {
+        return { meters, datum: "STD" };
+    }
+    return { meters, datum: alt.referenceDatum === DATUM_GND ? "GND" : "MSL" };
 }
 
 /**

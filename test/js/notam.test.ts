@@ -310,8 +310,9 @@ describe("OpenAIP toAirspaceFloor", () => {
         expect(toAirspaceFloor({ value: 1000, unit: 1, referenceDatum: 1 })).toEqual({ meters: 304.8, datum: "MSL" });
     });
 
-    it("treats flight levels as MSL", () => {
-        expect(toAirspaceFloor({ value: 65, unit: 6, referenceDatum: 2 })).toEqual({ meters: 1981.2, datum: "MSL" });
+    it("tags flight levels and other standard-pressure limits as STD", () => {
+        expect(toAirspaceFloor({ value: 65, unit: 6, referenceDatum: 2 })).toEqual({ meters: 1981.2, datum: "STD" });
+        expect(toAirspaceFloor({ value: 1000, unit: 1, referenceDatum: 2 })).toEqual({ meters: 304.8, datum: "STD" });
     });
 
     it("returns null for a missing or unknown limit", () => {
