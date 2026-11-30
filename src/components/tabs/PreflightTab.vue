@@ -773,7 +773,7 @@
                                             v-model="preflight.notamSettings.openAipCountries"
                                             type="text"
                                             class="notam-setting-input"
-                                            :placeholder="$t('preflightOpenAipCountriesAuto')"
+                                            :placeholder="$t('preflightOpenAipCountriesPlaceholder')"
                                             :title="$t('preflightOpenAipCountriesHelp')"
                                             @change="onNotamSettingChange"
                                         />

@@ -113,3 +113,43 @@ describe("geometryDistance", () => {
         expect(geometryDistance({ type: "Point", coordinates: [5, 52] }, 52.5, 5.5)).toBeNull();
     });
 });
+
+describe("antimeridian", () => {
+    // A box just east of 180° (at negative longitudes), and one that crosses it.
+    const eastOf180 = {
+        type: "Polygon",
+        coordinates: [
+            [
+                [-179.95, -16.1],
+                [-179.85, -16.1],
+                [-179.85, -15.9],
+                [-179.95, -15.9],
+                [-179.95, -16.1],
+            ],
+        ],
+    };
+    const across180 = {
+        type: "Polygon",
+        coordinates: [
+            [
+                [179.9, -16.1],
+                [-179.9, -16.1],
+                [-179.9, -15.9],
+                [179.9, -15.9],
+                [179.9, -16.1],
+            ],
+        ],
+    };
+
+    it("measures to a polygon on the other side", () => {
+        // 0.06 degree of longitude at 16 S is about 6.4 km.
+        expect(geometryDistance(eastOf180, -16, 179.99)).toBeCloseTo(6_420, -2);
+    });
+
+    it("finds a point inside a polygon that crosses it, from either side", () => {
+        expect(geometryContains(across180, -16, 179.95)).toBe(true);
+        expect(geometryContains(across180, -16, -179.95)).toBe(true);
+        expect(geometryContains(across180, -16, 179.8)).toBe(false);
+        expect(geometryDistance(across180, -16, 179.95)).toBe(0);
+    });
+});

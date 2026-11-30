@@ -20,6 +20,15 @@ describe("countriesNear", () => {
         expect(codes.every((code) => /^[A-Z]{2}$/.test(code))).toBe(true);
     });
 
+    it("looks across the antimeridian", async () => {
+        // East of 180°, the nearest land is New Zealand's Kermadec Islands, just west of it.
+        expect(await countriesNear(-29.3, 179.9, 195_000)).toContain("NZ");
+    });
+
+    it("covers every longitude near a pole", async () => {
+        await expect(countriesNear(89.95, 0, 50_000)).resolves.toEqual(expect.any(Array));
+    });
+
     it("returns nothing over open sea", async () => {
         expect(await countriesNear(40, -40, 10_000)).toEqual([]);
     });

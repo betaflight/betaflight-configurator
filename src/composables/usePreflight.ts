@@ -509,7 +509,7 @@ const notamSettings = reactive({
     provider: null as string | null,
     faaApiKey: "",
     openAipApiKey: "",
-    /** OpenAIP country codes to fetch, e.g. "DE, NL"; empty to use the countries near the location. */
+    /** Extra OpenAIP country codes, e.g. "CH, AT", fetched in addition to the countries near the location. */
     openAipCountries: "",
     radius: 25,
     radiusUnit: "NM" as "NM" | "km",

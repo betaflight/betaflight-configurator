@@ -435,10 +435,10 @@ describe("OpenAIP fetchFromOpenAip", () => {
         await expect(fetchFromOpenAip(40, -40, 5, "key", ["PT"])).resolves.toEqual([]);
     });
 
-    it("uses the countries given instead of looking them up", async () => {
+    it("adds the countries given to those found near the location", async () => {
         const fetchMock = stubFetch([]);
-        await fetchFromOpenAip(52.1, 5.1, 5, "key", ["DE", "LU"]);
-        expect(urls(fetchMock).map((url) => url.searchParams.get("country"))).toEqual(["DE", "LU"]);
+        await fetchFromOpenAip(52.1, 5.1, 5, "key", ["DE", "NL", "LU"]);
+        expect(urls(fetchMock).map((url) => url.searchParams.get("country"))).toEqual(["NL", "DE", "LU"]);
     });
 
     it("requests only the relevant airspace types", async () => {

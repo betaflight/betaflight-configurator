@@ -299,7 +299,8 @@ async function fetchCountry(country: string, apiKey: string): Promise<OpenAipAir
  * Fetch airspace from OpenAIP within `radiusNm` of a location.
  * Reads every page for each country, so the list is never silently cut short.
  * @param radiusNm   search radius in nautical miles, capped at 200 km
- * @param countries  ISO 3166-1 alpha-2 codes to fetch; by default the countries within the radius
+ * @param countries  extra ISO 3166-1 alpha-2 codes to fetch, in addition to the countries within the
+ *                   radius, e.g. a neighbour whose airspace reaches across the border
  */
 export async function fetchFromOpenAip(
     lat: number,
@@ -314,10 +315,11 @@ export async function fetchFromOpenAip(
     const trimmedApiKey = apiKey.trim();
     const radiusM = Math.min(MAX_RADIUS_M, nmToKm(radiusNm) * 1000);
 
-    const codes = countries?.length ? countries : await countriesNear(lat, lon, radiusM);
+    // Added to, not instead of, the automatic list: a typo or a missing code can't hide nearby airspace.
+    const codes = [...new Set([...(await countriesNear(lat, lon, radiusM)), ...(countries ?? [])])];
     // Without a country nothing would be fetched, which would read as clear airspace.
     if (codes.length === 0) {
-        throw new Error("No country found near this location. Enter the country codes in the OpenAIP settings.");
+        throw new Error("No country found near this location. Add the country codes in the OpenAIP settings.");
     }
     const byId = new Map<string, OpenAipAirspace>();
     // One country at a time, to go easy on the API's rate limits.

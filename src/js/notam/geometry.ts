@@ -24,7 +24,8 @@
  *
  * Coordinates are GeoJSON order: [longitude, latitude]. Rings are treated as planar in
  * degrees, which is accurate enough for airspace-sized polygons away from the poles.
- * Polygons crossing the antimeridian are not handled.
+ * Longitudes are taken relative to the point and wrapped to ±180°, so polygons on the other
+ * side of the antimeridian, or crossing it, are handled.
  */
 
 export type Position = number[];
@@ -42,13 +43,20 @@ export interface MultiPolygonGeometry {
 
 export type AreaGeometry = PolygonGeometry | MultiPolygonGeometry;
 
-/** Even-odd ray casting test of one ring. */
+/** Longitude of a vertex relative to the point, wrapped to [-180, 180). */
+function relativeLon(vertexLon: number, lon: number): number {
+    return ((((vertexLon - lon + 180) % 360) + 360) % 360) - 180;
+}
+
+/** Even-odd ray casting test of one ring, with the point at the origin of relative longitudes. */
 function ringContains(ring: Ring, lon: number, lat: number): boolean {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, yi] = ring[i];
-        const [xj, yj] = ring[j];
-        if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+        const xi = relativeLon(ring[i][0], lon);
+        const yi = ring[i][1];
+        const xj = relativeLon(ring[j][0], lon);
+        const yj = ring[j][1];
+        if (yi > lat !== yj > lat && 0 < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
             inside = !inside;
         }
     }
@@ -114,9 +122,9 @@ export function geometryDistance(geometry: unknown, lat: number, lon: number): n
             best = Math.min(
                 best,
                 segmentDistance(
-                    (lon1 - lon) * xScale,
+                    relativeLon(lon1, lon) * xScale,
                     (lat1 - lat) * METERS_PER_DEGREE,
-                    (lon2 - lon) * xScale,
+                    relativeLon(lon2, lon) * xScale,
                     (lat2 - lat) * METERS_PER_DEGREE,
                 ),
             );
