@@ -3,6 +3,7 @@ import { usePreflight, type CurrentWeather } from "../../src/composables/usePref
 import { set as setConfig } from "../../src/js/ConfigStorage";
 import { IP_GEOLOCATION_CONSENT_KEY } from "../../src/js/utils/ipGeolocation";
 import type { NotamItem } from "../../src/js/notam/index";
+import * as faa from "../../src/js/notam/faa";
 import type { Obstacle } from "../../src/js/obstacles/overpass";
 
 const preflight = usePreflight();
@@ -217,6 +218,13 @@ describe("usePreflight airspace", () => {
         ]);
     });
 
+    it("keeps the launch status unknown, not go, when the only check is unknown", () => {
+        preflight.notams.items = [airspace({ id: "x", containsPoint: null })];
+        const status = preflight.launchStatus.value;
+        expect(status.checks.map((c) => c.level)).toEqual(["unknown"]);
+        expect(status).toMatchObject({ level: "unknown", label: "preflightStatusUnknown", cssClass: "status-unknown" });
+    });
+
     it("still reports a known problem when other airspace couldn't be checked", () => {
         preflight.notams.items = [airspace({ id: "r" }), airspace({ id: "x", containsPoint: null })];
         expect(preflight.launchStatus.value.checks[0]).toMatchObject({
@@ -368,6 +376,72 @@ describe("usePreflight obstacles", () => {
         expect(preflight.obstacles.error).toMatch(/busy/);
         expect(preflight.obstacles.items).toEqual([]);
         expect(preflight.obstacles.loading).toBe(false);
+    });
+});
+
+describe("usePreflight NOTAM provider change", () => {
+    const faaItem = (): NotamItem => ({
+        id: "faa-1",
+        type: "TFR",
+        location: "KXYZ",
+        startTime: null,
+        endTime: null,
+        isPermanent: false,
+        lowerAlt: null,
+        upperAlt: null,
+        body: "TFR",
+        rawText: null,
+        source: "faa",
+    });
+
+    beforeEach(() => {
+        preflight.weather.current = null;
+        preflight.solar.kpIndex = null;
+        preflight.setManualLocation(40, -100);
+        preflight.notamSettings.provider = "faa";
+        preflight.notamSettings.faaApiKey = "faa-key";
+        preflight.notamSettings.openAipApiKey = "";
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        preflight.notamSettings.provider = null;
+        preflight.notamSettings.faaApiKey = "";
+        preflight.notams.items = [];
+        preflight.notams.lastFetched = null;
+        preflight.location.latitude = null;
+        preflight.location.longitude = null;
+    });
+
+    function expectNoAirspaceResult() {
+        expect(preflight.notams.items).toEqual([]);
+        expect(preflight.notams.lastFetched).toBeNull();
+        expect(preflight.notams.loading).toBe(false);
+        expect(preflight.launchStatus.value.checks).toEqual([]);
+    }
+
+    it("drops an FAA request still in flight when switching to OpenAIP without a key", async () => {
+        let resolveFaa: (items: NotamItem[]) => void = () => {};
+        vi.spyOn(faa, "fetchFromFaa").mockReturnValue(new Promise((resolve) => (resolveFaa = resolve)));
+        const pending = preflight.fetchNotams(40, -100);
+
+        preflight.notamSettings.provider = "openaip";
+        await preflight.applyNotamSettings();
+        resolveFaa([faaItem()]);
+        await pending;
+
+        expectNoAirspaceResult();
+    });
+
+    it("clears finished FAA results when switching to OpenAIP without a key", async () => {
+        vi.spyOn(faa, "fetchFromFaa").mockResolvedValue([faaItem()]);
+        await preflight.fetchNotams(40, -100);
+        expect(preflight.notams.items).toHaveLength(1);
+
+        preflight.notamSettings.provider = "openaip";
+        await preflight.applyNotamSettings();
+
+        expectNoAirspaceResult();
     });
 });
 

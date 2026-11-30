@@ -919,18 +919,18 @@ const obstacleCheck = computed((): StatusResult | null => {
 });
 
 const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
-    if (!weather.current && solar.kpIndex === null && !airspaceCheck.value && !obstacleCheck.value) {
-        return { level: "unknown", label: "preflightStatusNoData", cssClass: "status-unknown", checks: [] };
-    }
-
     const LEVELS: Partial<Record<StatusLevel, number>> = { good: 0, moderate: 1, warning: 2, danger: 3 };
     let worstLevel: KnownLevel = "good";
+    let anyKnown = false;
     const checks: LaunchCheck[] = [];
 
     const track = (nameKey: string, status: StatusResult) => {
         checks.push({ nameKey, level: status.level, label: status.label, cssClass: status.cssClass });
-        // "unknown" ranks 0, so it can never be worse than the starting "good".
-        if (status.level !== "unknown" && (LEVELS[status.level] || 0) > (LEVELS[worstLevel] || 0)) {
+        if (status.level === "unknown") {
+            return;
+        }
+        anyKnown = true;
+        if ((LEVELS[status.level] || 0) > (LEVELS[worstLevel] || 0)) {
             worstLevel = status.level;
         }
     };
@@ -953,6 +953,12 @@ const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
     }
     if (obstacleCheck.value) {
         track("preflightCheckObstacles", obstacleCheck.value);
+    }
+
+    // Unknown checks never raise the level, so with only unknown checks the result must stay unknown, not go.
+    if (!anyKnown) {
+        const label = checks.length > 0 ? "preflightStatusUnknown" : "preflightStatusNoData";
+        return { level: "unknown", label, cssClass: "status-unknown", checks };
     }
 
     const labels: Record<KnownLevel, string> = {
@@ -1077,6 +1083,9 @@ function getNotamRadiusNm() {
 }
 
 async function fetchNotams(lat: number, lon: number): Promise<void> {
+    // Every call invalidates the request in flight, including the early returns below, so results
+    // for an earlier provider or key can never land after the settings changed.
+    const requestId = ++notamRequestId;
     if (!notamSettings.provider) {
         notams.items = [];
         notams.error = null;
@@ -1094,7 +1103,6 @@ async function fetchNotams(lat: number, lon: number): Promise<void> {
         notams.lastFetched = null;
         return;
     }
-    const requestId = ++notamRequestId;
     notams.loading = true;
     notams.error = null;
     notams.items = [];
@@ -1206,6 +1214,17 @@ async function fetchObstacles(lat: number, lon: number, force = false): Promise<
     }
 }
 
+/**
+ * Save the NOTAM settings and fetch again for the current location. Always refetches, so results
+ * from the previous provider are cleared even when the new one can't be queried yet (no API key).
+ */
+async function applyNotamSettings(): Promise<void> {
+    persistNotamSettings();
+    if (location.latitude !== null && location.longitude !== null) {
+        await fetchNotams(location.latitude, location.longitude);
+    }
+}
+
 async function refreshAll() {
     if (location.latitude === null || location.longitude === null) {
         return;
@@ -1245,6 +1264,7 @@ export function usePreflight() {
         fetchNotams,
         fetchObstacles,
         persistNotamSettings,
+        applyNotamSettings,
         useGeolocation,
         useIpGeolocationFallback,
         ipGeolocationConsent,

@@ -8664,6 +8664,10 @@
     "preflightStatusNoData": {
         "message": "No Data"
     },
+    "preflightStatusUnknown": {
+        "message": "Unknown",
+        "description": "Launch status when every check that ran could not reach a result"
+    },
     "preflightCheckWind": {
         "message": "Wind"
     },

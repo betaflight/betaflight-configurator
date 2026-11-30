@@ -27,6 +27,20 @@ describe("geometryContains", () => {
         expect(geometryContains({ type: "Polygon", coordinates: [outer] }, 52.5, 6.1)).toBe(false);
     });
 
+    it("gives the same answer for an unclosed ring, which it joins last to first", () => {
+        const unclosed = { type: "Polygon", coordinates: [outer.slice(0, -1)] };
+        const closed = { type: "Polygon", coordinates: [outer] };
+        for (const [lat, lon] of [
+            [52.2, 5.2],
+            [51.9, 5.5],
+            [52.5, 6.1],
+            [52.99, 5.01],
+        ]) {
+            expect(geometryContains(unclosed, lat, lon)).toBe(geometryContains(closed, lat, lon));
+        }
+        expect(geometryContains(unclosed, 52.2, 5.2)).toBe(true);
+    });
+
     it("uses GeoJSON longitude, latitude order", () => {
         const tall = [
             [5, 50],
