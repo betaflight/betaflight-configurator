@@ -81,7 +81,10 @@ function isPosition(value: unknown): value is Position {
     return Array.isArray(value) && value.length >= 2 && Number.isFinite(value[0]) && Number.isFinite(value[1]);
 }
 
-/** A closed ring needs at least 4 positions (the first repeated as the last). */
+/**
+ * A ring needs at least 4 positions, as GeoJSON requires. An unclosed ring (last position not
+ * repeating the first) is accepted: `ringContains` always joins the last position to the first.
+ */
 function isRing(value: unknown): value is Ring {
     return Array.isArray(value) && value.length >= 4 && value.every(isPosition);
 }

@@ -133,7 +133,8 @@ export function parseMeters(value: string | undefined): number | null {
     if (!value) {
         return null;
     }
-    const match = /^\s*(\d+(?:\.\d+)?)\s*(m|ft|')?\s*$/.exec(value);
+    // Trimmed first, so the pattern has a single run of spaces and can't backtrack heavily.
+    const match = /^(\d+(?:\.\d+)?)\s*(m|ft|')?$/.exec(value.trim());
     if (!match) {
         return null;
     }
