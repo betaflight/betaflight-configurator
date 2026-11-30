@@ -421,6 +421,14 @@ describe("OpenAIP fetchFromOpenAip", () => {
         expect(urls(fetchMock).map((url) => url.searchParams.get("country"))).toEqual(["BE", "DE", "NL"]);
     });
 
+    it("reports an error instead of clear airspace when no country is near", async () => {
+        const fetchMock = stubFetch([]);
+        await expect(fetchFromOpenAip(40, -40, 5, "key")).rejects.toThrow(/No country found/);
+        expect(fetchMock).not.toHaveBeenCalled();
+        // A country set by the user still works there.
+        await expect(fetchFromOpenAip(40, -40, 5, "key", ["PT"])).resolves.toEqual([]);
+    });
+
     it("uses the countries given instead of looking them up", async () => {
         const fetchMock = stubFetch([]);
         await fetchFromOpenAip(52.1, 5.1, 5, "key", ["DE", "LU"]);

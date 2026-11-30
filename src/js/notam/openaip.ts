@@ -308,6 +308,10 @@ export async function fetchFromOpenAip(
     const radiusM = Math.min(MAX_RADIUS_M, nmToKm(radiusNm) * 1000);
 
     const codes = countries?.length ? countries : await countriesNear(lat, lon, radiusM);
+    // Without a country nothing would be fetched, which would read as clear airspace.
+    if (codes.length === 0) {
+        throw new Error("No country found near this location. Enter the country codes in the OpenAIP settings.");
+    }
     const byId = new Map<string, OpenAipAirspace>();
     // One country at a time, to go easy on the API's rate limits.
     for (const country of codes) {

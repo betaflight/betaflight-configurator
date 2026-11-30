@@ -33,7 +33,8 @@ const COUNTRY_LEVELS = new Set(["country", "territory"]);
 /**
  * ISO 3166-1 alpha-2 codes of every country or territory within `radiusM` metres of a location,
  * sorted. Uses the bounding box of the search circle, so a country just outside the circle near a
- * corner may be included too.
+ * corner may be included too. The box is clamped at ±180° longitude, so a country across the
+ * antimeridian is only found from its own side.
  */
 export async function countriesNear(lat: number, lon: number, radiusM: number): Promise<string[]> {
     // Loaded on first use: the border data is large and only needed for OpenAIP.
@@ -53,7 +54,7 @@ export async function countriesNear(lat: number, lon: number, radiusM: number): 
             codes.add(iso1A2);
         }
     }
-    return [...codes].sort();
+    return [...codes].sort((a, b) => a.localeCompare(b));
 }
 
 /** Parse a user-entered list of country codes such as "de, nl ch". */
@@ -62,5 +63,5 @@ export function parseCountryCodes(text: string): string[] {
         .toUpperCase()
         .split(/[\s,;]+/)
         .filter((code) => /^[A-Z]{2}$/.test(code));
-    return [...new Set(codes)].sort();
+    return [...new Set(codes)].sort((a, b) => a.localeCompare(b));
 }
