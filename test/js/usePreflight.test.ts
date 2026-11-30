@@ -3,6 +3,7 @@ import { usePreflight, type CurrentWeather } from "../../src/composables/usePref
 import { set as setConfig } from "../../src/js/ConfigStorage";
 import { IP_GEOLOCATION_CONSENT_KEY } from "../../src/js/utils/ipGeolocation";
 import type { NotamItem } from "../../src/js/notam/index";
+import type { Obstacle } from "../../src/js/obstacles/overpass";
 
 const preflight = usePreflight();
 
@@ -169,6 +170,93 @@ describe("usePreflight airspace", () => {
         preflight.notams.items = [airspace()];
         preflight.notams.loading = true;
         expect(preflight.launchStatus.value.checks).toEqual([]);
+    });
+});
+
+describe("usePreflight obstacles", () => {
+    function obstacle(distance: number, id = `node/${distance}`): Obstacle {
+        return { id, kind: "mast", name: null, distance, height: null, voltage: null };
+    }
+
+    function stubOverpass(elements: unknown[]) {
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ elements }) });
+        vi.stubGlobal("fetch", fetchMock);
+        return fetchMock;
+    }
+
+    beforeEach(() => {
+        preflight.weather.current = null;
+        preflight.solar.kpIndex = null;
+        preflight.notams.items = [];
+        preflight.obstacles.items = [];
+        preflight.obstacles.error = null;
+        preflight.obstacles.loading = false;
+        preflight.obstacles.lastFetched = null;
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        preflight.obstacles.items = [];
+        preflight.obstacles.lastFetched = null;
+    });
+
+    it("rates obstacles by the nearest one", () => {
+        expect(preflight.getObstacleStatus([])).toMatchObject({ level: "good", label: "preflightObstaclesNone" });
+        expect(preflight.getObstacleStatus([obstacle(250)])).toMatchObject({
+            level: "moderate",
+            label: "preflightObstaclesNearby",
+        });
+        expect(preflight.getObstacleStatus([obstacle(80), obstacle(250)])).toMatchObject({
+            level: "warning",
+            label: "preflightObstaclesClose",
+        });
+    });
+
+    it("adds a launch check once obstacles are fetched", () => {
+        expect(preflight.launchStatus.value.checks).toEqual([]);
+
+        preflight.obstacles.items = [obstacle(80)];
+        preflight.obstacles.lastFetched = new Date();
+        expect(preflight.launchStatus.value.checks).toEqual([
+            {
+                nameKey: "preflightCheckObstacles",
+                level: "warning",
+                label: "preflightObstaclesClose",
+                cssClass: "status-warning",
+            },
+        ]);
+
+        preflight.obstacles.error = "busy";
+        expect(preflight.launchStatus.value.checks).toEqual([]);
+    });
+
+    it("fetches each location once and refetches when forced", async () => {
+        const fetchMock = stubOverpass([{ type: "node", id: 7, lat: 10.0001, lon: 20, tags: { man_made: "mast" } }]);
+
+        await preflight.fetchObstacles(10, 20);
+        expect(preflight.obstacles.items.map((o) => o.id)).toEqual(["node/7"]);
+        const fetchedAt = preflight.obstacles.lastFetched;
+        expect(fetchedAt).toBeInstanceOf(Date);
+
+        preflight.obstacles.items = [];
+        preflight.obstacles.lastFetched = null;
+        await preflight.fetchObstacles(10, 20);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(preflight.obstacles.items.map((o) => o.id)).toEqual(["node/7"]);
+        expect(preflight.obstacles.lastFetched).toBe(fetchedAt);
+
+        await preflight.fetchObstacles(10, 20, true);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the error and no items when the request fails", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 502 }));
+
+        await preflight.fetchObstacles(11, 21);
+
+        expect(preflight.obstacles.error).toMatch(/busy/);
+        expect(preflight.obstacles.items).toEqual([]);
+        expect(preflight.obstacles.loading).toBe(false);
     });
 });
 

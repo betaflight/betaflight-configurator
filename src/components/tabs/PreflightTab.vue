@@ -899,6 +899,57 @@
                         </div>
                     </UiBox>
 
+                    <!-- Nearby obstacles (OpenStreetMap) -->
+                    <UiBox
+                        v-if="preflight.location.latitude !== null"
+                        :title="$t('preflightObstacles')"
+                        type="neutral"
+                        collapsible
+                        :help="$t('preflightObstaclesHelp')"
+                    >
+                        <template #title>
+                            <UIcon name="i-lucide-utility-pole" class="size-4" />
+                        </template>
+                        <div class="obstacles-info">
+                            <div v-if="preflight.obstacles.loading" class="obstacles-state">
+                                <em class="fas fa-spinner fa-spin"></em> {{ $t("preflightObstaclesLoading") }}
+                            </div>
+                            <div v-else-if="preflight.obstacles.error" class="obstacles-error">
+                                <span>{{ preflight.obstacles.error }}</span>
+                                <UButton size="xs" variant="outline" icon="i-lucide-refresh-cw" @click="retryObstacles">
+                                    {{ $t("preflightObstaclesRetry") }}
+                                </UButton>
+                            </div>
+                            <div v-else-if="preflight.obstacles.items.length === 0" class="obstacles-state">
+                                {{ $t("preflightObstaclesEmpty", { distance: formatElevation(obstacleRadius) }) }}
+                            </div>
+                            <ul v-else class="obstacles-list">
+                                <li
+                                    v-for="obstacle in preflight.obstacles.items"
+                                    :key="obstacle.id"
+                                    class="obstacle-item"
+                                >
+                                    <span class="obstacle-distance" :class="obstacleDistanceClass(obstacle)">
+                                        {{ formatElevation(obstacle.distance) }}
+                                    </span>
+                                    <span class="obstacle-kind">{{ $t(OBSTACLE_KIND_LABELS[obstacle.kind]) }}</span>
+                                    <span v-if="obstacleDetail(obstacle)" class="obstacle-detail">
+                                        {{ obstacleDetail(obstacle) }}
+                                    </span>
+                                </li>
+                            </ul>
+                            <p class="obstacles-attribution">
+                                {{ $t("preflightObstaclesSource") }}
+                                <a
+                                    href="https://www.openstreetmap.org/copyright"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    >© OpenStreetMap contributors</a
+                                >
+                            </p>
+                        </div>
+                    </UiBox>
+
                     <!-- Map -->
                     <UiBox :title="$t('preflightMap')" type="neutral" collapsible class="preflight-map-box">
                         <template #title>
@@ -980,6 +1031,7 @@ import { useFlightWindow } from "@/composables/useFlightWindow";
 import type { LightWindow } from "@/js/utils/flightWindow";
 import { useMapViewport } from "@/composables/useMapViewport";
 import { getNotamStatus, type NotamItem, type NotamStatus } from "@/js/notam/index";
+import { OBSTACLE_RADIUS_M, type Obstacle, type ObstacleKind } from "@/js/obstacles/overpass";
 import { initMap, type MapLayer } from "../../js/utils/map";
 import { fromLonLat } from "ol/proj";
 
@@ -1718,6 +1770,33 @@ export default defineComponent({
             },
         });
 
+        const OBSTACLE_KIND_LABELS: Record<ObstacleKind, string> = {
+            powerLine: "preflightObstaclePowerLine",
+            windTurbine: "preflightObstacleWindTurbine",
+            mast: "preflightObstacleMast",
+            aerialway: "preflightObstacleAerialway",
+        };
+
+        function obstacleDistanceClass(obstacle: Obstacle) {
+            return obstacle.distance <= 100 ? "status-warning" : "status-moderate";
+        }
+
+        /** Name, height and voltage, whichever are tagged. */
+        function obstacleDetail(obstacle: Obstacle) {
+            const parts: string[] = [];
+            if (obstacle.name) parts.push(obstacle.name);
+            if (obstacle.height !== null) parts.push(formatElevation(obstacle.height));
+            if (obstacle.voltage !== null) parts.push(`${Math.round(obstacle.voltage / 1000)} kV`);
+            return parts.join(" · ");
+        }
+
+        function retryObstacles() {
+            const { latitude, longitude } = preflight.location;
+            if (latitude !== null && longitude !== null) {
+                preflight.fetchObstacles(latitude, longitude, true);
+            }
+        }
+
         function airspaceStatusFor(item: NotamItem) {
             return preflight.getAirspaceStatus(item, preflight.location.elevation, preflight.notamSettings.maxHeight);
         }
@@ -1934,6 +2013,12 @@ export default defineComponent({
             displayNotamRadius,
             displayMaxFlightHeight,
             airspaceStatusFor,
+            OBSTACLE_KIND_LABELS,
+            obstacleRadius: OBSTACLE_RADIUS_M,
+            obstacleDistanceClass,
+            obstacleDetail,
+            retryObstacles,
+            formatElevation,
             notamRadiusInDisplayUnits,
             notamNeedsApiKey,
             expandedNotams,
@@ -2958,6 +3043,67 @@ export default defineComponent({
                 font-size: 11px;
                 color: var(--surface-500);
                 text-align: end;
+            }
+        }
+    }
+
+    /* Nearby obstacles */
+    .obstacles-info {
+        font-size: 12px;
+
+        .obstacles-state {
+            color: var(--surface-600);
+            padding: 8px 0;
+            text-align: center;
+
+            em {
+                margin-inline-end: 6px;
+            }
+        }
+
+        .obstacles-error {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            color: var(--color-error-600);
+            padding: 6px 8px;
+            background: var(--color-error-50);
+            border: 1px solid var(--color-error-300);
+            border-radius: 4px;
+        }
+
+        .obstacles-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .obstacle-item {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .obstacle-distance {
+            min-width: 48px;
+            text-align: end;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .obstacle-detail {
+            color: var(--surface-600);
+        }
+
+        .obstacles-attribution {
+            margin-top: 8px;
+            font-size: 11px;
+            color: var(--surface-500);
+            text-align: end;
+
+            a {
+                color: inherit;
+                text-decoration: underline;
             }
         }
     }

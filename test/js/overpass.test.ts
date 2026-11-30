@@ -1,0 +1,180 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+    buildQuery,
+    distanceTo,
+    fetchObstacles,
+    parseMeters,
+    parseObstacles,
+    type OverpassElement,
+} from "../../src/js/obstacles/overpass";
+
+const LAT = 52.5;
+const LON = 5.5;
+// Metres per degree at this latitude.
+const M_PER_DEG_LAT = 111_320;
+const M_PER_DEG_LON = 111_320 * Math.cos((LAT * Math.PI) / 180);
+
+/** A point `north` and `east` metres from the search location. */
+function offset(north: number, east: number) {
+    return { lat: LAT + north / M_PER_DEG_LAT, lon: LON + east / M_PER_DEG_LON };
+}
+
+function node(id: number, north: number, east: number, tags: Record<string, string>): OverpassElement {
+    return { type: "node", id, ...offset(north, east), tags };
+}
+
+function way(id: number, points: ([number, number] | null)[], tags: Record<string, string>): OverpassElement {
+    return { type: "way", id, geometry: points.map((p) => (p ? offset(p[0], p[1]) : null)), tags };
+}
+
+describe("buildQuery", () => {
+    const query = buildQuery(LAT, LON, 500);
+
+    it("searches around the location", () => {
+        expect(query).toContain("(around:500,52.50000,5.50000)");
+        expect(query).toMatch(/^\[out:json\]\[timeout:25\];/);
+    });
+
+    it("asks for every obstacle kind", () => {
+        expect(query).toContain('way["power"~"^(line|minor_line)$"]');
+        expect(query).toContain('nw["power"="generator"]["generator:source"="wind"]');
+        expect(query).toContain('nw["man_made"~"^(mast|tower)$"]');
+        expect(query).toMatch(/way\["aerialway"~"\^\(cable_car\|gondola/);
+    });
+
+    it("clips way geometry to the search area plus a margin", () => {
+        const match = /out tags geom\(([^)]+)\);$/.exec(query);
+        expect(match).not.toBeNull();
+        const [south, west, north, east] = match![1].split(",").map(Number);
+        expect((north - LAT) * M_PER_DEG_LAT).toBeCloseTo(2500, -1);
+        expect((LAT - south) * M_PER_DEG_LAT).toBeCloseTo(2500, -1);
+        expect((east - LON) * M_PER_DEG_LON).toBeCloseTo(2500, -1);
+        expect((LON - west) * M_PER_DEG_LON).toBeCloseTo(2500, -1);
+    });
+});
+
+describe("distanceTo", () => {
+    it("measures to a node", () => {
+        expect(distanceTo(node(1, 300, 400, {}), LAT, LON)).toBeCloseTo(500, 0);
+    });
+
+    it("measures to the nearest point of a line, not its nearest vertex", () => {
+        // A line running east-west 100 m north, with vertices 1 km either side.
+        const line = way(
+            1,
+            [
+                [100, -1000],
+                [100, 1000],
+            ],
+            {},
+        );
+        expect(distanceTo(line, LAT, LON)).toBeCloseTo(100, 0);
+    });
+
+    it("does not join points on either side of a clipped gap", () => {
+        const line = way(1, [[100, -1000], null, [100, 1000]], {});
+        expect(distanceTo(line, LAT, LON)).toBeCloseTo(Math.hypot(100, 1000), 0);
+    });
+
+    it("returns null without coordinates", () => {
+        expect(distanceTo({ type: "way", id: 1 }, LAT, LON)).toBeNull();
+        expect(distanceTo({ type: "relation", id: 1 }, LAT, LON)).toBeNull();
+    });
+});
+
+describe("parseMeters", () => {
+    it.each([
+        ["120", 120],
+        ["120 m", 120],
+        ["45.5m", 45.5],
+        ["100 ft", 30.48],
+        ["100'", 30.48],
+    ])("parses %s", (value, meters) => {
+        expect(parseMeters(value)).toBeCloseTo(meters, 5);
+    });
+
+    it("rejects missing or unparseable values", () => {
+        expect(parseMeters(undefined)).toBeNull();
+        expect(parseMeters("tall")).toBeNull();
+        expect(parseMeters("10;20")).toBeNull();
+    });
+});
+
+describe("parseObstacles", () => {
+    const elements = [
+        way(
+            1,
+            [
+                [300, -1000],
+                [300, 1000],
+            ],
+            { power: "line", voltage: "110000;380000", name: "Lelystad-Diemen" },
+        ),
+        node(2, 50, 0, { power: "generator", "generator:source": "wind", height: "120" }),
+        node(3, 0, 200, { man_made: "mast", height: "80 m" }),
+        way(
+            4,
+            [
+                [-150, -50],
+                [-150, 50],
+            ],
+            { aerialway: "chair_lift" },
+        ),
+        node(5, 0, 900, { man_made: "tower" }),
+        node(6, 10, 10, { man_made: "water_well" }),
+    ];
+    const obstacles = parseObstacles(elements, LAT, LON, 500);
+
+    it("classifies, keeps those within the radius, nearest first", () => {
+        expect(obstacles.map((o) => [o.id, o.kind])).toEqual([
+            ["node/2", "windTurbine"],
+            ["way/4", "aerialway"],
+            ["node/3", "mast"],
+            ["way/1", "powerLine"],
+        ]);
+    });
+
+    it("reads distance, height, name and the highest voltage", () => {
+        const line = obstacles.find((o) => o.id === "way/1")!;
+        expect(line.distance).toBeCloseTo(300, 0);
+        expect(line.voltage).toBe(380000);
+        expect(line.name).toBe("Lelystad-Diemen");
+        expect(obstacles.find((o) => o.id === "node/2")!.height).toBe(120);
+        expect(obstacles.find((o) => o.id === "node/3")!.height).toBe(80);
+        expect(obstacles.find((o) => o.id === "node/3")!.voltage).toBeNull();
+    });
+});
+
+describe("fetchObstacles", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("posts the query as a form and parses the elements", async () => {
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => ({ elements: [node(1, 50, 0, { man_made: "mast" })] }),
+        });
+        vi.stubGlobal("fetch", fetchMock);
+
+        const obstacles = await fetchObstacles(LAT, LON);
+
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe("https://overpass-api.de/api/interpreter");
+        expect(init.method).toBe("POST");
+        expect(init.body).toBeInstanceOf(URLSearchParams);
+        expect(init.body.get("data")).toBe(buildQuery(LAT, LON, 500));
+        expect(obstacles.map((o) => o.id)).toEqual(["node/1"]);
+    });
+
+    it.each([429, 502, 504])("reports a busy server on HTTP %i", async (status) => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status }));
+        await expect(fetchObstacles(LAT, LON)).rejects.toThrow(/busy/);
+    });
+
+    it("reports other HTTP errors with the status", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 400 }));
+        await expect(fetchObstacles(LAT, LON)).rejects.toThrow("400");
+    });
+});

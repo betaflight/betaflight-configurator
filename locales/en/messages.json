@@ -8874,6 +8874,49 @@
     "preflightAirspaceAbove": {
         "message": "Your location is under this airspace; its floor is above your max flight height"
     },
+    "preflightCheckObstacles": {
+        "message": "Obstacles"
+    },
+    "preflightObstacles": {
+        "message": "Nearby Obstacles"
+    },
+    "preflightObstaclesHelp": {
+        "message": "Power lines, masts and towers, wind turbines and overhead lifts mapped in OpenStreetMap near your location. The map may be incomplete, so always check the area yourself."
+    },
+    "preflightObstaclesLoading": {
+        "message": "Looking up obstacles..."
+    },
+    "preflightObstaclesEmpty": {
+        "message": "No obstacles mapped within {{distance}}",
+        "description": "{{distance}} is the search radius, e.g. 500 m"
+    },
+    "preflightObstaclesRetry": {
+        "message": "Retry"
+    },
+    "preflightObstaclesSource": {
+        "message": "Data:"
+    },
+    "preflightObstaclesNone": {
+        "message": "No obstacles mapped nearby"
+    },
+    "preflightObstaclesNearby": {
+        "message": "Obstacles mapped nearby"
+    },
+    "preflightObstaclesClose": {
+        "message": "Obstacle mapped within 100 m"
+    },
+    "preflightObstaclePowerLine": {
+        "message": "Power line"
+    },
+    "preflightObstacleWindTurbine": {
+        "message": "Wind turbine"
+    },
+    "preflightObstacleMast": {
+        "message": "Mast or tower"
+    },
+    "preflightObstacleAerialway": {
+        "message": "Cable car or lift"
+    },
     "preflightMaxFlightHeight": {
         "message": "Max flight height",
         "description": "Planned maximum height above ground, compared with the floor of nearby airspace"

@@ -27,6 +27,7 @@ import { IP_GEOLOCATION_CONSENT_KEY, hasIpGeolocationConsent } from "../js/utils
 import { sortNotams, kmToNm, type NotamItem } from "../js/notam/index";
 import { fetchFromFaa } from "../js/notam/faa";
 import { fetchFromOpenAip } from "../js/notam/openaip";
+import { fetchObstacles as fetchOverpassObstacles, type Obstacle } from "../js/obstacles/overpass";
 import { METERS_TO_FEET } from "../js/utils/common";
 
 export type StatusLevel = "unknown" | "good" | "moderate" | "warning" | "danger";
@@ -213,6 +214,20 @@ function getAirspaceStatus(item: NotamItem, elevation: number | null, maxHeight:
     }
     const level = item.severity ?? "moderate";
     return { level, label: "preflightAirspaceInside", cssClass: STATUS_CSS[level] };
+}
+
+/** Closer than this, an obstacle is a warning rather than a caution. */
+const OBSTACLE_CLOSE_M = 100;
+
+/** The obstacle launch check, from obstacles sorted nearest first. */
+function getObstacleStatus(items: Obstacle[]): StatusResult {
+    if (items.length === 0) {
+        return { level: "good", label: "preflightObstaclesNone", cssClass: STATUS_CSS.good };
+    }
+    if (items[0].distance <= OBSTACLE_CLOSE_M) {
+        return { level: "warning", label: "preflightObstaclesClose", cssClass: STATUS_CSS.warning };
+    }
+    return { level: "moderate", label: "preflightObstaclesNearby", cssClass: STATUS_CSS.moderate };
 }
 
 function getWindDirectionLabel(deg: Reading): string {
@@ -495,6 +510,16 @@ const notamSettings = reactive({
     maxHeight: DEFAULT_MAX_FLIGHT_HEIGHT,
 });
 
+const obstacles = reactive({
+    loading: false,
+    error: null as string | null,
+    items: [] as Obstacle[],
+    lastFetched: null as Date | null,
+});
+
+// Obstacles rarely change, so each location is fetched once per session, keyed to ~10 m.
+const obstacleCache = new Map<string, { items: Obstacle[]; fetchedAt: Date }>();
+
 const notams = reactive({
     loading: false,
     error: null as string | null,
@@ -536,6 +561,7 @@ let weatherRequestId = 0;
 let solarRequestId = 0;
 let elevationRequestId = 0;
 let notamRequestId = 0;
+let obstacleRequestId = 0;
 
 function loadSavedLocations() {
     const stored = getConfig(SAVED_LOCATIONS_KEY);
@@ -859,8 +885,16 @@ const airspaceCheck = computed((): StatusResult | null => {
     return worst;
 });
 
+/** The obstacle launch check; null until obstacles have been fetched for the location. */
+const obstacleCheck = computed((): StatusResult | null => {
+    if (obstacles.loading || obstacles.error || !obstacles.lastFetched) {
+        return null;
+    }
+    return getObstacleStatus(obstacles.items);
+});
+
 const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
-    if (!weather.current && solar.kpIndex === null && !airspaceCheck.value) {
+    if (!weather.current && solar.kpIndex === null && !airspaceCheck.value && !obstacleCheck.value) {
         return { level: "unknown", label: "preflightStatusNoData", cssClass: "status-unknown", checks: [] };
     }
 
@@ -891,6 +925,9 @@ const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
     }
     if (airspaceCheck.value) {
         track("preflightCheckAirspace", airspaceCheck.value);
+    }
+    if (obstacleCheck.value) {
+        track("preflightCheckObstacles", obstacleCheck.value);
     }
 
     const labels: Record<KnownLevel, string> = {
@@ -1065,6 +1102,43 @@ async function fetchNotams(lat: number, lon: number): Promise<void> {
     }
 }
 
+/**
+ * Fetch ground obstacles around a location from OpenStreetMap.
+ * @param force  query again even when the location is cached, e.g. for a retry.
+ */
+async function fetchObstacles(lat: number, lon: number, force = false): Promise<void> {
+    const requestId = ++obstacleRequestId;
+    const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+    obstacles.error = null;
+    const cached = force ? undefined : obstacleCache.get(key);
+    if (cached) {
+        obstacles.items = cached.items;
+        obstacles.lastFetched = cached.fetchedAt;
+        obstacles.loading = false;
+        return;
+    }
+    obstacles.items = [];
+    obstacles.lastFetched = null;
+    obstacles.loading = true;
+    try {
+        const items = await fetchOverpassObstacles(lat, lon);
+        const fetchedAt = new Date();
+        obstacleCache.set(key, { items, fetchedAt });
+        if (requestId === obstacleRequestId) {
+            obstacles.items = items;
+            obstacles.lastFetched = fetchedAt;
+        }
+    } catch (err) {
+        if (requestId === obstacleRequestId) {
+            obstacles.error = messageOf(err);
+        }
+    } finally {
+        if (requestId === obstacleRequestId) {
+            obstacles.loading = false;
+        }
+    }
+}
+
 async function refreshAll() {
     if (location.latitude === null || location.longitude === null) {
         return;
@@ -1077,6 +1151,7 @@ async function refreshAll() {
         fetchSolarActivity(),
         fetchElevation(lat, lon),
         fetchNotams(lat, lon),
+        fetchObstacles(lat, lon),
     ]);
 }
 
@@ -1095,11 +1170,13 @@ export function usePreflight() {
         savedLocations,
         notams,
         notamSettings,
+        obstacles,
         isLoading,
         launchStatus,
         fetchWeather,
         fetchSolarActivity,
         fetchNotams,
+        fetchObstacles,
         persistNotamSettings,
         useGeolocation,
         useIpGeolocationFallback,
@@ -1115,6 +1192,7 @@ export function usePreflight() {
         formatTime,
         getKpStatus,
         getAirspaceStatus,
+        getObstacleStatus,
         getWindStatus,
         getVisibilityStatus,
         getPrecipitationStatus,
