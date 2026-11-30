@@ -27,7 +27,13 @@ import { IP_GEOLOCATION_CONSENT_KEY, hasIpGeolocationConsent } from "../js/utils
 import { sortNotams, kmToNm, type NotamItem } from "../js/notam/index";
 import { fetchFromFaa } from "../js/notam/faa";
 import { fetchFromOpenAip } from "../js/notam/openaip";
-import { fetchObstacles as fetchOverpassObstacles, type Obstacle } from "../js/obstacles/overpass";
+import {
+    OBSTACLE_RADIUS_M,
+    fetchObstacleElements,
+    parseObstacles,
+    type Obstacle,
+    type OverpassElement,
+} from "../js/obstacles/overpass";
 import { METERS_TO_FEET } from "../js/utils/common";
 
 export type StatusLevel = "unknown" | "good" | "moderate" | "warning" | "danger";
@@ -1135,7 +1141,15 @@ async function fetchNotams(lat: number, lon: number): Promise<void> {
     }
 }
 
-type CachedObstacles = { items: Obstacle[]; fetchedAt: Date };
+/** Raw OpenStreetMap elements, so distances are measured from each caller's own launch point. */
+type CachedObstacles = { elements: OverpassElement[]; fetchedAt: Date };
+
+/**
+ * Lookups are keyed, and queried, at the launch point rounded to 4 decimals, so any point with the
+ * same key is at most ~8 m from where the query was centred. The query reaches this much further,
+ * so it covers the full radius around every such point.
+ */
+const OBSTACLE_LOOKUP_MARGIN_M = 15;
 
 /** The Overpass request in flight, if any. */
 let pendingObstacleLookup: { key: string; promise: Promise<CachedObstacles> } | null = null;
@@ -1147,8 +1161,8 @@ let pendingObstacleLookup: { key: string; promise: Promise<CachedObstacles> } | 
  * @returns null when the lookup was superseded.
  */
 async function lookupObstacles(
-    lat: number,
-    lon: number,
+    keyLat: number,
+    keyLon: number,
     key: string,
     requestId: number,
 ): Promise<CachedObstacles | null> {
@@ -1163,9 +1177,9 @@ async function lookupObstacles(
     }
     const pending = {
         key,
-        promise: fetchOverpassObstacles(lat, lon)
-            .then((items) => {
-                const entry = { items, fetchedAt: new Date() };
+        promise: fetchObstacleElements(keyLat, keyLon, OBSTACLE_RADIUS_M + OBSTACLE_LOOKUP_MARGIN_M)
+            .then((elements) => {
+                const entry = { elements, fetchedAt: new Date() };
                 obstacleCache.set(key, entry);
                 return entry;
             })
@@ -1185,11 +1199,13 @@ async function lookupObstacles(
  */
 async function fetchObstacles(lat: number, lon: number, force = false): Promise<void> {
     const requestId = ++obstacleRequestId;
-    const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+    const keyLat = Number(lat.toFixed(4));
+    const keyLon = Number(lon.toFixed(4));
+    const key = `${keyLat},${keyLon}`;
     obstacles.error = null;
     const cached = force ? undefined : obstacleCache.get(key);
     if (cached) {
-        obstacles.items = cached.items;
+        obstacles.items = parseObstacles(cached.elements, lat, lon, OBSTACLE_RADIUS_M);
         obstacles.lastFetched = cached.fetchedAt;
         obstacles.loading = false;
         return;
@@ -1198,9 +1214,9 @@ async function fetchObstacles(lat: number, lon: number, force = false): Promise<
     obstacles.lastFetched = null;
     obstacles.loading = true;
     try {
-        const result = await lookupObstacles(lat, lon, key, requestId);
+        const result = await lookupObstacles(keyLat, keyLon, key, requestId);
         if (result && requestId === obstacleRequestId) {
-            obstacles.items = result.items;
+            obstacles.items = parseObstacles(result.elements, lat, lon, OBSTACLE_RADIUS_M);
             obstacles.lastFetched = result.fetchedAt;
         }
     } catch (err) {
