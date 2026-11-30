@@ -29,12 +29,18 @@
  * Endpoint:  https://api.core.openaip.net/api/airspaces
  * Docs:      https://docs.openaip.net/
  *
+ * OpenAIP blocked the `pos`/`dist` and `bbox` search parameters for public clients
+ * (https://www.openaip.net/blog, "Geospatial query for external clients no longer available";
+ * https://github.com/openAIP/openaip/issues/483). Airspace is therefore fetched per country and
+ * matched to the location on the device. Only country codes are sent, never the coordinates.
+ *
  * OpenAIP returns permanent/semi-permanent airspace features (SUAs, restricted areas).
  * These are mapped to NotamItem objects with type "SUA".
  */
 
 import { nmToKm, type AirspaceFloor, type AirspaceSeverity, type NotamItem } from "./index";
-import { geometryContains } from "./geometry";
+import { geometryContains, geometryDistance } from "./geometry";
+import { countriesNear } from "./countries";
 
 /** An OpenAIP altitude limit. */
 export interface OpenAipAltitude {
@@ -94,9 +100,8 @@ const REF_LABELS: Record<number, string | undefined> = {
 
 const FEET_TO_METERS = 0.3048;
 
-// The API's proximity search takes `dist` in metres and rejects values above 200 km.
-const MIN_DIST_M = 1_000;
-const MAX_DIST_M = 200_000;
+/** Largest search radius; a larger one would pull in many countries for little use. */
+const MAX_RADIUS_M = 200_000;
 
 /**
  * Format an OpenAIP altitude object into a readable string.
@@ -173,8 +178,13 @@ export function normalise(raw: OpenAipAirspace, point?: { lat: number; lon: numb
 
 /** Items per page; the largest page size known to be accepted. */
 const PAGE_LIMIT = 1000;
-/** More pages than this means the radius is too large for a useful list. */
-const MAX_PAGES = 5;
+/**
+ * Safety limit on pages per country. With the type filter, even the US (about 7700 airspaces of
+ * all types) needs far fewer.
+ */
+const MAX_PAGES = 20;
+/** Airspace changes rarely; OpenAIP rebuilds its data nightly. */
+const COUNTRY_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 /** Fetch one page of airspaces. */
 async function fetchPage(
@@ -223,47 +233,98 @@ async function fetchPage(
     };
 }
 
+type CachedCountry = { items: OpenAipAirspace[]; fetchedAt: number };
+
+// Per country for the session. Keyed by country only: the data is the same for every API key.
+const countryCache = new Map<string, CachedCountry>();
+// Requests in flight, so a refresh while loading joins them instead of fetching again.
+const pendingCountries = new Map<string, Promise<OpenAipAirspace[]>>();
+
+/** Forget cached countries; for tests. */
+export function clearOpenAipCache(): void {
+    countryCache.clear();
+    pendingCountries.clear();
+}
+
+/** Fetch every page of the relevant airspace types for one country. */
+async function fetchCountryPages(country: string, apiKey: string): Promise<OpenAipAirspace[]> {
+    // Filter by type on the server too, so large airspaces (FIR, UIR, ...) aren't fetched at all.
+    const params = new URLSearchParams({ country, limit: String(PAGE_LIMIT) });
+    for (const type of SUA_TYPES) {
+        params.append("type", String(type));
+    }
+    const items: OpenAipAirspace[] = [];
+    let totalPages = 1;
+    for (let page = 1; page <= totalPages; page++) {
+        params.set("page", String(page));
+        const result = await fetchPage(params, apiKey);
+        if (page === 1) {
+            totalPages = result.totalPages;
+            if (totalPages > MAX_PAGES) {
+                throw new Error(`OpenAIP returned more airspace for ${country} than expected (${totalPages} pages)`);
+            }
+        }
+        items.push(...result.items);
+    }
+    return items;
+}
+
+/** One country's airspace, from the cache when it is fresh. */
+async function fetchCountry(country: string, apiKey: string): Promise<OpenAipAirspace[]> {
+    const cached = countryCache.get(country);
+    if (cached && Date.now() - cached.fetchedAt < COUNTRY_CACHE_TTL_MS) {
+        return cached.items;
+    }
+    let pending = pendingCountries.get(country);
+    if (!pending) {
+        pending = fetchCountryPages(country, apiKey)
+            .then((items) => {
+                countryCache.set(country, { items, fetchedAt: Date.now() });
+                return items;
+            })
+            .finally(() => pendingCountries.delete(country));
+        pendingCountries.set(country, pending);
+    }
+    return pending;
+}
+
 /**
- * Fetch airspace data from OpenAIP for a given location.
- * Reads every page of results, so the list is never silently cut short.
- * @param radiusNm  search radius in nautical miles (converted to metres for the API, capped at 200 km)
+ * Fetch airspace from OpenAIP within `radiusNm` of a location.
+ * Reads every page for each country, so the list is never silently cut short.
+ * @param radiusNm   search radius in nautical miles, capped at 200 km
+ * @param countries  ISO 3166-1 alpha-2 codes to fetch; by default the countries within the radius
  */
 export async function fetchFromOpenAip(
     lat: number,
     lon: number,
     radiusNm: number,
     apiKey: unknown,
+    countries?: string[],
 ): Promise<NotamItem[]> {
     if (typeof apiKey !== "string" || !apiKey.trim()) {
         throw new Error("OpenAIP API key is required");
     }
     const trimmedApiKey = apiKey.trim();
+    const radiusM = Math.min(MAX_RADIUS_M, nmToKm(radiusNm) * 1000);
 
-    const radiusM = Math.min(MAX_DIST_M, Math.max(MIN_DIST_M, Math.round(nmToKm(radiusNm) * 1000)));
-
-    // Filter by type on the server too, so large airspaces (FIR, UIR, ...) aren't fetched at all.
-    const params = new URLSearchParams({
-        pos: `${lat.toFixed(4)},${lon.toFixed(4)}`,
-        dist: String(radiusM),
-        limit: String(PAGE_LIMIT),
-    });
-    for (const type of SUA_TYPES) {
-        params.append("type", String(type));
-    }
-
-    const items: OpenAipAirspace[] = [];
-    let totalPages = 1;
-    for (let page = 1; page <= totalPages; page++) {
-        params.set("page", String(page));
-        const result = await fetchPage(params, trimmedApiKey);
-        if (page === 1) {
-            totalPages = result.totalPages;
-            if (totalPages > MAX_PAGES) {
-                throw new Error("Too many airspaces within the search radius. Reduce the search radius.");
-            }
+    const codes = countries?.length ? countries : await countriesNear(lat, lon, radiusM);
+    const byId = new Map<string, OpenAipAirspace>();
+    // One country at a time, to go easy on the API's rate limits.
+    for (const country of codes) {
+        for (const item of await fetchCountry(country, trimmedApiKey)) {
+            byId.set(String(item._id ?? item.id ?? `${country}:${item.name}`), item);
         }
-        items.push(...result.items);
     }
 
-    return items.filter((item) => SUA_TYPES.has(item.type)).map((item) => normalise(item, { lat, lon }));
+    return [...byId.values()]
+        .filter((item) => {
+            if (!SUA_TYPES.has(item.type)) {
+                return false;
+            }
+            // Airspace without usable geometry is kept, so it shows as "could not check" rather than
+            // disappearing.
+            const distance = geometryDistance(item.geometry, lat, lon);
+            return distance === null || distance <= radiusM;
+        })
+        .map((item) => normalise(item, { lat, lon }));
 }

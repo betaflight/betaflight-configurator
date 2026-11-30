@@ -77,6 +77,54 @@ export function geometryContains(geometry: unknown, lat: number, lon: number): b
     return geometry.coordinates.some((polygon) => polygonContains(polygon, lon, lat));
 }
 
+const METERS_PER_DEGREE = 111_320;
+
+/** Distance in metres from the origin to segment a-b, with points already projected to metres. */
+function segmentDistance(ax: number, ay: number, bx: number, by: number): number {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, -(ax * dx + ay * dy) / lengthSquared));
+    return Math.hypot(ax + t * dx, ay + t * dy);
+}
+
+/**
+ * Distance in metres from the point to the nearest edge of the geometry, or 0 when the point is
+ * inside it. Uses an equirectangular projection around the point, accurate to a few percent within
+ * a few hundred kilometres.
+ * @returns null when the geometry is missing, malformed or not an area.
+ */
+export function geometryDistance(geometry: unknown, lat: number, lon: number): number | null {
+    const inside = geometryContains(geometry, lat, lon);
+    if (inside === null) {
+        return null;
+    }
+    if (inside) {
+        return 0;
+    }
+    const area = geometry as AreaGeometry;
+    const polygons = area.type === "Polygon" ? [area.coordinates] : area.coordinates;
+    const xScale = METERS_PER_DEGREE * Math.cos((lat * Math.PI) / 180);
+    let best = Infinity;
+    for (const ring of polygons.flat()) {
+        // Like ringContains, join the last position to the first, so unclosed rings are measured too.
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const [lon1, lat1] = ring[j];
+            const [lon2, lat2] = ring[i];
+            best = Math.min(
+                best,
+                segmentDistance(
+                    (lon1 - lon) * xScale,
+                    (lat1 - lat) * METERS_PER_DEGREE,
+                    (lon2 - lon) * xScale,
+                    (lat2 - lat) * METERS_PER_DEGREE,
+                ),
+            );
+        }
+    }
+    return best;
+}
+
 function isPosition(value: unknown): value is Position {
     return Array.isArray(value) && value.length >= 2 && Number.isFinite(value[0]) && Number.isFinite(value[1]);
 }

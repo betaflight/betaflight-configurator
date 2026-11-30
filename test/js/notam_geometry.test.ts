@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { geometryContains } from "../../src/js/notam/geometry";
+import { geometryContains, geometryDistance } from "../../src/js/notam/geometry";
 
 // A 1x1 degree square around (lat 52.5, lon 5.5) with a 0.2 degree hole in the middle.
 const outer = [
@@ -82,5 +82,34 @@ describe("geometryContains", () => {
         ["an empty MultiPolygon", { type: "MultiPolygon", coordinates: [] }],
     ])("returns null for %s instead of throwing", (_name, geometry) => {
         expect(geometryContains(geometry, 52.5, 5.5)).toBeNull();
+    });
+});
+
+describe("geometryDistance", () => {
+    const square = { type: "Polygon", coordinates: [outer] };
+    // Metres per degree of longitude at 52.5 N.
+    const mPerDegLon = 111_320 * Math.cos((52.5 * Math.PI) / 180);
+
+    it("is 0 inside the area", () => {
+        expect(geometryDistance(square, 52.2, 5.2)).toBe(0);
+    });
+
+    it("measures to the nearest edge from outside, including from inside a hole", () => {
+        expect(geometryDistance(square, 52.5, 6.1)).toBeCloseTo(0.1 * mPerDegLon, -1);
+        expect(geometryDistance(square, 51.9, 5.5)).toBeCloseTo(0.1 * 111_320, -1);
+        const withHole = { type: "Polygon", coordinates: [outer, hole] };
+        // The hole is 0.2 degrees wide, so its nearest edge is 0.1 degree of longitude away.
+        expect(geometryDistance(withHole, 52.5, 5.5)).toBeCloseTo(0.1 * mPerDegLon, -1);
+    });
+
+    it("measures the closing edge of an unclosed ring", () => {
+        // Without the closing edge (5,53)-(5,52), the nearest edge would be 1 degree further away.
+        const unclosed = { type: "Polygon", coordinates: [outer.slice(0, -1)] };
+        expect(geometryDistance(unclosed, 52.5, 4.9)).toBeCloseTo(0.1 * mPerDegLon, -1);
+    });
+
+    it("returns null without area geometry", () => {
+        expect(geometryDistance(undefined, 52.5, 5.5)).toBeNull();
+        expect(geometryDistance({ type: "Point", coordinates: [5, 52] }, 52.5, 5.5)).toBeNull();
     });
 });

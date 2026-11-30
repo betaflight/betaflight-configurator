@@ -12,6 +12,7 @@ import {
     normalise as normaliseOpenAip,
     formatAlt,
     fetchFromOpenAip,
+    clearOpenAipCache,
     toAirspaceFloor,
 } from "../../src/js/notam/openaip";
 
@@ -364,8 +365,10 @@ describe("OpenAIP normalise geometry", () => {
 describe("OpenAIP fetchFromOpenAip", () => {
     afterEach(() => {
         vi.unstubAllGlobals();
+        clearOpenAipCache();
     });
 
+    /** Every request answers with the same single page. */
     function stubFetch(items: unknown[]) {
         const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items, totalPages: 1 }) });
         vi.stubGlobal("fetch", fetchMock);
@@ -382,26 +385,69 @@ describe("OpenAIP fetchFromOpenAip", () => {
         return fetchMock;
     }
 
-    function requestedUrl(fetchMock: ReturnType<typeof vi.fn>): URL {
-        return new URL(fetchMock.mock.calls[0][0]);
+    const urls = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.map(([url]) => new URL(url));
+
+    /** A square of `size` degrees with its south-west corner at (lat, lon). */
+    function square(lat: number, lon: number, size: number) {
+        return {
+            type: "Polygon",
+            coordinates: [
+                [
+                    [lon, lat],
+                    [lon + size, lat],
+                    [lon + size, lat + size],
+                    [lon, lat + size],
+                    [lon, lat],
+                ],
+            ],
+        };
     }
 
-    it("sends the search radius in metres", async () => {
+    it("asks for the country, never the coordinates", async () => {
         const fetchMock = stubFetch([]);
         await fetchFromOpenAip(52.1, 5.1, 5, "key");
-        expect(requestedUrl(fetchMock).searchParams.get("dist")).toBe("9260");
+        const [url] = urls(fetchMock);
+        expect(url.searchParams.get("country")).toBe("NL");
+        for (const blocked of ["pos", "dist", "bbox"]) {
+            expect(url.searchParams.has(blocked)).toBe(false);
+        }
+        expect(url.search).not.toContain("52.1");
     });
 
-    it("caps the search radius at the API maximum of 200 km", async () => {
+    it("asks for every country within the search radius near a border", async () => {
         const fetchMock = stubFetch([]);
-        await fetchFromOpenAip(52.1, 5.1, 500, "key");
-        expect(requestedUrl(fetchMock).searchParams.get("dist")).toBe("200000");
+        // Aachen, 25 NM (46 km): Belgium, Germany and the Netherlands.
+        await fetchFromOpenAip(50.776, 6.084, 25, "key");
+        expect(urls(fetchMock).map((url) => url.searchParams.get("country"))).toEqual(["BE", "DE", "NL"]);
+    });
+
+    it("uses the countries given instead of looking them up", async () => {
+        const fetchMock = stubFetch([]);
+        await fetchFromOpenAip(52.1, 5.1, 5, "key", ["DE", "LU"]);
+        expect(urls(fetchMock).map((url) => url.searchParams.get("country"))).toEqual(["DE", "LU"]);
     });
 
     it("requests only the relevant airspace types", async () => {
         const fetchMock = stubFetch([]);
         await fetchFromOpenAip(52.1, 5.1, 5, "key");
-        expect(requestedUrl(fetchMock).searchParams.getAll("type")).toEqual(["1", "2", "3", "4", "7", "14", "18"]);
+        expect(urls(fetchMock)[0].searchParams.getAll("type")).toEqual(["1", "2", "3", "4", "7", "14", "18"]);
+    });
+
+    it("keeps airspace containing the location or within the radius, and drops the rest", async () => {
+        stubFetch([
+            { _id: "inside", type: 1, name: "Inside", geometry: square(52, 5, 0.2) },
+            // 0.1 degree east of 5.1 at 52.1 N is ~6.8 km, inside a 5 NM (9.3 km) radius.
+            { _id: "near", type: 2, name: "Near", geometry: square(52.0, 5.2, 0.2) },
+            // ~20 km away.
+            { _id: "far", type: 3, name: "Far", geometry: square(52.0, 5.4, 0.2) },
+            { _id: "nogeom", type: 3, name: "No geometry" },
+        ]);
+        const items = await fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"]);
+        expect(items.map((item) => [item.id, item.containsPoint])).toEqual([
+            ["inside", true],
+            ["near", false],
+            ["nogeom", null],
+        ]);
     });
 
     it("drops airspace types that are not relevant", async () => {
@@ -410,8 +456,14 @@ describe("OpenAIP fetchFromOpenAip", () => {
             { _id: "r", type: 1, name: "EHR-1" },
             { _id: "other", type: 0, name: "Other" },
         ]);
-        const items = await fetchFromOpenAip(52.1, 5.1, 5, "key");
+        const items = await fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"]);
         expect(items.map((item) => item.id)).toEqual(["r"]);
+    });
+
+    it("lists airspace shared by two countries once", async () => {
+        stubFetch([{ _id: "shared", type: 1, name: "Shared" }]);
+        const items = await fetchFromOpenAip(52.1, 5.1, 5, "key", ["DE", "NL"]);
+        expect(items.map((item) => item.id)).toEqual(["shared"]);
     });
 
     it("reads every page of results", async () => {
@@ -420,44 +472,54 @@ describe("OpenAIP fetchFromOpenAip", () => {
             [{ _id: "b", type: 3, name: "B" }],
             [{ _id: "c", type: 4, name: "C" }],
         ]);
-        const items = await fetchFromOpenAip(52.1, 5.1, 5, "key");
+        const items = await fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"]);
         expect(fetchMock).toHaveBeenCalledTimes(3);
-        expect(fetchMock.mock.calls.map(([url]) => new URL(url).searchParams.get("page"))).toEqual(["1", "2", "3"]);
+        expect(urls(fetchMock).map((url) => url.searchParams.get("page"))).toEqual(["1", "2", "3"]);
         expect(items.map((item) => item.id)).toEqual(["a", "b", "c"]);
     });
 
-    it("asks for a smaller radius instead of returning part of a huge result", async () => {
-        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [], totalPages: 6 }) });
-        vi.stubGlobal("fetch", fetchMock);
-        await expect(fetchFromOpenAip(52.1, 5.1, 100, "key")).rejects.toThrow(/Reduce the search radius/);
+    it("reuses a country for later lookups and joins a request in flight", async () => {
+        const fetchMock = stubFetch([{ _id: "a", type: 1, name: "A" }]);
+        await Promise.all([
+            fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"]),
+            fetchFromOpenAip(52.2, 5.2, 5, "key", ["NL"]),
+        ]);
+        await fetchFromOpenAip(52.3, 5.3, 5, "key", ["NL"]);
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it("fails rather than returning a partial list when a later page fails", async () => {
+    it("refuses a result far larger than expected", async () => {
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [], totalPages: 21 }) });
+        vi.stubGlobal("fetch", fetchMock);
+        await expect(fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"])).rejects.toThrow(/more airspace for NL/);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("fails rather than returning a partial list when a later page fails, and retries next time", async () => {
         const fetchMock = vi
             .fn()
             .mockResolvedValueOnce({ ok: true, json: async () => ({ items: [{ type: 1, name: "A" }], totalPages: 2 }) })
-            .mockResolvedValueOnce({ ok: false, status: 500 });
+            .mockResolvedValueOnce({ ok: false, status: 500 })
+            .mockResolvedValue({ ok: true, json: async () => ({ items: [], totalPages: 1 }) });
         vi.stubGlobal("fetch", fetchMock);
-        await expect(fetchFromOpenAip(52.1, 5.1, 5, "key")).rejects.toThrow("500");
+        await expect(fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"])).rejects.toThrow("500");
+        await expect(fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"])).resolves.toEqual([]);
+        expect(fetchMock).toHaveBeenCalledTimes(3);
     });
 
     it.each([{ items: null, totalPages: 1 }, {}, null])("rejects a page without an item list: %j", async (body) => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => body }));
-        await expect(fetchFromOpenAip(52.1, 5.1, 5, "key")).rejects.toThrow("Unexpected response from OpenAIP");
+        await expect(fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"])).rejects.toThrow("Unexpected response from OpenAIP");
     });
 
     it("accepts an empty item list", async () => {
-        vi.stubGlobal(
-            "fetch",
-            vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [], totalPages: 1 }) }),
-        );
-        expect(await fetchFromOpenAip(52.1, 5.1, 5, "key")).toEqual([]);
+        stubFetch([]);
+        expect(await fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"])).toEqual([]);
     });
 
     it("accepts a bare array response", async () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [{ _id: "a", type: 1 }] }));
-        expect((await fetchFromOpenAip(52.1, 5.1, 5, "key")).map((item) => item.id)).toEqual(["a"]);
+        expect((await fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"])).map((item) => item.id)).toEqual(["a"]);
     });
 
     it("times out when the response body stalls", async () => {
@@ -475,7 +537,7 @@ describe("OpenAIP fetchFromOpenAip", () => {
                 }),
             );
             vi.stubGlobal("fetch", fetchMock);
-            const result = expect(fetchFromOpenAip(52.1, 5.1, 5, "key")).rejects.toThrow("timed out");
+            const result = expect(fetchFromOpenAip(52.1, 5.1, 5, "key", ["NL"])).rejects.toThrow("timed out");
             await vi.advanceTimersByTimeAsync(15_000);
             await result;
         } finally {

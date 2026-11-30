@@ -9239,6 +9239,19 @@
     "preflightNotamOpenAipApiKeyLabel": {
         "message": "OpenAIP API Key"
     },
+    "preflightOpenAipCountries": {
+        "message": "Countries"
+    },
+    "preflightOpenAipCountriesAuto": {
+        "message": "Automatic"
+    },
+    "preflightOpenAipCountriesHelp": {
+        "message": "Two-letter country codes to load airspace for, e.g. DE, NL. Leave empty to use the countries within the search radius.",
+        "description": "Tooltip of the OpenAIP countries field"
+    },
+    "preflightNotamPrivacyNoteOpenAip": {
+        "message": "OpenAIP only receives the country codes around your location. Airspace is matched to your location on this device."
+    },
     "preflightNotamRadius": {
         "message": "Search Radius"
     },
