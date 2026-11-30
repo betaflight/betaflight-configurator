@@ -319,6 +319,12 @@ describe("OpenAIP toAirspaceFloor", () => {
         expect(toAirspaceFloor(null)).toBeNull();
         expect(toAirspaceFloor({ value: 100, unit: 3, referenceDatum: 0 })).toBeNull();
     });
+
+    it("returns null for a missing or unknown datum, except for flight levels", () => {
+        expect(toAirspaceFloor({ value: 1000, unit: 1 })).toBeNull();
+        expect(toAirspaceFloor({ value: 300, unit: 0, referenceDatum: 7 })).toBeNull();
+        expect(toAirspaceFloor({ value: 65, unit: 6 })).toEqual({ meters: 1981.2, datum: "STD" });
+    });
 });
 
 describe("OpenAIP normalise geometry", () => {
