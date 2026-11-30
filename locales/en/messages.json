@@ -9328,6 +9328,20 @@
     "preflightNotamOpenAipApiKeyLabel": {
         "message": "OpenAIP API Key"
     },
+    "preflightOpenAipCountries": {
+        "message": "Extra countries"
+    },
+    "preflightOpenAipCountriesPlaceholder": {
+        "message": "e.g. CH, AT",
+        "description": "Placeholder of the OpenAIP extra countries field; two-letter country codes"
+    },
+    "preflightOpenAipCountriesHelp": {
+        "message": "Airspace is loaded for every country within the search radius. Add two-letter country codes here to load more, e.g. a neighbour whose airspace reaches across the border.",
+        "description": "Tooltip of the OpenAIP extra countries field"
+    },
+    "preflightNotamPrivacyNoteOpenAip": {
+        "message": "OpenAIP only receives country codes: those around your location and any you add. Airspace is matched to your location on this device."
+    },
     "preflightNotamRadius": {
         "message": "Search Radius"
     },
