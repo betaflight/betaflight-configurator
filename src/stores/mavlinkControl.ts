@@ -24,12 +24,13 @@ import { computed, ref, watch } from "vue";
 import type { MavlinkFrame } from "../js/protocols/mavlink/codec";
 import { MavlinkCommandClient, type CommandClientOptions, type CommandResult } from "../js/protocols/mavlink/commands";
 import {
+    MAVLINK_MESSAGES,
     MAV_CMD,
     MAV_DO_REPOSITION_FLAGS,
     MAV_FRAME,
     MAV_MODE_FLAG,
     MAV_MODE_PROPERTY,
-    MAVLINK_MESSAGES,
+    MISSION_STATE,
     SPEED_TYPE,
 } from "../js/protocols/mavlink/definitions";
 import { useMavlinkStore } from "./mavlink";
@@ -70,6 +71,10 @@ export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
     const mavlink = useMavlinkStore();
 
     const modes = ref<MavlinkMode[]>([]);
+    /** MISSION_CURRENT.mission_state; null until the vehicle reports one. */
+    const missionState = ref<number | null>(null);
+    /** A mission is paused, so "continue" has something to resume. */
+    const missionPaused = computed(() => missionState.value === MISSION_STATE.PAUSED);
     /** The number of modes the vehicle reports; null before the first AVAILABLE_MODES. */
     const modeCount = ref<number | null>(null);
     const modesSeq = ref<number | null>(null);
@@ -171,7 +176,9 @@ export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
             return;
         }
         client?.handleFrame(frame);
-        if (frame.name === "AVAILABLE_MODES") {
+        if (frame.name === "MISSION_CURRENT") {
+            missionState.value = frame.fields.mission_state;
+        } else if (frame.name === "AVAILABLE_MODES") {
             onAvailableMode(frame);
         } else if (
             frame.name === "AVAILABLE_MODES_MONITOR" &&
@@ -191,6 +198,7 @@ export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
             client?.dispose();
             client = null;
             resetModes();
+            missionState.value = null;
             const vehicle = mavlink.vehicle;
             const link = mavlink.getLink();
             if (vehicle && link) {
@@ -293,6 +301,7 @@ export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
         modesComplete,
         selectableModes,
         currentMode,
+        missionPaused,
         fetchModes,
         setMode,
         arm,

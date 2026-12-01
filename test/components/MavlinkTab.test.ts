@@ -100,6 +100,7 @@ import {
     MAV_PARAM_TYPE,
     MAV_PROTOCOL_CAPABILITY,
     MAV_RESULT,
+    MISSION_STATE,
 } from "../../src/js/protocols/mavlink/definitions";
 import { useMavlinkStore } from "../../src/stores/mavlink";
 import { useMavlinkParamsStore } from "../../src/stores/mavlinkParams";
@@ -561,6 +562,31 @@ describe("MavlinkGuidedPanel", () => {
         transport.drop();
         await flushPromises();
         expect(iconFeature.setStyle).not.toHaveBeenLastCalledWith(gps);
+    });
+
+    it("offers to continue only while the vehicle has a paused mission", async () => {
+        const wrapper = shallowMount(MavlinkGuidedPanel, mountOptions);
+        const resume = () => wrapper.find('[data-testid="mavlink-resume"]').attributes("disabled");
+        const missionState = (state: number) =>
+            transport.receive(
+                vehicleFrame("MISSION_CURRENT", {
+                    seq: 1,
+                    total: 3,
+                    mission_state: state,
+                    mission_mode: 0,
+                    mission_id: 0,
+                    fence_id: 0,
+                    rally_points_id: 0,
+                }),
+            );
+        await flushPromises();
+        expect(resume()).toBe("true");
+        missionState(MISSION_STATE.ACTIVE);
+        await flushPromises();
+        expect(resume()).toBe("true");
+        missionState(MISSION_STATE.PAUSED);
+        await flushPromises();
+        expect(resume()).toBe("false");
     });
 
     it("pauses at once, without a confirmation", async () => {

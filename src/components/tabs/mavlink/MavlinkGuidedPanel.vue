@@ -92,7 +92,12 @@
                     <UButton :disabled="!ready" variant="soft" data-testid="mavlink-pause" @click="run(control.pause)">
                         {{ $t("mavlinkGuidedPause") }}
                     </UButton>
-                    <UButton :disabled="!ready" variant="soft" data-testid="mavlink-resume" @click="ask('resume')">
+                    <UButton
+                        :disabled="!ready || !control.missionPaused"
+                        variant="soft"
+                        data-testid="mavlink-resume"
+                        @click="ask('resume')"
+                    >
                         {{ $t("mavlinkGuidedResume") }}
                     </UButton>
                     <UButton
