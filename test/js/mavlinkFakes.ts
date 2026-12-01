@@ -25,6 +25,7 @@ import {
     encodeFrame,
     MavlinkParser,
     type AnyMavlinkFrame,
+    type MavlinkFrame,
     type MavlinkMessageInput,
     type MavlinkMessageName,
 } from "../../src/js/protocols/mavlink/codec";
@@ -146,9 +147,9 @@ export class FakeVehicle {
 
     /** A sender for a MavlinkParamClient used without a link. */
     readonly sender = {
-        send: async <N extends MavlinkMessageName>(name: N, input: MavlinkMessageInput<N>): Promise<boolean> => {
+        send: <N extends MavlinkMessageName>(name: N, input: MavlinkMessageInput<N>): Promise<boolean> => {
             this.accept(encodeFrame(name, input, { sysid: 255, compid: 190, seq: 0 }));
-            return true;
+            return Promise.resolve(true);
         },
     };
 
@@ -182,64 +183,82 @@ export class FakeVehicle {
     private handle(frame: AnyMavlinkFrame): void {
         switch (frame.name) {
             case "PARAM_REQUEST_LIST":
-                this.params.forEach((_, i) => {
-                    if (!this.dropOnList.delete(i)) {
-                        this.sendValue(i);
-                    }
-                });
-                return;
-            case "PARAM_REQUEST_READ": {
-                const { param_index: index, param_id: id } = frame.fields;
-                const found =
-                    index >= 0 ? (index < this.params.length ? index : -1) : this.params.findIndex((p) => p.id === id);
-                if (found < 0) {
-                    this.reply("PARAM_ERROR", {
-                        target_system: 255,
-                        target_component: 190,
-                        param_id: id,
-                        param_index: index,
-                        error: MAV_PARAM_ERROR.DOES_NOT_EXIST,
-                    });
-                } else {
-                    this.sendValue(found);
-                }
-                return;
-            }
-            case "PARAM_SET": {
-                const index = this.params.findIndex((p) => p.id === frame.fields.param_id);
-                const p = this.params[index];
-                const bits = new DataView(frame.payload.buffer).getUint32(0, true);
-                const value = decodeParamValue(frame.fields.param_type, bits);
-                if (value < p.min || value > p.max) {
-                    this.reply("PARAM_ERROR", {
-                        target_system: 255,
-                        target_component: 190,
-                        param_id: p.id,
-                        param_index: index,
-                        error: MAV_PARAM_ERROR.VALUE_OUT_OF_RANGE,
-                    });
-                } else {
-                    p.value = value;
-                }
-                if (!(this.loseEchoAfterError && (value < p.min || value > p.max))) {
-                    this.sendValue(index);
-                }
-                return;
-            }
+                return this.onParamRequestList();
+            case "PARAM_REQUEST_READ":
+                return this.onParamRequestRead(frame);
+            case "PARAM_SET":
+                return this.onParamSet(frame);
             case "COMMAND_LONG":
-                if (frame.fields.command === MAV_CMD.PREFLIGHT_STORAGE) {
-                    if (!this.armed && frame.fields.param1 === 1) {
-                        this.saved++;
-                    }
-                    this.reply("COMMAND_ACK", {
-                        command: MAV_CMD.PREFLIGHT_STORAGE,
-                        result: this.armed ? MAV_RESULT.TEMPORARILY_REJECTED : MAV_RESULT.ACCEPTED,
-                        target_system: 255,
-                        target_component: 190,
-                    });
-                }
-                return;
+                return this.onCommandLong(frame);
             default:
+        }
+    }
+
+    private onParamRequestList(): void {
+        this.params.forEach((_, i) => {
+            if (!this.dropOnList.delete(i)) {
+                this.sendValue(i);
+            }
+        });
+    }
+
+    /** By index when it is set, as the firmware does, else by id; -1 when there is no such parameter. */
+    private paramIndex(index: number, id: string): number {
+        if (index < 0) {
+            return this.params.findIndex((p) => p.id === id);
+        }
+        return index < this.params.length ? index : -1;
+    }
+
+    private onParamRequestRead(frame: MavlinkFrame<"PARAM_REQUEST_READ">): void {
+        const { param_index: index, param_id: id } = frame.fields;
+        const found = this.paramIndex(index, id);
+        if (found < 0) {
+            this.reply("PARAM_ERROR", {
+                target_system: 255,
+                target_component: 190,
+                param_id: id,
+                param_index: index,
+                error: MAV_PARAM_ERROR.DOES_NOT_EXIST,
+            });
+        } else {
+            this.sendValue(found);
+        }
+    }
+
+    private onParamSet(frame: MavlinkFrame<"PARAM_SET">): void {
+        const index = this.params.findIndex((p) => p.id === frame.fields.param_id);
+        const p = this.params[index];
+        const bits = new DataView(frame.payload.buffer).getUint32(0, true);
+        const value = decodeParamValue(frame.fields.param_type, bits);
+        const refused = value < p.min || value > p.max;
+        if (refused) {
+            this.reply("PARAM_ERROR", {
+                target_system: 255,
+                target_component: 190,
+                param_id: p.id,
+                param_index: index,
+                error: MAV_PARAM_ERROR.VALUE_OUT_OF_RANGE,
+            });
+        } else {
+            p.value = value;
+        }
+        if (!(this.loseEchoAfterError && refused)) {
+            this.sendValue(index);
+        }
+    }
+
+    private onCommandLong(frame: MavlinkFrame<"COMMAND_LONG">): void {
+        if (frame.fields.command === MAV_CMD.PREFLIGHT_STORAGE) {
+            if (!this.armed && frame.fields.param1 === 1) {
+                this.saved++;
+            }
+            this.reply("COMMAND_ACK", {
+                command: MAV_CMD.PREFLIGHT_STORAGE,
+                result: this.armed ? MAV_RESULT.TEMPORARILY_REJECTED : MAV_RESULT.ACCEPTED,
+                target_system: 255,
+                target_component: 190,
+            });
         }
     }
 }

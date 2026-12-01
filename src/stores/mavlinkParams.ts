@@ -148,22 +148,35 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
         return { params: result.params.map((p) => entry(p.id, p.value, p.type)), complete: result.complete };
     }
 
+    /** One setting read over the CLI, or null when this build lacks it or its value is unusable. */
+    async function readCliEntry(id: string, cliName: string): Promise<MavlinkParamEntry | null> {
+        // A setting this build lacks answers null, and is left out as the firmware's own list does.
+        const info = await getSettingInfo(cliName);
+        const text = info ? await getSetting(cliName) : null;
+        if (!info || text === null) {
+            return null;
+        }
+        const value = info.values ? info.values.indexOf(text) : Number(text);
+        // A lookup must name one of its values; a number may be negative.
+        if (!Number.isFinite(value) || (info.values && value < 0)) {
+            return null;
+        }
+        return { ...entry(id, value, null), options: info.values, min: info.min, max: info.max };
+    }
+
     async function loadFromCli(): Promise<{ params: MavlinkParamEntry[]; complete: boolean }> {
         const loaded: MavlinkParamEntry[] = [];
-        for (const [id, cliName] of Object.entries(MAVLINK_PARAM_CLI_NAMES)) {
-            // A setting this build lacks answers null, and is left out as the firmware's own list does.
-            const info = await getSettingInfo(cliName);
-            const text = info ? await getSetting(cliName) : null;
-            if (!info || text === null) {
-                continue;
-            }
-            const value = info.values ? info.values.indexOf(text) : Number(text);
-            // A lookup must name one of its values; a number may be negative.
-            if (!Number.isFinite(value) || (info.values && value < 0)) {
-                continue;
-            }
-            loaded.push({ ...entry(id, value, null), options: info.values, min: info.min, max: info.max });
-        }
+        // One setting at a time: MSP matches a reply to its request by code, and every read uses the same one.
+        await Object.entries(MAVLINK_PARAM_CLI_NAMES).reduce(
+            (previous, [id, cliName]) =>
+                previous.then(async () => {
+                    const read = await readCliEntry(id, cliName);
+                    if (read) {
+                        loaded.push(read);
+                    }
+                }),
+            Promise.resolve(),
+        );
         return { params: loaded, complete: true };
     }
 
@@ -174,7 +187,7 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
         loadingFrom = source;
         loading.value = true;
         try {
-            await Promise.allSettled([...writing]);
+            await Promise.allSettled(writing);
             let result: { params: MavlinkParamEntry[]; complete: boolean } = { params: [], complete: true };
             if (source === "mavlink") {
                 result = await loadFromMavlink();
@@ -225,42 +238,48 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
             return { ok: false, reason: "unavailable" };
         }
         const started = session;
-
-        if (loadedFrom.value === "mavlink") {
-            if (!client) {
-                return { ok: false, reason: "unavailable" };
-            }
-            let result: Awaited<ReturnType<MavlinkParamClient["set"]>>;
-            try {
-                result = await client.set(id, value);
-            } catch (error) {
-                // A value the parameter's type can't hold.
-                if (error instanceof RangeError) {
-                    return { ok: false, reason: "rejected" };
-                }
-                throw error;
-            }
-            if ("param" in result && result.param) {
-                target.value = result.param.value;
-            }
-            if (!result.ok) {
-                return { ok: false, reason: result.reason, error: "error" in result ? result.error : undefined };
-            }
-        } else {
-            const text = target.options ? target.options[value] : String(value);
-            if (text === undefined || !target.cliName) {
-                return { ok: false, reason: "rejected" };
-            }
-            try {
-                await setSetting(target.cliName, text);
-            } catch {
-                return { ok: false, reason: "rejected" };
-            }
-            target.value = value;
-        }
-        if (started === session) {
+        const result =
+            loadedFrom.value === "mavlink" ? await writeOverMavlink(target, value) : await writeOverCli(target, value);
+        if (result.ok && started === session) {
             unsaved.value = true;
         }
+        return result;
+    }
+
+    async function writeOverMavlink(target: MavlinkParamEntry, value: number): Promise<ParamWriteResult> {
+        if (!client) {
+            return { ok: false, reason: "unavailable" };
+        }
+        let result: Awaited<ReturnType<MavlinkParamClient["set"]>>;
+        try {
+            result = await client.set(target.id, value);
+        } catch (error) {
+            // A value the parameter's type can't hold.
+            if (error instanceof RangeError) {
+                return { ok: false, reason: "rejected" };
+            }
+            throw error;
+        }
+        if ("param" in result && result.param) {
+            target.value = result.param.value;
+        }
+        if (!result.ok) {
+            return { ok: false, reason: result.reason, error: "error" in result ? result.error : undefined };
+        }
+        return { ok: true };
+    }
+
+    async function writeOverCli(target: MavlinkParamEntry, value: number): Promise<ParamWriteResult> {
+        const text = target.options ? target.options[value] : String(value);
+        if (text === undefined || !target.cliName) {
+            return { ok: false, reason: "rejected" };
+        }
+        try {
+            await setSetting(target.cliName, text);
+        } catch {
+            return { ok: false, reason: "rejected" };
+        }
+        target.value = value;
         return { ok: true };
     }
 
