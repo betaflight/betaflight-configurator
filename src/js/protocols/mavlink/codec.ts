@@ -20,8 +20,10 @@
  */
 
 import {
+    MAVLINK_FRAME_INFO,
     MAVLINK_MESSAGES,
     type MavlinkFieldDef,
+    type MavlinkFloatFields,
     type MavlinkMessageDef,
     type MavlinkMessagePayloads,
     type MavlinkOptionalFields,
@@ -68,15 +70,26 @@ export class Float32Bits {
 /** A frame of any known message; narrow it by `name`. */
 export type AnyMavlinkFrame = { [N in MavlinkMessageName]: MavlinkFrame<N> }[MavlinkMessageName];
 
-type WithFloatBits<T> = { [K in keyof T]: T[K] extends number ? number | Float32Bits : T[K] };
+/** A float field, or each element of a float array, also takes a Float32Bits. */
+type WithFloatBits<T, F extends PropertyKey> = {
+    [K in keyof T]: K extends F
+        ? T[K] extends readonly number[]
+            ? (number | Float32Bits)[]
+            : number | Float32Bits
+        : T[K];
+};
+
+/** Extensions, which an encoder may leave out (they default to zero). */
+type ExtensionFields<N extends MavlinkMessageName> = Exclude<MavlinkOptionalFields[N], "mavlink_version">;
 
 /**
- * What an encoder needs: every field except extensions and mavlink_version, which default to zero and 3.
- * A float field also takes a Float32Bits.
+ * What an encoder needs: every field except the extensions, which default to zero. HEARTBEAT.mavlink_version
+ * is the protocol's, and always goes out as 3.
  */
 export type MavlinkMessageInput<N extends MavlinkMessageName> = WithFloatBits<
     Omit<MavlinkMessagePayloads[N], MavlinkOptionalFields[N]> &
-        Partial<Pick<MavlinkMessagePayloads[N], Extract<MavlinkOptionalFields[N], keyof MavlinkMessagePayloads[N]>>>
+        Partial<Pick<MavlinkMessagePayloads[N], Extract<ExtensionFields<N>, keyof MavlinkMessagePayloads[N]>>>,
+    MavlinkFloatFields[N]
 >;
 
 export interface MavlinkHeader {
@@ -89,7 +102,7 @@ export interface MavlinkParserStats {
     frames: number;
     /** Candidate frames dropped for a bad checksum. */
     crcErrors: number;
-    /** Candidate frames carrying a message id this table does not define; their checksum can't be checked. */
+    /** Candidate frames carrying a message id the dialect does not define; their checksum can't be checked. */
     unknownIds: number;
 }
 
@@ -231,16 +244,22 @@ function encodePayload<N extends MavlinkMessageName>(name: N, input: MavlinkMess
     const view = new DataView(payload.buffer);
     const values = input as Record<string, unknown>;
     for (const field of def.fields) {
+        // The protocol's own field, as the C packer writes it whatever the caller passes.
+        if (name === "HEARTBEAT" && field.name === "mavlink_version") {
+            payload[field.offset] = MAVLINK_VERSION;
+            continue;
+        }
         let value = values[field.name];
         if (value === undefined) {
-            if (!field.extension && !(name === "HEARTBEAT" && field.name === "mavlink_version")) {
+            if (!field.extension) {
                 throw new TypeError(`${name}.${field.name} is required`);
             }
-            value = field.name === "mavlink_version" ? MAVLINK_VERSION : 0;
+            value = 0;
         }
         if (field.type === "char" && field.arrayLength) {
-            // A string that fills the field has no terminator, as in the C library.
-            payload.set(textEncoder.encode(String(value)).subarray(0, field.arrayLength), field.offset);
+            // A string that fills the field has no terminator, as in the C library. A longer one is cut
+            // after its last whole character.
+            textEncoder.encodeInto(String(value), payload.subarray(field.offset, field.offset + field.arrayLength));
         } else if (field.arrayLength) {
             const items = value as ArrayLike<unknown>;
             for (let i = 0; i < Math.min(items.length, field.arrayLength); i++) {
@@ -260,6 +279,16 @@ export function encodeFrame<N extends MavlinkMessageName>(
     header: MavlinkHeader,
 ): Uint8Array {
     const def: MavlinkMessageDef = MAVLINK_MESSAGES[name];
+    for (const [key, value] of [
+        ["sysid", header.sysid],
+        ["compid", header.compid],
+        ["seq", header.seq],
+    ] as const) {
+        // The 8-bit header has no room for more; MAVLink's 32-bit ids are not supported.
+        if (!Number.isInteger(value) || value < 0 || value > 0xff) {
+            throw new RangeError(`${key} ${value} does not fit a MAVLink header`);
+        }
+    }
     const payload = encodePayload(name, input);
     let length = payload.length;
     while (length > 1 && payload[length - 1] === 0) {
@@ -311,7 +340,9 @@ export class MavlinkParser {
                 pos++;
                 continue;
             }
-            frames.push(result.frame);
+            if (result.frame) {
+                frames.push(result.frame);
+            }
             pos += result.length;
         }
         this.buffer = joined.slice(pos);
@@ -322,35 +353,57 @@ export class MavlinkParser {
         this.buffer = new Uint8Array(0);
     }
 
+    /**
+     * Reads the frame at pos. A frame of a dialect message this codec does not decode is checked and
+     * skipped whole (frame null), so its payload is never scanned for start bytes.
+     */
     private parseAt(
         bytes: Uint8Array,
         pos: number,
-    ): "incomplete" | "invalid" | { frame: AnyMavlinkFrame; length: number } {
+    ): "incomplete" | "invalid" | { frame: AnyMavlinkFrame | null; length: number } {
         const v2 = bytes[pos] === MAVLINK_STX_V2;
         const headerLength = v2 ? HEADER_V2 : HEADER_V1;
         if (bytes.length - pos < headerLength) {
             return "incomplete";
         }
         const payloadLength = bytes[pos + 1];
-        const signed = v2 && (bytes[pos + 2] & INCOMPAT_FLAG_SIGNED) !== 0;
+        // A receiver must drop a frame with an incompatibility flag it doesn't implement (its layout may
+        // differ). Only signing is implemented, and its signature is not verified.
+        const incompatFlags = v2 ? bytes[pos + 2] : 0;
+        if ((incompatFlags & ~INCOMPAT_FLAG_SIGNED) !== 0) {
+            return "invalid";
+        }
+        const signed = (incompatFlags & INCOMPAT_FLAG_SIGNED) !== 0;
+
+        // Checked from the header alone, so noise that looks like a long frame doesn't hold back the
+        // frames behind it.
+        const msgid = v2 ? bytes[pos + 7] | (bytes[pos + 8] << 8) | (bytes[pos + 9] << 16) : bytes[pos + 5];
+        const info = MAVLINK_FRAME_INFO.get(msgid);
+        if (!info) {
+            this.stats.unknownIds++;
+            return "invalid";
+        }
+        const [crcExtra, minLength] = info;
+        // MAVLink 1 has no truncation and no extensions: its payload is the base length exactly.
+        if (!v2 && payloadLength !== minLength) {
+            return "invalid";
+        }
+
         const length = headerLength + payloadLength + CHECKSUM_LENGTH + (signed ? SIGNATURE_LENGTH : 0);
         if (bytes.length - pos < length) {
             return "incomplete";
         }
-
-        const msgid = v2 ? bytes[pos + 7] | (bytes[pos + 8] << 8) | (bytes[pos + 9] << 16) : bytes[pos + 5];
-        const known = BY_ID.get(msgid);
-        if (!known) {
-            this.stats.unknownIds++;
-            return "invalid";
-        }
         const payloadEnd = pos + headerLength + payloadLength;
-        const crc = frameChecksum(bytes, pos + 1, payloadEnd, known.def.crcExtra);
+        const crc = frameChecksum(bytes, pos + 1, payloadEnd, crcExtra);
         if (crc !== (bytes[payloadEnd] | (bytes[payloadEnd + 1] << 8))) {
             this.stats.crcErrors++;
             return "invalid";
         }
 
+        const known = BY_ID.get(msgid);
+        if (!known) {
+            return { frame: null, length };
+        }
         this.stats.frames++;
         const seqOffset = v2 ? 4 : 2;
         const payload = extendPayload(known.name, bytes.subarray(pos + headerLength, payloadEnd));
