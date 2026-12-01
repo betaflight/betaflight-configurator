@@ -21,7 +21,7 @@
 
 import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { hexStringToUint8Array, uint8ArrayToHexString } from "../utils/bytes";
-import { registerListeners } from "./capacitorListeners";
+import { registerListeners, removeListeners } from "./capacitorListeners";
 import type { SerialConnectOptions } from "../serial";
 
 /**
@@ -153,7 +153,7 @@ class CapacitorSerial extends EventTarget {
      * connect() awaits it, so a transport that cannot hear the device never reports a
      * connection. Null when the plugin is missing.
      */
-    _listening: Promise<void> | null;
+    _listening: Promise<PluginListenerHandle[]> | null;
 
     constructor(options: CapacitorSerialOptions = {}) {
         super();
@@ -430,6 +430,13 @@ class CapacitorSerial extends EventTarget {
         this.currentDevice = null;
         this.bytesSent = 0;
         this.bytesReceived = 0;
+    }
+
+    /** Removes this instance's native listeners, for an owner that is done with it. */
+    async dispose(): Promise<void> {
+        if (this._listening) {
+            await removeListeners(this._listening);
+        }
     }
 
     async disconnect(): Promise<boolean> {

@@ -52,6 +52,15 @@ export interface MavlinkLinkOptions {
  * While open it sends a GCS heartbeat (MAV_TYPE_GCS, MAV_AUTOPILOT_INVALID), which is how the firmware
  * tracks a ground station. With a GCS-loss failsafe configured, stopping it in flight triggers that failsafe.
  */
+/** Each connect makes its own transport; once the link is done with one, it releases its native listeners. */
+async function release(transport: SerialProtocol): Promise<void> {
+    try {
+        await transport.dispose?.();
+    } catch (error) {
+        console.warn(`${logHead} Failed to release a transport:`, error);
+    }
+}
+
 export class MavlinkLink extends EventTarget {
     readonly sysid: number;
     readonly compid: number;
@@ -90,8 +99,10 @@ export class MavlinkLink extends EventTarget {
     };
 
     private readonly onDisconnect = (): void => {
-        if (this.transport) {
+        const transport = this.transport;
+        if (transport) {
             this.teardown();
+            void release(transport);
             this.dispatchEvent(new Event("close"));
         }
     };
@@ -144,6 +155,7 @@ export class MavlinkLink extends EventTarget {
             await close();
             // An adapter that settles after the deadline may still open the port; close it then too.
             void adapter.then((result) => result !== false && close());
+            void release(transport);
             return false;
         }
 
@@ -171,6 +183,7 @@ export class MavlinkLink extends EventTarget {
         } catch (error) {
             console.error(`${logHead} Error closing the link:`, error);
         }
+        await release(transport);
     }
 
     private teardown(): void {
