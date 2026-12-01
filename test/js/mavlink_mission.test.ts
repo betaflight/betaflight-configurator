@@ -1,3 +1,24 @@
+/*
+ * This file is part of Betaflight.
+ *
+ * Betaflight is free software. You can redistribute this software
+ * and/or modify this software under the terms of the GNU General
+ * Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * Betaflight is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public
+ * License along with this software.
+ *
+ * If not, see <http://www.gnu.org/licenses/>.
+ */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
@@ -285,6 +306,24 @@ describe("MavlinkMissionClient", () => {
         expect(await clear).toBeNull();
         await vi.advanceTimersByTimeAsync(10_000);
         expect(vehicle.received.map((f) => f.name)).toEqual(["MISSION_REQUEST_LIST"]);
+    });
+
+    it("ends a download at once when it is disposed between its steps", async () => {
+        vehicle.mission = [...plan];
+        const parser = new MavlinkParser();
+        vehicle.deliver = (bytes) =>
+            parser.push(bytes).forEach((frame) => {
+                client.handleFrame(frame);
+                // Disposed after the count arrives, before the download asks for the first item.
+                if (frame.name === "MISSION_COUNT") {
+                    client.dispose();
+                }
+            });
+        let settled = false;
+        const pending = client.download().then((result) => ((settled = true), result));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(settled).toBe(true);
+        expect((await pending).items).toBeNull();
     });
 
     it("gives up on a vehicle that stops answering", async () => {

@@ -232,6 +232,10 @@ export class MavlinkMissionClient {
         sendRequest: () => Promise<boolean>,
         match: (frame: AnyMavlinkFrame) => T | undefined,
     ): Promise<T | null> {
+        // A request made after dispose(), such as the next step of a transfer it ended, is unanswered.
+        if (this.disposed) {
+            return Promise.resolve(null);
+        }
         return new Promise((resolve) => {
             let attempt = 0;
             let timer: ReturnType<typeof setTimeout>;
