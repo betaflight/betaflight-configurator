@@ -142,6 +142,43 @@ describe("useServosSave", () => {
             expect(fcStore.servoConfig[0].indexOfChannelToForward).toBe(255);
         });
 
+        it("doesn't restore over a newer preview when an older one fails", async () => {
+            const fcStore = useFlightControllerStore();
+            fcStore.servoConfig = [
+                {
+                    min: 1000,
+                    max: 2000,
+                    middle: 1500,
+                    rate: 100,
+                    indexOfChannelToForward: 255,
+                    reversedInputSources: 0,
+                },
+            ];
+            let forward = 2;
+            marshal.mockImplementation(() => {
+                fcStore.servoConfig[0].indexOfChannelToForward = forward;
+            });
+            let rejectFirst!: (error: Error) => void;
+            vi.mocked(mspHelper.sendServoConfigurations)
+                .mockImplementationOnce(
+                    () =>
+                        new Promise<void>((_, reject) => {
+                            rejectFirst = reject;
+                        }),
+                )
+                .mockResolvedValueOnce(undefined);
+            vi.spyOn(console, "error").mockImplementation(() => {});
+
+            const { updateServos } = useServosSave(marshal, markClean);
+            updateServos();
+            forward = 3;
+            updateServos();
+            rejectFirst(new Error("MSP timeout"));
+            await flushPromises();
+
+            expect(fcStore.servoConfig[0].indexOfChannelToForward).toBe(3);
+        });
+
         it("stays quiet when the send is cancelled by a queue clear", async () => {
             vi.mocked(mspHelper.sendServoConfigurations).mockRejectedValue(new MspCancelledError());
             const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});

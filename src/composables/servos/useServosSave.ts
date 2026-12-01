@@ -39,15 +39,20 @@ export function useServosSave(marshalServoConfigs: () => void, markClean: () => 
     // sendServoConfigurations is error-aware/async; this is fire-and-forget preview, so
     // ignore a benign queue-clear cancellation on tab switch but still log genuine failures.
     // On failure the store's forwarding is put back, because the output layout reads it and the
-    // FC never took the new values; the tab's edits stay as they are.
+    // FC never took the new values; the tab's edits stay as they are. A later preview or save
+    // owns the store once it has marshalled, so an older failure must not restore over it.
+    let storeWrites = 0;
     const updateServos = () => {
         const servoConfig = useFlightControllerStore().servoConfig ?? [];
         const acceptedForwarding = servoConfig.map((cfg) => cfg.indexOfChannelToForward);
         marshalServoConfigs();
+        const write = ++storeWrites;
         mspHelper.sendServoConfigurations().catch((error) => {
-            acceptedForwarding.forEach((value, i) => {
-                servoConfig[i].indexOfChannelToForward = value;
-            });
+            if (write === storeWrites) {
+                acceptedForwarding.forEach((value, i) => {
+                    servoConfig[i].indexOfChannelToForward = value;
+                });
+            }
             if (!isMspCancelled(error)) {
                 console.error("Failed to update servo configuration", error);
             }
@@ -61,6 +66,7 @@ export function useServosSave(marshalServoConfigs: () => void, markClean: () => 
     const saveServoConfig = (mixerRules: ServoRule[] | null = null) =>
         runSave(async () => {
             marshalServoConfigs();
+            storeWrites++;
             await mspHelper.sendServoConfigurations();
             if (mixerRules) {
                 useFlightControllerStore().servoRules = mixerRules;
