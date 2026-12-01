@@ -1,0 +1,249 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+
+const msp = vi.hoisted(() => ({
+    settings: new Map<string, { text: string; values: string[] | null; min: number | null; max: number | null }>(),
+    setSetting: vi.fn(),
+    promise: vi.fn(),
+}));
+
+vi.mock("../../src/composables/useMspSetting", () => ({
+    getSetting: vi.fn(async (name: string) => msp.settings.get(name)?.text ?? null),
+    getSettingInfo: vi.fn(async (name: string) => {
+        const s = msp.settings.get(name);
+        return s ? { type: "uint8", values: s.values, min: s.min, max: s.max } : null;
+    }),
+    setSetting: msp.setSetting,
+}));
+vi.mock("../../src/js/msp", () => ({ default: { promise: msp.promise } }));
+vi.mock("../../src/js/msp/MSPCodes", () => ({ default: { MSP_EEPROM_WRITE: 250 } }));
+vi.mock("../../src/js/device_handler", () => ({ default: { devicePicker: { selectedDevice: null } } }));
+
+import type { SerialProtocol } from "../../src/js/serial";
+import { encodeFrame } from "../../src/js/protocols/mavlink/codec";
+import {
+    MAV_PARAM_ERROR,
+    MAV_PARAM_TYPE,
+    MAV_PROTOCOL_CAPABILITY,
+    MAV_RESULT,
+} from "../../src/js/protocols/mavlink/definitions";
+import { encodeParamValue } from "../../src/js/protocols/mavlink/params";
+import { useConnectionStore } from "../../src/stores/connection";
+import { useMavlinkStore } from "../../src/stores/mavlink";
+import { useMavlinkParamsStore } from "../../src/stores/mavlinkParams";
+import { FakeTransport, FakeVehicle, vehicleFrame, vehicleHeartbeat } from "./mavlinkFakes";
+
+const VEHICLE_PARAMS = [
+    { id: "AP_MAX_VEL", type: MAV_PARAM_TYPE.UINT16, value: 500, min: 1, max: 3000 },
+    { id: "AP_LAND_RATE", type: MAV_PARAM_TYPE.INT16, value: -300, min: -1000, max: 0 },
+    { id: "SR_EXT_STAT", type: MAV_PARAM_TYPE.UINT8, value: 1, min: 0, max: 50 },
+];
+
+function autopilotVersion(capabilities: number): Uint8Array {
+    return vehicleFrame("AUTOPILOT_VERSION", {
+        capabilities: BigInt(capabilities),
+        uid: 0n,
+        flight_sw_version: 0,
+        middleware_sw_version: 0,
+        os_sw_version: 0,
+        board_version: 0,
+        vendor_id: 0,
+        product_id: 0,
+        flight_custom_version: [],
+        middleware_custom_version: [],
+        os_custom_version: [],
+    });
+}
+
+describe("useMavlinkParamsStore", () => {
+    let transport: FakeTransport;
+    let vehicle: FakeVehicle;
+    let store: ReturnType<typeof useMavlinkParamsStore>;
+    let mavlink: ReturnType<typeof useMavlinkStore>;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        setActivePinia(createPinia());
+        msp.settings.clear();
+        msp.setSetting.mockReset().mockImplementation(async (_n: string, v: string) => v);
+        msp.promise.mockReset().mockResolvedValue({ unsupported: 0 });
+
+        transport = new FakeTransport();
+        vehicle = new FakeVehicle(VEHICLE_PARAMS.map((p) => ({ ...p })));
+        vehicle.deliver = (bytes) => transport.receive(bytes);
+        transport.send.mockImplementation(async (data: Uint8Array) => {
+            vehicle.accept(data);
+            return { bytesSent: data.length };
+        });
+
+        mavlink = useMavlinkStore();
+        mavlink.setLinkOptions({
+            heartbeatIntervalMs: 0,
+            createTransport: () => transport as unknown as SerialProtocol,
+        });
+        store = useMavlinkParamsStore();
+    });
+
+    afterEach(async () => {
+        await mavlink.disconnect();
+        vi.useRealTimers();
+    });
+
+    async function connectVehicle(capabilities: number = MAV_PROTOCOL_CAPABILITY.PARAM_ENCODE_BYTEWISE) {
+        await mavlink.connect("tcp://127.0.0.1:5762");
+        transport.receive(vehicleHeartbeat());
+        transport.receive(autopilotVersion(capabilities));
+        await vi.advanceTimersByTimeAsync(0);
+    }
+
+    describe("over MAVLink", () => {
+        beforeEach(() => connectVehicle());
+
+        it("lists the vehicle's parameters with the CLI names behind them", async () => {
+            expect(store.backend).toBe("mavlink");
+            await store.load();
+            expect(store.loadedFrom).toBe("mavlink");
+            expect(store.complete).toBe(true);
+            expect(store.params.map((p) => [p.id, p.value, p.type, p.cliName])).toEqual([
+                ["AP_MAX_VEL", 500, MAV_PARAM_TYPE.UINT16, "ap_max_velocity"],
+                ["AP_LAND_RATE", -300, MAV_PARAM_TYPE.INT16, "ap_landing_descent_rate"],
+                ["SR_EXT_STAT", 1, MAV_PARAM_TYPE.UINT8, "mavlink_ext_status_rate"],
+            ]);
+        });
+
+        it("sets a value, marks it unsaved, and saves it", async () => {
+            await store.load();
+            expect(await store.set("AP_LAND_RATE", -500)).toEqual({ ok: true });
+            expect(store.params.find((p) => p.id === "AP_LAND_RATE")?.value).toBe(-500);
+            expect(vehicle.params[1].value).toBe(-500);
+            expect(store.unsaved).toBe(true);
+
+            expect(await store.save()).toEqual({ ok: true });
+            expect(vehicle.saved).toBe(1);
+            expect(store.unsaved).toBe(false);
+        });
+
+        it("keeps the vehicle's value when it refuses one", async () => {
+            await store.load();
+            expect(await store.set("AP_MAX_VEL", 9000)).toEqual({
+                ok: false,
+                reason: "rejected",
+                error: MAV_PARAM_ERROR.VALUE_OUT_OF_RANGE,
+            });
+            expect(store.params.find((p) => p.id === "AP_MAX_VEL")?.value).toBe(500);
+            expect(store.unsaved).toBe(false);
+        });
+
+        it("reports a save refused while armed and stays unsaved", async () => {
+            await store.load();
+            await store.set("SR_EXT_STAT", 4);
+            vehicle.armed = true;
+            expect(await store.save()).toEqual({
+                ok: false,
+                reason: "rejected",
+                error: MAV_RESULT.TEMPORARILY_REJECTED,
+            });
+            expect(store.unsaved).toBe(true);
+        });
+
+        it("follows a value another ground station changes", async () => {
+            await store.load();
+            transport.receive(
+                encodeFrame(
+                    "PARAM_VALUE",
+                    {
+                        param_id: "SR_EXT_STAT",
+                        param_value: encodeParamValue(MAV_PARAM_TYPE.UINT8, 7),
+                        param_type: MAV_PARAM_TYPE.UINT8,
+                        param_count: 3,
+                        param_index: 2,
+                    },
+                    { sysid: 1, compid: 1, seq: 99 },
+                ),
+            );
+            expect(store.params.find((p) => p.id === "SR_EXT_STAT")?.value).toBe(7);
+        });
+
+        it("refuses writes once the backend has changed under the loaded list", async () => {
+            await store.load();
+            useConnectionStore().connectionValid = true;
+            await vi.advanceTimersByTimeAsync(3000);
+            expect(store.backend).toBe("cli");
+            expect(await store.set("SR_EXT_STAT", 2)).toEqual({ ok: false, reason: "unavailable" });
+        });
+    });
+
+    it("uses the CLI when the firmware does not offer the parameter protocol", async () => {
+        await connectVehicle(MAV_PROTOCOL_CAPABILITY.MAVLINK2);
+        expect(store.backend).toBeNull();
+        useConnectionStore().connectionValid = true;
+        expect(store.backend).toBe("cli");
+    });
+
+    describe("over the CLI", () => {
+        beforeEach(() => {
+            useConnectionStore().connectionValid = true;
+            msp.settings.set("mavlink_ext_status_rate", { text: "2", values: null, min: 0, max: 50 });
+            msp.settings.set("ap_yaw_mode", {
+                text: "FIXED",
+                values: ["CUSTOM", "FIXED", "HEADING"],
+                min: null,
+                max: null,
+            });
+        });
+
+        it("lists only the settings this build has, lookups as indices", async () => {
+            await store.load();
+            expect(store.loadedFrom).toBe("cli");
+            expect(store.params).toEqual([
+                {
+                    id: "AP_YAW_MODE",
+                    value: 1,
+                    type: null,
+                    cliName: "ap_yaw_mode",
+                    options: ["CUSTOM", "FIXED", "HEADING"],
+                    min: null,
+                    max: null,
+                },
+                {
+                    id: "SR_EXT_STAT",
+                    value: 2,
+                    type: null,
+                    cliName: "mavlink_ext_status_rate",
+                    options: null,
+                    min: 0,
+                    max: 50,
+                },
+            ]);
+        });
+
+        it("writes lookups by name and numbers as text, then saves to EEPROM", async () => {
+            await store.load();
+            expect(await store.set("AP_YAW_MODE", 2)).toEqual({ ok: true });
+            expect(msp.setSetting).toHaveBeenLastCalledWith("ap_yaw_mode", "HEADING");
+            expect(await store.set("SR_EXT_STAT", 5)).toEqual({ ok: true });
+            expect(msp.setSetting).toHaveBeenLastCalledWith("mavlink_ext_status_rate", "5");
+            expect(store.unsaved).toBe(true);
+
+            expect(await store.save()).toEqual({ ok: true });
+            expect(msp.promise).toHaveBeenCalledWith(250);
+            expect(store.unsaved).toBe(false);
+        });
+
+        it("reports a value the firmware refuses, and a lookup index with no name", async () => {
+            await store.load();
+            msp.setSetting.mockRejectedValueOnce(new Error("refused"));
+            expect(await store.set("SR_EXT_STAT", 99)).toEqual({ ok: false, reason: "rejected" });
+            expect(store.params.find((p) => p.id === "SR_EXT_STAT")?.value).toBe(2);
+            expect(await store.set("AP_YAW_MODE", 7)).toEqual({ ok: false, reason: "rejected" });
+            expect(store.unsaved).toBe(false);
+        });
+    });
+
+    it("has nothing to list with no connection", async () => {
+        await store.load();
+        expect(store.backend).toBeNull();
+        expect(store.params).toEqual([]);
+        expect(await store.save()).toEqual({ ok: false, reason: "unavailable" });
+    });
+});

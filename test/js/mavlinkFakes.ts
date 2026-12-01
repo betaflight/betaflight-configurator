@@ -1,7 +1,21 @@
 import { vi } from "vitest";
 
-import { encodeFrame, type MavlinkMessageInput, type MavlinkMessageName } from "../../src/js/protocols/mavlink/codec";
-import { MAV_AUTOPILOT, MAV_STATE, MAV_TYPE } from "../../src/js/protocols/mavlink/definitions";
+import {
+    encodeFrame,
+    MavlinkParser,
+    type AnyMavlinkFrame,
+    type MavlinkMessageInput,
+    type MavlinkMessageName,
+} from "../../src/js/protocols/mavlink/codec";
+import {
+    MAV_AUTOPILOT,
+    MAV_CMD,
+    MAV_PARAM_ERROR,
+    MAV_RESULT,
+    MAV_STATE,
+    MAV_TYPE,
+} from "../../src/js/protocols/mavlink/definitions";
+import { decodeParamValue, encodeParamValue } from "../../src/js/protocols/mavlink/params";
 
 /** A transport double that behaves like the real ones: "connect" with detail false on failure, "receive" chunks. */
 export class FakeTransport extends EventTarget {
@@ -75,4 +89,130 @@ export function vehicleHeartbeat(
         { type: MAV_TYPE.QUADROTOR, autopilot, base_mode: 0x51, custom_mode: 7, system_status: MAV_STATE.STANDBY },
         header,
     );
+}
+
+export interface VehicleParam {
+    id: string;
+    type: number;
+    value: number;
+    min: number;
+    max: number;
+}
+
+/**
+ * Answers like the firmware's telemetry/mavlink_param.c: PARAM_VALUE for list and read, PARAM_ERROR then
+ * PARAM_VALUE for a refused set, and PREFLIGHT_STORAGE refused while armed. Every frame crosses the wire
+ * codec in both directions.
+ */
+export class FakeVehicle {
+    armed = false;
+    saved = 0;
+    /** Indices whose PARAM_VALUE is lost the first time the list streams. */
+    dropOnList = new Set<number>();
+    /** Requests the vehicle never answers, by message name, counted down per request. */
+    ignore: Partial<Record<MavlinkMessageName, number>> = {};
+    received: AnyMavlinkFrame[] = [];
+    private readonly fromGcs = new MavlinkParser();
+    private seq = 0;
+    /** Where the vehicle's replies go, as wire bytes. */
+    deliver: (bytes: Uint8Array) => void = () => undefined;
+
+    constructor(readonly params: VehicleParam[]) {}
+
+    /** A sender for a MavlinkParamClient used without a link. */
+    readonly sender = {
+        send: async <N extends MavlinkMessageName>(name: N, input: MavlinkMessageInput<N>): Promise<boolean> => {
+            this.accept(encodeFrame(name, input, { sysid: 255, compid: 190, seq: 0 }));
+            return true;
+        },
+    };
+
+    /** Takes bytes the ground station sent. */
+    accept(bytes: Uint8Array): void {
+        for (const frame of this.fromGcs.push(bytes)) {
+            this.received.push(frame);
+            if ((this.ignore[frame.name] ?? 0) > 0) {
+                this.ignore[frame.name]!--;
+                continue;
+            }
+            queueMicrotask(() => this.handle(frame));
+        }
+    }
+
+    private reply<N extends MavlinkMessageName>(name: N, input: MavlinkMessageInput<N>): void {
+        this.deliver(encodeFrame(name, input, { sysid: 1, compid: 1, seq: this.seq++ }));
+    }
+
+    private sendValue(index: number): void {
+        const p = this.params[index];
+        this.reply("PARAM_VALUE", {
+            param_id: p.id,
+            param_value: encodeParamValue(p.type, p.value),
+            param_type: p.type,
+            param_count: this.params.length,
+            param_index: index,
+        });
+    }
+
+    private handle(frame: AnyMavlinkFrame): void {
+        switch (frame.name) {
+            case "PARAM_REQUEST_LIST":
+                this.params.forEach((_, i) => {
+                    if (!this.dropOnList.delete(i)) {
+                        this.sendValue(i);
+                    }
+                });
+                return;
+            case "PARAM_REQUEST_READ": {
+                const { param_index: index, param_id: id } = frame.fields;
+                const found =
+                    index >= 0 ? (index < this.params.length ? index : -1) : this.params.findIndex((p) => p.id === id);
+                if (found < 0) {
+                    this.reply("PARAM_ERROR", {
+                        target_system: 255,
+                        target_component: 190,
+                        param_id: id,
+                        param_index: index,
+                        error: MAV_PARAM_ERROR.DOES_NOT_EXIST,
+                    });
+                } else {
+                    this.sendValue(found);
+                }
+                return;
+            }
+            case "PARAM_SET": {
+                const index = this.params.findIndex((p) => p.id === frame.fields.param_id);
+                const p = this.params[index];
+                const bits = new DataView(frame.payload.buffer).getUint32(0, true);
+                const value = decodeParamValue(frame.fields.param_type, bits);
+                if (value < p.min || value > p.max) {
+                    this.reply("PARAM_ERROR", {
+                        target_system: 255,
+                        target_component: 190,
+                        param_id: p.id,
+                        param_index: index,
+                        error: MAV_PARAM_ERROR.VALUE_OUT_OF_RANGE,
+                    });
+                } else {
+                    p.value = value;
+                }
+                this.sendValue(index);
+                return;
+            }
+            case "COMMAND_LONG":
+                if (frame.fields.command === MAV_CMD.PREFLIGHT_STORAGE) {
+                    if (!this.armed && frame.fields.param1 === 1) {
+                        this.saved++;
+                    }
+                    this.reply("COMMAND_ACK", {
+                        command: MAV_CMD.PREFLIGHT_STORAGE,
+                        result: this.armed ? MAV_RESULT.TEMPORARILY_REJECTED : MAV_RESULT.ACCEPTED,
+                        target_system: 255,
+                        target_component: 190,
+                    });
+                }
+                return;
+            default:
+        }
+    }
 }
