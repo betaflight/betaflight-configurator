@@ -104,8 +104,12 @@ export function decodeParamValue(type: number, bits: number): number {
             return (bits << 16) >> 16;
         case MAV_PARAM_TYPE.UINT32:
             return bits >>> 0;
-        case MAV_PARAM_TYPE.INT32:
-            return bits | 0;
+        case MAV_PARAM_TYPE.INT32: {
+            // The same 32 bits read as signed.
+            const view = new DataView(new ArrayBuffer(4));
+            view.setUint32(0, bits >>> 0, true);
+            return view.getInt32(0, true);
+        }
         case MAV_PARAM_TYPE.REAL32: {
             const view = new DataView(new ArrayBuffer(4));
             view.setUint32(0, bits >>> 0, true);
@@ -114,6 +118,14 @@ export function decodeParamValue(type: number, bits: number): number {
         default:
             throw new RangeError(`Unsupported parameter type ${type}`);
     }
+}
+
+/** Bits in an integer parameter type. */
+function integerWidth(type: number): number {
+    if (type === MAV_PARAM_TYPE.UINT8 || type === MAV_PARAM_TYPE.INT8) {
+        return 8;
+    }
+    return type <= MAV_PARAM_TYPE.INT16 ? 16 : 32;
 }
 
 /**
@@ -134,8 +146,7 @@ export function encodeParamValue(type: number, value: number): Float32Bits {
         throw new RangeError(`${value} is out of range for parameter type ${type}`);
     }
     // Two's complement in the low bytes, upper bytes zero, as the firmware's union encoding produces.
-    const width =
-        type === MAV_PARAM_TYPE.UINT8 || type === MAV_PARAM_TYPE.INT8 ? 8 : type <= MAV_PARAM_TYPE.INT16 ? 16 : 32;
+    const width = integerWidth(type);
     const bits = width === 32 ? value >>> 0 : value & ((1 << width) - 1);
     return new Float32Bits(bits);
 }
@@ -183,7 +194,7 @@ export class MavlinkParamClient {
             const param = paramFromFrame(frame);
             this.params.set(param.id, param);
         }
-        for (const waiter of [...this.waiters]) {
+        for (const waiter of this.waiters) {
             waiter(frame);
         }
     }
@@ -360,7 +371,7 @@ export class MavlinkParamClient {
     /** Ends every pending request as unanswered and sends nothing more. */
     dispose(): void {
         this.disposed = true;
-        for (const cancel of [...this.cancellers]) {
+        for (const cancel of this.cancellers) {
             cancel();
         }
         this.waiters.clear();
