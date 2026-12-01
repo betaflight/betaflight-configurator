@@ -1,5 +1,5 @@
 <template>
-    <UiBox :title="$t('mavlinkControlTitle')" :help="$t('mavlinkControlHelp')">
+    <UiBox type="neutral" :title="$t('mavlinkControlTitle')" :help="$t('mavlinkControlHelp')">
         <p v-if="!mavlink.vehicle" class="text-sm text-muted">{{ $t("mavlinkNotConnected") }}</p>
         <template v-else>
             <SettingRow :label="$t('mavlinkFlightMode')">
@@ -46,9 +46,9 @@
                 </UButton>
             </div>
 
-            <p v-if="outcome" :class="['text-sm', outcome.ok ? 'text-muted' : 'text-error']" role="status">
+            <output v-if="outcome" :class="['block text-sm', outcome.ok ? 'text-muted' : 'text-error']">
                 {{ outcome.text }}
-            </p>
+            </output>
         </template>
 
         <Dialog :model-value="confirming !== null" :title="confirmTitle" @update:model-value="cancel()">
