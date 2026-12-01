@@ -1,5 +1,5 @@
 <template>
-    <UiBox :title="$t('mavlinkTelemetryTitle')">
+    <UiBox type="neutral" :title="$t('mavlinkTelemetryTitle')">
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             <dt>{{ $t("mavlinkAttitude") }}</dt>
             <dd data-testid="mavlink-attitude">
@@ -44,9 +44,15 @@
             </dd>
         </dl>
 
-        <UiBox :title="$t('mavlinkRatesTitle')" :help="$t('mavlinkRatesHelp')" collapsible>
+        <UiBox type="neutral" :title="$t('mavlinkRatesTitle')" :help="$t('mavlinkRatesHelp')" collapsible>
             <p v-if="rates.length === 0" class="text-sm text-muted">{{ $t("mavlinkNoData") }}</p>
             <table v-else class="text-sm w-full">
+                <thead>
+                    <tr class="text-muted">
+                        <th scope="col" class="font-normal text-left pr-4">{{ $t("mavlinkRatesMessage") }}</th>
+                        <th scope="col" class="font-normal text-right">{{ $t("mavlinkRatesRate") }}</th>
+                    </tr>
+                </thead>
                 <tbody>
                     <tr v-for="[name, rate] in rates" :key="name">
                         <td class="font-mono pr-4">{{ name }}</td>
@@ -56,7 +62,7 @@
             </table>
         </UiBox>
 
-        <UiBox :title="$t('mavlinkStatusTextTitle')" collapsible>
+        <UiBox type="neutral" :title="$t('mavlinkStatusTextTitle')" collapsible>
             <p v-if="telemetry.statusTexts.length === 0" class="text-sm text-muted">{{ $t("mavlinkNoData") }}</p>
             <ul v-else class="text-sm font-mono" aria-live="polite">
                 <li v-for="entry in telemetry.statusTexts" :key="entry.at + entry.text">

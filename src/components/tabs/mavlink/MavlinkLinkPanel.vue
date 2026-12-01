@@ -1,5 +1,5 @@
 <template>
-    <UiBox :title="$t('mavlinkLinkTitle')" :help="$t('mavlinkLinkHelp')">
+    <UiBox type="neutral" :title="$t('mavlinkLinkTitle')" :help="$t('mavlinkLinkHelp')">
         <SettingRow :label="$t('mavlinkTarget')" :help="$t('mavlinkTargetHelp')">
             <div class="flex gap-2 items-center">
                 <UInput
@@ -36,13 +36,17 @@
             />
         </SettingRow>
 
-        <p v-if="!targetSupported && target.trim() !== ''" class="text-sm text-warning">
-            {{ $t("mavlinkTcpUnsupported") }}
-        </p>
+        <UiBox v-if="!targetSupported && target.trim() !== ''" highlight>
+            <p class="text-sm">
+                {{ $t("mavlinkTcpUnsupported") }}
+            </p>
+        </UiBox>
         <p v-if="error" class="text-sm text-error" role="alert">{{ $t("mavlinkConnectFailed", { target: error }) }}</p>
-        <p v-if="connected && failsafeState === 'on'" class="text-sm text-warning" role="note">
-            {{ $t("mavlinkGcsFailsafeWarning") }}
-        </p>
+        <UiBox v-if="connected && failsafeState === 'on'" role="note" highlight>
+            <p class="text-sm">
+                {{ $t("mavlinkGcsFailsafeWarning") }}
+            </p>
+        </UiBox>
 
         <div class="flex justify-end">
             <UButton

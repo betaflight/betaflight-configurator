@@ -9636,6 +9636,12 @@
     "mavlinkRateHz": {
         "message": "{{rate}} Hz"
     },
+    "mavlinkRatesMessage": {
+        "message": "Message"
+    },
+    "mavlinkRatesRate": {
+        "message": "Rate"
+    },
     "mavlinkStatusTextTitle": {
         "message": "Messages from the flight controller"
     },
