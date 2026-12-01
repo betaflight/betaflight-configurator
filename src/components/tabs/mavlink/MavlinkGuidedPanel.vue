@@ -165,14 +165,23 @@ const telemetry = useMavlinkTelemetryStore();
 const mission = useMavlinkMissionStore();
 const { busy, outcome, run } = useMavlinkCommandOutcome();
 
+/** A number field's value. A cleared field emits undefined; it is kept as null, "no value". */
+function numberField(initial: number | null) {
+    const value = ref<number | null>(initial);
+    return computed<number | null, number | null | undefined>({
+        get: () => value.value,
+        set: (next) => (value.value = next ?? null),
+    });
+}
+
 /** Metres above home; null keeps the current altitude for Go to and Orbit. */
-const altitude = ref<number | null>(10);
+const altitude = numberField(10);
 /** m/s; null uses the vehicle's default. */
-const speed = ref<number | null>(null);
-const radius = ref<number | null>(10);
+const speed = numberField(null);
+const radius = numberField(10);
 /** The target, picked on the map or typed in (degrees). */
-const targetLat = ref<number | null>(null);
-const targetLon = ref<number | null>(null);
+const targetLat = numberField(null);
+const targetLon = numberField(null);
 const target = computed(() =>
     targetLat.value === null || targetLon.value === null ? null : { lat: targetLat.value, lon: targetLon.value },
 );

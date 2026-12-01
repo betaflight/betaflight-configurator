@@ -28,8 +28,9 @@ import { useMavlinkStore } from "../stores/mavlink";
  */
 export function useMavlinkConfirmation<Action extends string>() {
     const mavlink = useMavlinkStore();
-    const vehicleKey = computed(() => (mavlink.vehicle ? `${mavlink.vehicle.sysid}:${mavlink.vehicle.compid}` : null));
-    const pending = shallowRef<{ action: Action; vehicle: string } | null>(null);
+    // vehicleId also changes when another aircraft reuses the old one's ids.
+    const vehicleKey = computed(() => (mavlink.vehicle ? mavlink.vehicleId : null));
+    const pending = shallowRef<{ action: Action; vehicle: number } | null>(null);
 
     watch(vehicleKey, (key) => {
         if (pending.value && pending.value.vehicle !== key) {

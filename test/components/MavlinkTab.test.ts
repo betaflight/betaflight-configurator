@@ -349,6 +349,29 @@ describe("MavlinkControlPanel", () => {
         vi.useRealTimers();
     });
 
+    it("withdraws a confirmation when another aircraft returns on the same ids", async () => {
+        vi.useFakeTimers();
+        heartbeat(true);
+        const disarm = vi.fn().mockResolvedValue({ result: MAV_RESULT.ACCEPTED, resultParam2: 0 });
+        control.disarm = disarm;
+        const wrapper = shallowMount(MavlinkControlPanel, mountOptions);
+        await flushPromises();
+        await click(wrapper, "mavlink-disarm");
+
+        await vi.advanceTimersByTimeAsync(3000);
+        transport.receive(
+            vehicleFrame(
+                "HEARTBEAT",
+                { type: 2, autopilot: 22, base_mode: MAV_MODE_FLAG.SAFETY_ARMED, custom_mode: 0, system_status: 4 },
+                { seq: 1 },
+            ),
+        );
+        await flushPromises();
+        expect(wrapper.find('[data-testid="mavlink-confirm"]').exists()).toBe(false);
+        expect(disarm).not.toHaveBeenCalled();
+        vi.useRealTimers();
+    });
+
     it("explains a refused arm on a build without remote arming", async () => {
         heartbeat(false);
         control.arm = vi.fn().mockResolvedValue({ result: MAV_RESULT.UNSUPPORTED, resultParam2: 0 });
@@ -492,6 +515,20 @@ describe("MavlinkGuidedPanel", () => {
         await click(wrapper, "mavlink-guided-confirm");
         expect(orbit).toHaveBeenCalledOnce();
         expect(orbit.mock.calls[0][0]).toMatchObject({ lat: -33.85, lon: 151.21, alt: 10 });
+    });
+
+    it("drops the target when a coordinate field is cleared", async () => {
+        const wrapper = shallowMount(MavlinkGuidedPanel, mountOptions);
+        const typeIn = (testid: string, value: number | undefined) =>
+            (wrapper.findComponent(`[data-testid="${testid}"]`) as VueWrapper).vm.$emit("update:modelValue", value);
+        typeIn("mavlink-guided-lat", 0);
+        typeIn("mavlink-guided-lon", 0);
+        await flushPromises();
+        expect(wrapper.find('[data-testid="mavlink-orbit"]').attributes("disabled")).toBe("false");
+
+        typeIn("mavlink-guided-lat", undefined);
+        await flushPromises();
+        expect(wrapper.find('[data-testid="mavlink-orbit"]').attributes("disabled")).toBe("true");
     });
 
     it("withdraws a guided confirmation when another vehicle takes over the link", async () => {

@@ -39,7 +39,7 @@ const params = useMavlinkParamsStore();
 // Read the settings for each vehicle once it says it serves them; a new vehicle has its own.
 watch(
     () => ({
-        vehicle: mavlink.vehicle ? `${mavlink.vehicle.sysid}:${mavlink.vehicle.compid}` : null,
+        vehicle: mavlink.vehicle ? mavlink.vehicleId : null,
         ready: mavlink.supportsParams && mavlink.vehicleAlive,
     }),
     ({ ready }) => {
