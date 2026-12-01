@@ -182,6 +182,16 @@ describe("useMavlinkTelemetryStore", () => {
         expect(telemetry.rates).toEqual({});
     });
 
+    it("starts afresh when another vehicle takes over the link", async () => {
+        transport.receive(sysStatus(16_800, 0, 50));
+        transport.receive(statusText("from vehicle 1"));
+        await vi.advanceTimersByTimeAsync(3000);
+        transport.receive(vehicleHeartbeat({ sysid: 2 }));
+        expect(mavlink.vehicle?.sysid).toBe(2);
+        expect(telemetry.battery).toBeNull();
+        expect(telemetry.statusTexts).toEqual([]);
+    });
+
     it("clears everything when the link closes", async () => {
         transport.receive(sysStatus(16_800, 0, 50));
         transport.receive(statusText("hello"));

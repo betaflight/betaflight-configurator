@@ -51,11 +51,11 @@
             </p>
         </template>
 
-        <Dialog :model-value="confirming !== null" :title="confirmTitle" @update:model-value="confirming = null">
+        <Dialog :model-value="confirming !== null" :title="confirmTitle" @update:model-value="cancel()">
             <p>{{ confirmBody }}</p>
             <template #footer>
                 <div class="flex gap-2 justify-end">
-                    <UButton variant="soft" color="neutral" @click="confirming = null">{{ $t("cancel") }}</UButton>
+                    <UButton variant="soft" color="neutral" @click="cancel()">{{ $t("cancel") }}</UButton>
                     <UButton color="error" data-testid="mavlink-confirm" @click="confirm">{{ confirmTitle }}</UButton>
                 </div>
             </template>
@@ -64,12 +64,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { useTranslation } from "i18next-vue";
 import UiBox from "@/components/elements/UiBox.vue";
 import SettingRow from "@/components/elements/SettingRow.vue";
 import Dialog from "@/components/elements/Dialog.vue";
 import { useMavlinkCommandOutcome } from "@/composables/useMavlinkCommandOutcome";
+import { useMavlinkConfirmation } from "@/composables/useMavlinkConfirmation";
 import { useMavlinkStore } from "@/stores/mavlink";
 import { useMavlinkControlStore } from "@/stores/mavlinkControl";
 
@@ -80,7 +81,7 @@ const mavlink = useMavlinkStore();
 const control = useMavlinkControlStore();
 
 const { busy, outcome, run } = useMavlinkCommandOutcome();
-const confirming = ref<Action | null>(null);
+const { confirming, ask, cancel, take } = useMavlinkConfirmation<Action>();
 
 const modeItems = computed(() => control.selectableModes.map((m) => ({ label: m.name, value: m.customMode })));
 
@@ -99,13 +100,8 @@ function selectMode(customMode: number): void {
     }
 }
 
-function ask(action: Action): void {
-    confirming.value = action;
-}
-
 function confirm(): void {
-    const action = confirming.value;
-    confirming.value = null;
+    const action = take();
     if (action === "arm") {
         void run(control.arm, "mavlinkArmUnsupported");
     } else if (action === "disarm") {

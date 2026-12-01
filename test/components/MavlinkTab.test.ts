@@ -204,6 +204,22 @@ describe("MavlinkParamsPanel", () => {
     });
 });
 
+function autopilotVersionFields() {
+    return {
+        capabilities: BigInt(MAV_PROTOCOL_CAPABILITY.PARAM_ENCODE_BYTEWISE),
+        uid: 0n,
+        flight_sw_version: 0,
+        middleware_sw_version: 0,
+        os_sw_version: 0,
+        board_version: 0,
+        vendor_id: 0,
+        product_id: 0,
+        flight_custom_version: [],
+        middleware_custom_version: [],
+        os_custom_version: [],
+    };
+}
+
 describe("MavlinkTab", () => {
     afterEach(() => {
         vi.useRealTimers();
@@ -227,23 +243,17 @@ describe("MavlinkTab", () => {
         transport.receive(vehicleHeartbeat());
         expect(load).not.toHaveBeenCalled();
 
-        transport.receive(
-            vehicleFrame("AUTOPILOT_VERSION", {
-                capabilities: BigInt(MAV_PROTOCOL_CAPABILITY.PARAM_ENCODE_BYTEWISE),
-                uid: 0n,
-                flight_sw_version: 0,
-                middleware_sw_version: 0,
-                os_sw_version: 0,
-                board_version: 0,
-                vendor_id: 0,
-                product_id: 0,
-                flight_custom_version: [],
-                middleware_custom_version: [],
-                os_custom_version: [],
-            }),
-        );
+        transport.receive(vehicleFrame("AUTOPILOT_VERSION", autopilotVersionFields()));
         await flushPromises();
         expect(load).toHaveBeenCalledOnce();
+
+        // Another vehicle takes over; it serves its own settings, which are read too.
+        params.loadedFrom = null;
+        await vi.advanceTimersByTimeAsync(3000);
+        transport.receive(vehicleHeartbeat({ sysid: 2 }));
+        transport.receive(vehicleFrame("AUTOPILOT_VERSION", autopilotVersionFields(), { sysid: 2 }));
+        await flushPromises();
+        expect(load).toHaveBeenCalledTimes(2);
         await mavlink.disconnect();
     });
 });
@@ -298,6 +308,29 @@ describe("MavlinkControlPanel", () => {
         await click(wrapper, "mavlink-confirm");
         expect(spy).toHaveBeenCalledOnce();
         expect(wrapper.text()).toContain("mavlinkResultAccepted");
+    });
+
+    it("withdraws a confirmation when another vehicle takes over the link", async () => {
+        vi.useFakeTimers();
+        heartbeat(true);
+        const disarm = vi.fn().mockResolvedValue({ result: MAV_RESULT.ACCEPTED, resultParam2: 0 });
+        control.disarm = disarm;
+        const wrapper = shallowMount(MavlinkControlPanel, mountOptions);
+        await flushPromises();
+        await click(wrapper, "mavlink-disarm");
+
+        await vi.advanceTimersByTimeAsync(3000);
+        transport.receive(
+            vehicleFrame(
+                "HEARTBEAT",
+                { type: 2, autopilot: 22, base_mode: MAV_MODE_FLAG.SAFETY_ARMED, custom_mode: 0, system_status: 4 },
+                { sysid: 2 },
+            ),
+        );
+        await flushPromises();
+        expect(wrapper.find('[data-testid="mavlink-confirm"]').exists()).toBe(false);
+        expect(disarm).not.toHaveBeenCalled();
+        vi.useRealTimers();
     });
 
     it("explains a refused arm on a build without remote arming", async () => {

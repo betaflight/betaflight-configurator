@@ -103,6 +103,53 @@ describe("MavlinkCommandClient", () => {
         expect((await pending).result).toBe(MAV_RESULT.ACCEPTED);
     });
 
+    it("sends nothing more once disposed, queued commands included", async () => {
+        vehicle.ignore.COMMAND_LONG = 10;
+        const active = client.send(MAV_CMD.NAV_RETURN_TO_LAUNCH);
+        const queued = client.send(MAV_CMD.NAV_RETURN_TO_LAUNCH);
+        await vi.advanceTimersByTimeAsync(0);
+        client.dispose();
+        expect(await active).toEqual({ result: null, resultParam2: 0 });
+        expect(await queued).toEqual({ result: null, resultParam2: 0 });
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(commandsOf(vehicle)).toHaveLength(1);
+    });
+
+    it("doesn't let a late acknowledgement of a resent command answer the next call", async () => {
+        // The first send is lost, the resend is accepted; the firmware also answers every resend.
+        vehicle.ignore.COMMAND_LONG = 1;
+        vehicle.commandResults.set(MAV_CMD.DO_SET_MODE, MAV_RESULT.ACCEPTED);
+        const first = client.send(MAV_CMD.DO_SET_MODE, [1, 3]);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect((await first).result).toBe(MAV_RESULT.ACCEPTED);
+
+        vehicle.commandResults.set(MAV_CMD.DO_SET_MODE, MAV_RESULT.DENIED);
+        const second = client.send(MAV_CMD.DO_SET_MODE, [1, 4]);
+        // A stray ACCEPTED for the earlier call arrives before the second one is sent.
+        vehicle.ack(MAV_CMD.DO_SET_MODE, MAV_RESULT.ACCEPTED);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect((await second).result).toBe(MAV_RESULT.DENIED);
+    });
+
+    it("ignores an acknowledgement addressed to another ground station", async () => {
+        client = new MavlinkCommandClient(
+            vehicle.sender,
+            { sysid: 1, compid: 1 },
+            { self: { sysid: 255, compid: 190 } },
+        );
+        const parser = new MavlinkParser();
+        vehicle.deliver = (bytes) => parser.push(bytes).forEach((frame) => client.handleFrame(frame));
+        const pending = client.send(MAV_CMD.NAV_RETURN_TO_LAUNCH);
+        vehicle.reply("COMMAND_ACK", {
+            command: MAV_CMD.NAV_RETURN_TO_LAUNCH,
+            result: MAV_RESULT.ACCEPTED,
+            target_system: 254,
+            target_component: 190,
+        });
+        vehicle.ack(MAV_CMD.NAV_RETURN_TO_LAUNCH, MAV_RESULT.TEMPORARILY_REJECTED);
+        expect((await pending).result).toBe(MAV_RESULT.TEMPORARILY_REJECTED);
+    });
+
     it("runs two sends of one command one after the other", async () => {
         vehicle.commandResults.set(MAV_CMD.DO_SET_MODE, MAV_RESULT.ACCEPTED);
         const [a, b] = await Promise.all([
@@ -184,6 +231,42 @@ describe("useMavlinkControlStore", () => {
         transport.receive(vehicleFrame("AVAILABLE_MODES_MONITOR", { seq: 3 }));
         await vi.advanceTimersByTimeAsync(0);
         expect(control.modes.map((m) => m.name)).toContain("Guided");
+    });
+
+    it("asks for the rest again when the set changes on the last attempt", async () => {
+        vehicle.ignore.COMMAND_LONG = 100;
+        const mode = (index: number, seq: number) =>
+            transport.receive(
+                vehicleFrame("AVAILABLE_MODES", {
+                    number_modes: 3,
+                    mode_index: index,
+                    standard_mode: 0,
+                    custom_mode: index - 1,
+                    properties: 0,
+                    mode_name: `Mode ${index}`,
+                    seq,
+                }),
+            );
+        await heartbeat(0);
+        mode(1, 2);
+        mode(2, 2);
+        await vi.advanceTimersByTimeAsync(2000); // the second and third (last) attempts ask for index 3
+        const requests = () =>
+            commandsOf(vehicle).filter((c) => c.command === MAV_CMD.REQUEST_MESSAGE && c.param1 === 435);
+        const before = requests().length;
+
+        mode(3, 3); // index 3 arrives from a new set: 1 and 2 are now stale
+        await vi.advanceTimersByTimeAsync(0);
+        expect(control.modes.map((m) => m.index)).toEqual([3]);
+        expect(
+            requests()
+                .slice(before)
+                .map((c) => c.param2),
+        ).toEqual([1, 2]);
+
+        mode(1, 3);
+        mode(2, 3);
+        expect(control.modesComplete).toBe(true);
     });
 
     it("has no current mode when the heartbeat carries no custom mode", async () => {
