@@ -235,12 +235,23 @@ export const useMavlinkStore = defineStore("mavlink", () => {
         status.value = "connecting";
         path.value = target;
         const next = markRaw(new MavlinkLink(linkOptions));
+        // Whether the open link is installed or closed is decided as the open finishes, in one step, so
+        // a disconnect or a newer connect can't come in between and leave it open with no owner.
         const run = (async () => {
             const opened = await next.connect(target, options);
-            if (opened && attempt !== attemptId) {
-                await trackClose(next);
+            if (attempt !== attemptId) {
+                if (opened) {
+                    await trackClose(next);
+                }
+                return false;
             }
-            return opened;
+            if (!opened) {
+                status.value = "disconnected";
+                path.value = null;
+                return false;
+            }
+            install(next);
+            return true;
         })();
         const settled = run.then(
             () => undefined,
@@ -248,21 +259,15 @@ export const useMavlinkStore = defineStore("mavlink", () => {
         );
         openings.set(target, settled);
         void settled.then(() => openings.get(target) === settled && openings.delete(target));
-        const opened = await run;
-        if (attempt !== attemptId) {
-            return false;
-        }
-        if (!opened) {
-            status.value = "disconnected";
-            path.value = null;
-            return false;
-        }
+        return run;
+    }
+
+    function install(next: MavlinkLink): void {
         link = next;
         next.addEventListener("message", onMessage);
         next.addEventListener("close", onClose);
         status.value = "connected";
         clock = setInterval(() => (now.value = Date.now()), 500);
-        return true;
     }
 
     async function disconnect(): Promise<void> {
