@@ -238,7 +238,7 @@ export async function fetchObstacleElements(
         throw new Error("The OpenStreetMap obstacle query did not complete, try again in a minute");
     }
     if (!Array.isArray(data?.elements)) {
-        throw new Error("Unexpected response from the OpenStreetMap obstacle server");
+        throw new TypeError("Unexpected response from the OpenStreetMap obstacle server");
     }
     return data.elements;
 }

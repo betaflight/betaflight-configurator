@@ -145,7 +145,7 @@ async function fetchElevations(points: [number, number][]): Promise<number[]> {
         elevations.length !== points.length ||
         !elevations.every((value) => Number.isFinite(value))
     ) {
-        throw new Error("Unexpected response from the terrain server");
+        throw new TypeError("Unexpected response from the terrain server");
     }
     return elevations;
 }
@@ -158,7 +158,8 @@ export async function fetchTerrain(lat: number, lon: number): Promise<TerrainPro
     const points = samplePoints(lat, lon);
     const elevations: number[] = [];
     for (let start = 0; start < points.length; start += MAX_POINTS_PER_REQUEST) {
-        elevations.push(...(await fetchElevations(points.slice(start, start + MAX_POINTS_PER_REQUEST))));
+        const chunk = points.slice(start, start + MAX_POINTS_PER_REQUEST);
+        elevations.push(...(await fetchElevations(chunk))); // NOSONAR: sequential, for the per-minute limit
     }
     const rays = Array.from({ length: TERRAIN_BEARINGS }, (_, i) =>
         elevations.slice(1 + i * TERRAIN_RINGS, 1 + (i + 1) * TERRAIN_RINGS),

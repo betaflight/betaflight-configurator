@@ -1305,6 +1305,22 @@ function sectorPath(bearing: number, r0: number, r1: number): string {
 /** Metres to chart units; the chart edge (100) is the end of the rays. */
 const toChart = (meters: number): number => (meters / TERRAIN_RADIUS_M) * 100;
 
+/**
+ * Read a number input on change. Inputs are not bound with v-model, so nothing is applied while
+ * typing and the value in use always matches the saved one.
+ * @returns the typed value when it is a positive number; otherwise null, with the input reset
+ *          to `current`
+ */
+function readPositiveNumber(event: Event, current: number): number | null {
+    const input = event.target as HTMLInputElement;
+    const value = Number(input.value);
+    if (input.value.trim() !== "" && Number.isFinite(value) && value > 0) {
+        return value;
+    }
+    input.value = String(current);
+    return null;
+}
+
 /** One icon per level, so the level doesn't depend on colour alone. */
 const LAUNCH_CHECK_ICONS: Record<StatusLevel, string> = {
     good: "i-lucide-circle-check",
@@ -1947,22 +1963,6 @@ export default defineComponent({
                 preflight.notamSettings.maxHeight = usesMetricLength.value ? value : value * 0.3048;
             },
         });
-
-        /**
-         * Read a number input on change. Inputs are not bound with v-model, so nothing is applied while
-         * typing and the value in use always matches the saved one.
-         * @returns the typed value when it is a positive number; otherwise null, with the input reset
-         *          to `current`
-         */
-        function readPositiveNumber(event: Event, current: number): number | null {
-            const input = event.target as HTMLInputElement;
-            const value = Number(input.value);
-            if (input.value.trim() !== "" && Number.isFinite(value) && value > 0) {
-                return value;
-            }
-            input.value = String(current);
-            return null;
-        }
 
         function onNotamRadiusChange(event: Event) {
             const value = readPositiveNumber(event, displayNotamRadius.value);

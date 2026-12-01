@@ -231,13 +231,13 @@ async function fetchPage(
     }
     // A page without an item list is not an empty page: reading it as one would report clear airspace.
     if (!Array.isArray(data?.items)) {
-        throw new Error("Unexpected response from OpenAIP");
+        throw new TypeError("Unexpected response from OpenAIP");
     }
     // Without a usable page count, later pages could be missed and a partial list cached as complete.
     // An empty result may report 0 pages.
     const totalPages = data.totalPages;
     if (!Number.isInteger(totalPages) || totalPages < 0 || (totalPages === 0 && data.items.length > 0)) {
-        throw new Error("Unexpected response from OpenAIP");
+        throw new TypeError("Unexpected response from OpenAIP");
     }
     return { items: checkRecords(data.items), totalPages };
 }
@@ -249,7 +249,7 @@ async function fetchPage(
 function checkRecords(items: unknown[]): OpenAipAirspace[] {
     for (const item of items) {
         if (!item || typeof item !== "object" || !Number.isFinite((item as { type?: unknown }).type)) {
-            throw new Error("Unexpected response from OpenAIP");
+            throw new TypeError("Unexpected response from OpenAIP");
         }
     }
     return items as OpenAipAirspace[];
@@ -280,7 +280,7 @@ async function fetchCountryPages(country: string, apiKey: string): Promise<OpenA
     let totalPages = 1;
     for (let page = 1; page <= totalPages; page++) {
         params.set("page", String(page));
-        const result = await fetchPage(params, apiKey);
+        const result = await fetchPage(params, apiKey); // NOSONAR: page 1 gives the page count
         if (page === 1) {
             totalPages = result.totalPages;
             if (totalPages > MAX_PAGES) {
@@ -343,7 +343,8 @@ export async function fetchFromOpenAip(
     const withoutId: OpenAipAirspace[] = [];
     // One country at a time, to go easy on the API's rate limits.
     for (const country of codes) {
-        for (const item of await fetchCountry(country, trimmedApiKey)) {
+        const items = await fetchCountry(country, trimmedApiKey); // NOSONAR: one country at a time
+        for (const item of items) {
             const id = item._id ?? item.id;
             if (id === undefined) {
                 withoutId.push(item);
