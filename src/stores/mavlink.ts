@@ -65,6 +65,11 @@ export const useMavlinkStore = defineStore("mavlink", () => {
     const status = ref<MavlinkLinkStatus>("disconnected");
     const path = ref<string | null>(null);
     const vehicle = ref<MavlinkVehicle | null>(null);
+    /**
+     * Counts the vehicles adopted on this store. It changes whenever the vehicle may be another aircraft,
+     * even one reusing the same ids, so state read from the old one can be dropped.
+     */
+    const vehicleId = ref(0);
     const lastHeartbeatAt = ref(0);
     const autopilotVersion = shallowRef<MavlinkAutopilotVersion | null>(null);
     // Ticks while connected so heartbeat freshness is reactive.
@@ -141,13 +146,21 @@ export const useMavlinkStore = defineStore("mavlink", () => {
             return;
         }
         let current = vehicle.value;
-        if (current && (current.sysid !== frame.sysid || current.compid !== frame.compid)) {
+        if (current) {
+            const alive = Date.now() - lastHeartbeatAt.value < HEARTBEAT_TIMEOUT_MS;
+            const sameIds = current.sysid === frame.sysid && current.compid === frame.compid;
             // Stay with the vehicle we have while it is alive; adopt the newcomer once it has gone quiet.
-            if (Date.now() - lastHeartbeatAt.value < HEARTBEAT_TIMEOUT_MS) {
+            if (!sameIds && alive) {
                 return;
             }
-            resetVehicle();
-            current = null;
+            // After a silence, or with another autopilot, the same ids may be another aircraft: start afresh.
+            if (!sameIds || !alive || current.autopilot !== fields.autopilot) {
+                resetVehicle();
+                current = null;
+            }
+        }
+        if (!current) {
+            vehicleId.value++;
         }
         vehicle.value = {
             sysid: frame.sysid,
@@ -290,6 +303,7 @@ export const useMavlinkStore = defineStore("mavlink", () => {
         status,
         path,
         vehicle,
+        vehicleId,
         lastHeartbeatAt,
         autopilotVersion,
         vehicleAlive,
