@@ -26,6 +26,18 @@ import { computed, defineComponent, h, ref } from "vue";
 
 const connection = vi.hoisted(() => ({ disconnect: vi.fn(), connect: vi.fn() }));
 const failsafe = vi.hoisted(() => ({ needsConfirm: false }));
+/** The Flight Plan tab's shared plan, as the mission panel sees it. */
+const flightPlan = vi.hoisted(() => ({ waypoints: { value: [] as unknown[] }, loadPlan: vi.fn() }));
+vi.mock("../../src/composables/useFlightPlan", async () => {
+    const { computed } = await import("vue");
+    return {
+        useFlightPlan: () => ({
+            sortedWaypoints: computed(() => flightPlan.waypoints.value),
+            loadPlan: flightPlan.loadPlan,
+        }),
+    };
+});
+
 /** The guided panel's onReady; tests call it with a stand-in for the OpenLayers map. */
 const located = vi.hoisted(() => ({ onReady: null as ((instance: unknown) => void) | null }));
 
@@ -75,10 +87,14 @@ import MavlinkLinkPanel from "../../src/components/tabs/mavlink/MavlinkLinkPanel
 import MavlinkParamsPanel from "../../src/components/tabs/mavlink/MavlinkParamsPanel.vue";
 import MavlinkControlPanel from "../../src/components/tabs/mavlink/MavlinkControlPanel.vue";
 import MavlinkGuidedPanel from "../../src/components/tabs/mavlink/MavlinkGuidedPanel.vue";
+import MavlinkMissionPanel from "../../src/components/tabs/mavlink/MavlinkMissionPanel.vue";
+import { useMavlinkMissionStore } from "../../src/stores/mavlinkMission";
 import { fromLonLat } from "ol/proj";
 import { useMavlinkControlStore } from "../../src/stores/mavlinkControl";
 import MavlinkTab from "../../src/components/tabs/MavlinkTab.vue";
 import {
+    MAV_CMD,
+    MAV_MISSION_RESULT,
     MAV_MODE_FLAG,
     MAV_PARAM_TYPE,
     MAV_PROTOCOL_CAPABILITY,
@@ -434,5 +450,96 @@ describe("MavlinkGuidedPanel", () => {
         await click(wrapper, "mavlink-guided-confirm");
         expect(control.takeoff).toHaveBeenCalledWith(10);
         expect(wrapper.text()).toContain("mavlinkTakeoffUnsupported");
+    });
+});
+
+describe("MavlinkMissionPanel", () => {
+    let mavlink: ReturnType<typeof useMavlinkStore>;
+    let mission: ReturnType<typeof useMavlinkMissionStore>;
+    let transport: FakeTransport;
+
+    beforeEach(async () => {
+        setActivePinia(createPinia());
+        flightPlan.waypoints.value = [];
+        transport = new FakeTransport();
+        mavlink = useMavlinkStore();
+        mavlink.setLinkOptions({
+            heartbeatIntervalMs: 0,
+            createTransport: () => transport as unknown as SerialProtocol,
+        });
+        mission = useMavlinkMissionStore();
+        await mavlink.connect("tcp://127.0.0.1:5762");
+        transport.receive(vehicleHeartbeat());
+        await flushPromises();
+    });
+
+    afterEach(async () => {
+        await mavlink.disconnect();
+    });
+
+    const planWaypoint = {
+        uid: "a",
+        latitude: 1,
+        longitude: 2,
+        altitude: 400,
+        speed: 10,
+        type: "flyover",
+        duration: 0,
+        pattern: "orbit",
+        order: 0,
+    };
+
+    it("uploads the Flight Plan tab's plan once confirmed", async () => {
+        flightPlan.waypoints.value = [planWaypoint, { ...planWaypoint, uid: "b", order: 1 }];
+        const uploadPlan = vi.fn().mockResolvedValue(null);
+        mission.uploadPlan = uploadPlan;
+        const wrapper = shallowMount(MavlinkMissionPanel, mountOptions);
+        await click(wrapper, "mavlink-mission-upload");
+        expect(uploadPlan).not.toHaveBeenCalled();
+        await click(wrapper, "mavlink-mission-confirm");
+        expect(uploadPlan).toHaveBeenCalledWith(flightPlan.waypoints.value);
+    });
+
+    it("reads the Flight Plan tab's stored plan when that tab hasn't loaded it", () => {
+        shallowMount(MavlinkMissionPanel, mountOptions);
+        expect(flightPlan.loadPlan).toHaveBeenCalled();
+    });
+
+    it("lists what the vehicle did not keep, numbered as in the Flight Plan tab", async () => {
+        mission.lastUpload = {
+            result: MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED,
+            losses: [{ waypoint: 0, kind: "flyover" }],
+            differences: [{ waypoint: 2, kind: "speed" }],
+            verified: true,
+        };
+        const wrapper = shallowMount(MavlinkMissionPanel, mountOptions);
+        await flushPromises();
+        const report = wrapper.find('[data-testid="mavlink-mission-report"]').text();
+        expect(report).toContain("mavlinkMissionUploaded");
+        expect(report).toContain("mavlinkMissionLossFlyover");
+        expect(report).toContain("mavlinkMissionDiffSpeed");
+    });
+
+    it("warns when the vehicle's mission changed since it was read", async () => {
+        mission.items = [];
+        mission.loadedMissionId = 5;
+        transport.receive(
+            vehicleFrame("MISSION_CURRENT", { seq: 0, total: 0, mission_state: 0, mission_mode: 0, mission_id: 6 }),
+        );
+        const wrapper = shallowMount(MavlinkMissionPanel, mountOptions);
+        await flushPromises();
+        expect(wrapper.find('[data-testid="mavlink-mission-stale"]').exists()).toBe(true);
+    });
+
+    it("names waypoints generically when the firmware can't tell flyover from fly-by", async () => {
+        mission.items = [
+            { command: MAV_CMD.NAV_WAYPOINT, frame: 5, param1: 0, param2: 0, param3: 0, param4: 0, x: 1, y: 2, z: 100 },
+        ];
+        mission.loadedMissionId = 0;
+        const wrapper = shallowMount(MavlinkMissionPanel, mountOptions);
+        await flushPromises();
+        const table = wrapper.find('[data-testid="mavlink-mission-items"]').text();
+        expect(table).toContain("mavlinkMissionWaypoint");
+        expect(table).not.toContain("flightPlanTypeFlyover");
     });
 });

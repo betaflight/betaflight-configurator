@@ -11,6 +11,7 @@ import {
 import {
     MAV_AUTOPILOT,
     MAV_CMD,
+    MAV_MISSION_RESULT,
     MAV_PARAM_ERROR,
     MAV_RESULT,
     MAV_STATE,
@@ -18,6 +19,7 @@ import {
     MAVLINK_MESSAGES,
 } from "../../src/js/protocols/mavlink/definitions";
 import { decodeParamValue, encodeParamValue } from "../../src/js/protocols/mavlink/params";
+import type { MissionItem as MissionItemFields } from "../../src/js/protocols/mavlink/missionItems";
 
 /** A transport double that behaves like the real ones: "connect" with detail false on failure, "receive" chunks. */
 export class FakeTransport extends EventTarget {
@@ -138,6 +140,121 @@ export class FakeVehicle {
     /** Answers to COMMAND_LONG by command id: one MAV_RESULT, or several sent in turn (IN_PROGRESS first). */
     commandResults = new Map<number, number | number[]>();
 
+    /** The stored mission, as items the vehicle reads back. */
+    mission: MissionItemFields[] = [];
+    /**
+     * True models firmware with the mission round-trip fix: it keeps DO_CHANGE_SPEED items and NAV_WAYPOINT's
+     * pass radius, and gives each plan an id. False models older firmware: it refuses speed items as
+     * unsupported, reads every waypoint back with a pass radius of 0, and has no ids.
+     */
+    missionRoundTrip = true;
+    /** Refuses uploads and clears, as the firmware does while it flies the mission. */
+    flyingMission = false;
+    /** MISSION_ITEM_INT seqs lost the first time they are sent. */
+    dropMissionItems = new Set<number>();
+    private incoming: MissionItemFields[] = [];
+    private incomingCount = 0;
+
+    missionId(): number {
+        if (!this.missionRoundTrip || this.mission.length === 0) {
+            return 0;
+        }
+        let hash = 17;
+        for (const it of this.mission) {
+            hash = (hash * 31 + it.command + Math.round(it.x) + Math.round(it.y) + Math.round(it.z * 100)) >>> 0;
+        }
+        return hash || 1;
+    }
+
+    private missionAck(type: number, opaqueId = 0): void {
+        this.reply("MISSION_ACK", {
+            target_system: 255,
+            target_component: 190,
+            type,
+            mission_type: 0,
+            opaque_id: opaqueId,
+        });
+    }
+
+    private requestItem(seq: number): void {
+        this.reply("MISSION_REQUEST_INT", { target_system: 255, target_component: 190, seq, mission_type: 0 });
+    }
+
+    /** The mission protocol, as telemetry/mavlink_mission.c runs it. Returns false for other messages. */
+    private handleMission(frame: AnyMavlinkFrame): boolean {
+        switch (frame.name) {
+            case "MISSION_REQUEST_LIST":
+                this.reply("MISSION_COUNT", {
+                    target_system: 255,
+                    target_component: 190,
+                    count: this.mission.length,
+                    mission_type: 0,
+                    opaque_id: this.missionId(),
+                });
+                return true;
+            case "MISSION_REQUEST_INT": {
+                const seq = frame.fields.seq;
+                const it = this.mission[seq];
+                if (this.dropMissionItems.delete(seq) || !it) {
+                    return true;
+                }
+                this.reply("MISSION_ITEM_INT", {
+                    target_system: 255,
+                    target_component: 190,
+                    seq,
+                    current: 0,
+                    autocontinue: 1,
+                    mission_type: 0,
+                    ...it,
+                    param3: !this.missionRoundTrip && it.command === MAV_CMD.NAV_WAYPOINT ? 0 : it.param3,
+                });
+                return true;
+            }
+            case "MISSION_COUNT":
+                if (this.flyingMission) {
+                    this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_DENIED);
+                    return true;
+                }
+                this.incoming = [];
+                this.incomingCount = frame.fields.count;
+                if (this.incomingCount === 0) {
+                    this.mission = [];
+                    this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED, this.missionId());
+                } else {
+                    this.requestItem(0);
+                }
+                return true;
+            case "MISSION_ITEM_INT": {
+                const { seq, command, frame: itemFrame, param1, param2, param3, param4, x, y, z } = frame.fields;
+                if (seq !== this.incoming.length) {
+                    return true;
+                }
+                if (!this.missionRoundTrip && command === MAV_CMD.DO_CHANGE_SPEED) {
+                    this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_UNSUPPORTED);
+                    return true;
+                }
+                this.incoming.push({ command, frame: itemFrame, param1, param2, param3, param4, x, y, z });
+                if (this.incoming.length < this.incomingCount) {
+                    this.requestItem(this.incoming.length);
+                } else {
+                    this.mission = this.incoming;
+                    this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED, this.missionId());
+                }
+                return true;
+            }
+            case "MISSION_CLEAR_ALL":
+                if (this.flyingMission) {
+                    this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_DENIED);
+                } else {
+                    this.mission = [];
+                    this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED);
+                }
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /** Handles REQUEST_MESSAGE for AVAILABLE_MODES and the commands in commandResults. */
     private handleCommand(frame: MavlinkFrame<"COMMAND_LONG">): boolean {
         const { command, param1, param2 } = frame.fields;
@@ -203,6 +320,9 @@ export class FakeVehicle {
     }
 
     private handle(frame: AnyMavlinkFrame): void {
+        if (this.handleMission(frame)) {
+            return;
+        }
         switch (frame.name) {
             case "PARAM_REQUEST_LIST":
                 this.params.forEach((_, i) => {

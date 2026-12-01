@@ -9893,5 +9893,92 @@
     },
     "mavlinkTakeoffUnsupported": {
         "message": "This firmware was built without remote arming, so it can't take off on command."
+    },
+    "mavlinkMissionTitle": {
+        "message": "Mission"
+    },
+    "mavlinkMissionHelp": {
+        "message": "The mission stored on the flight controller, over the MAVLink mission protocol. It is the same mission the Flight Plan tab reads and writes over MSP. Plan it in the Flight Plan tab; upload it here to send it over this link."
+    },
+    "mavlinkMissionNotRead": {
+        "message": "Not read yet."
+    },
+    "mavlinkMissionEmpty": {
+        "message": "The flight controller has no mission."
+    },
+    "mavlinkMissionStale": {
+        "message": "The mission on the flight controller changed since it was read here. Read it again."
+    },
+    "mavlinkMissionItem": {
+        "message": "Item"
+    },
+    "mavlinkMissionValue": {
+        "message": "Value"
+    },
+    "mavlinkMissionWaypoint": {
+        "message": "Waypoint"
+    },
+    "mavlinkMissionOrbit": {
+        "message": "Orbit"
+    },
+    "mavlinkMissionSpeed": {
+        "message": "Speed"
+    },
+    "mavlinkMissionSpeedValue": {
+        "message": "{{speed}} m/s"
+    },
+    "mavlinkMissionSeconds": {
+        "message": "{{seconds}} s"
+    },
+    "mavlinkMissionYawRate": {
+        "message": "{{rate}} °/s"
+    },
+    "mavlinkMissionAltitude": {
+        "message": "{{altitude}} m AMSL"
+    },
+    "mavlinkMissionRead": {
+        "message": "Read mission"
+    },
+    "mavlinkMissionUpload": {
+        "message": "Upload Flight Plan ({{count}})"
+    },
+    "mavlinkMissionClear": {
+        "message": "Clear mission"
+    },
+    "mavlinkMissionUploadConfirm": {
+        "message": "Replace the mission on the flight controller with the Flight Plan tab's plan? It is saved on the flight controller."
+    },
+    "mavlinkMissionClearConfirm": {
+        "message": "Delete the mission stored on the flight controller?"
+    },
+    "mavlinkMissionUploaded": {
+        "message": "Mission uploaded."
+    },
+    "mavlinkMissionDenied": {
+        "message": "The flight controller refused: it doesn't change the mission while flying it."
+    },
+    "mavlinkMissionNoSpace": {
+        "message": "The flight controller has no room for this many waypoints."
+    },
+    "mavlinkMissionRefused": {
+        "message": "The flight controller refused the mission ({{reason}})."
+    },
+    "mavlinkMissionUnverified": {
+        "message": "The mission could not be read back, so what the flight controller kept is unknown."
+    },
+    "mavlinkMissionLossFigure8": {
+        "message": "Waypoint {{waypoint}}: MAVLink has no figure 8; it holds in place instead."
+    },
+    "mavlinkMissionLossFlyover": {
+        "message": "Waypoint {{waypoint}}: this firmware flies every waypoint as fly-by."
+    },
+    "mavlinkMissionDiffSpeed": {
+        "message": "Waypoint {{waypoint}}: its speed was not kept; it flies at the default speed."
+    },
+    "mavlinkMissionDiffDuration": {
+        "message": "Waypoint {{waypoint}}: its duration was not kept exactly."
+    },
+    "mavlinkMissionDiffMissing": {
+        "message": "Waypoint {{waypoint}}: the flight controller did not keep it as sent."
     }
 }

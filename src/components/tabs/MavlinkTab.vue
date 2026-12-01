@@ -14,6 +14,7 @@
             </div>
 
             <MavlinkGuidedPanel class="mt-4" />
+            <MavlinkMissionPanel class="mt-4" />
             <MavlinkParamsPanel class="mt-4" />
         </div>
     </BaseTab>
@@ -28,6 +29,7 @@ import MavlinkControlPanel from "./mavlink/MavlinkControlPanel.vue";
 import MavlinkTelemetryPanel from "./mavlink/MavlinkTelemetryPanel.vue";
 import MavlinkParamsPanel from "./mavlink/MavlinkParamsPanel.vue";
 import MavlinkGuidedPanel from "./mavlink/MavlinkGuidedPanel.vue";
+import MavlinkMissionPanel from "./mavlink/MavlinkMissionPanel.vue";
 import { useMavlinkStore } from "@/stores/mavlink";
 import { useMavlinkParamsStore } from "@/stores/mavlinkParams";
 

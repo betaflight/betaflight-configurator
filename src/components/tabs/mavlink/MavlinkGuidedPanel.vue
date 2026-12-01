@@ -112,11 +112,11 @@ import { computed, ref, watch, type Ref } from "vue";
 import { useTranslation } from "i18next-vue";
 import { Feature } from "ol";
 import type MapBrowserEvent from "ol/MapBrowserEvent";
-import { Point } from "ol/geom";
+import { LineString, Point } from "ol/geom";
 import { Vector as LayerVector } from "ol/layer";
 import { fromLonLat, toLonLat } from "ol/proj";
 import { Vector as SourceVector } from "ol/source";
-import { Circle, Fill, Stroke, Style } from "ol/style";
+import { Circle, Fill, Stroke, Style, Text } from "ol/style";
 import UiBox from "@/components/elements/UiBox.vue";
 import SettingRow from "@/components/elements/SettingRow.vue";
 import Dialog from "@/components/elements/Dialog.vue";
@@ -126,6 +126,8 @@ import { getCssVar } from "@/js/utils/cssVar";
 import { useMavlinkStore } from "@/stores/mavlink";
 import { useMavlinkControlStore, type GuidedTarget } from "@/stores/mavlinkControl";
 import { useMavlinkTelemetryStore } from "@/stores/mavlinkTelemetry";
+import { useMavlinkMissionStore } from "@/stores/mavlinkMission";
+import { isPositionalItem } from "@/js/protocols/mavlink/missionItems";
 
 type Action = "takeoff" | "land" | "goTo" | "orbit" | "resume" | "startMission";
 
@@ -133,6 +135,7 @@ const { t } = useTranslation();
 const mavlink = useMavlinkStore();
 const control = useMavlinkControlStore();
 const telemetry = useMavlinkTelemetryStore();
+const mission = useMavlinkMissionStore();
 const { busy, outcome, run } = useMavlinkCommandOutcome();
 
 /** Metres above home; null keeps the current altitude for Go to and Orbit. */
@@ -207,6 +210,8 @@ function setupLayers(map: LocatedMapInstance): void {
     homeFeature.setStyle(markerStyle("--map-waypoint"));
     targetFeature.setStyle(markerStyle("--map-waypoint-selected"));
     markers.addFeatures([homeFeature, targetFeature]);
+    // The mission renders under the markers.
+    map.map.addLayer(new LayerVector({ source: missionSource }));
     map.map.addLayer(new LayerVector({ source: markers }));
     map.map.on("click", (event: MapBrowserEvent) => {
         const [lon, lat] = toLonLat(event.coordinate);
@@ -214,6 +219,42 @@ function setupLayers(map: LocatedMapInstance): void {
     });
     updateVehicle();
     updateHome();
+    updateMission();
+}
+
+// The vehicle's mission as last read: its positional items, numbered by item, joined by the route.
+const missionSource = new SourceVector();
+
+function updateMission(): void {
+    missionSource.clear();
+    const items = mission.items ?? [];
+    const points = items
+        .map((item, seq) => ({ item, seq }))
+        .filter(({ item }) => isPositionalItem(item.command) && (item.x !== 0 || item.y !== 0));
+    if (points.length > 1) {
+        const route = new Feature(new LineString(points.map(({ item }) => fromLonLat([item.y / 1e7, item.x / 1e7]))));
+        route.setStyle(new Style({ stroke: new Stroke({ color: getCssVar("--map-route"), width: 3 }) }));
+        missionSource.addFeature(route);
+    }
+    for (const { item, seq } of points) {
+        const feature = new Feature(new Point(fromLonLat([item.y / 1e7, item.x / 1e7])));
+        const current = seq === mission.currentSeq;
+        feature.setStyle(
+            new Style({
+                image: new Circle({
+                    radius: current ? 11 : 9,
+                    fill: new Fill({ color: getCssVar(current ? "--map-waypoint-selected" : "--map-waypoint") }),
+                    stroke: new Stroke({ color: getCssVar("--map-waypoint-text"), width: 2 }),
+                }),
+                text: new Text({
+                    text: String(seq + 1),
+                    fill: new Fill({ color: getCssVar("--map-waypoint-text") }),
+                    font: "bold 11px sans-serif",
+                }),
+            }),
+        );
+        missionSource.addFeature(feature);
+    }
 }
 
 function markerStyle(colourVar: string): Style {
@@ -254,6 +295,7 @@ const { mapRef, mapContainerRef, isLoading } = useLocatedMap({ zoom: 17, onReady
 watch(() => telemetry.position, updateVehicle);
 watch(() => telemetry.home, updateHome);
 watch(target, () => place(targetFeature, target.value));
+watch(() => [mission.items, mission.currentSeq], updateMission);
 </script>
 
 <style lang="less">
