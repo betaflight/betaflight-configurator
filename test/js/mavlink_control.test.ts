@@ -26,6 +26,7 @@ import type { SerialProtocol } from "../../src/js/serial";
 import { MavlinkParser } from "../../src/js/protocols/mavlink/codec";
 import { MavlinkCommandClient } from "../../src/js/protocols/mavlink/commands";
 import {
+    MAV_AUTOPILOT,
     MAV_CMD,
     MAV_MODE_FLAG,
     MAV_MODE_PROPERTY,
@@ -250,6 +251,32 @@ describe("useMavlinkControlStore", () => {
         expect(control.modes.map((m) => m.name)).toEqual(BETAFLIGHT_MODES.map((m) => m.name));
         expect(control.currentMode?.name).toBe("Angle");
         expect(control.selectableModes.map((m) => m.name)).not.toContain("Failsafe");
+    });
+
+    it("doesn't take a replacement aircraft's acknowledgement, in the same chunk as its heartbeat", async () => {
+        await heartbeat(0);
+        vehicle.ignore.COMMAND_LONG = 10;
+        const pending = control.returnToLaunch();
+        await vi.advanceTimersByTimeAsync(0);
+        const replacement = vehicleHeartbeat({ seq: 50 }, MAV_AUTOPILOT.ARDUPILOTMEGA);
+        const ack = vehicleFrame(
+            "COMMAND_ACK",
+            {
+                command: MAV_CMD.NAV_RETURN_TO_LAUNCH,
+                result: MAV_RESULT.ACCEPTED,
+                progress: 0,
+                result_param2: 0,
+                target_system: 255,
+                target_component: 190,
+            },
+            { seq: 51 },
+        );
+        const chunk = new Uint8Array(replacement.length + ack.length);
+        chunk.set(replacement);
+        chunk.set(ack, replacement.length);
+        transport.receive(chunk);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect((await pending).result).not.toBe(MAV_RESULT.ACCEPTED);
     });
 
     it("asks again by index for a mode the link dropped", async () => {

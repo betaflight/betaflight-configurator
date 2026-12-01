@@ -64,7 +64,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useTranslation } from "i18next-vue";
 import UiBox from "@/components/elements/UiBox.vue";
 import SettingRow from "@/components/elements/SettingRow.vue";
@@ -110,11 +110,22 @@ function describe(result: CommandResult, unsupportedKey = "mavlinkResultUnsuppor
     }
 }
 
+// An outcome belongs to the vehicle the command went to; another vehicle taking over clears it.
+watch(
+    () => mavlink.vehicleId,
+    () => (outcome.value = null),
+);
+
 async function run(task: () => Promise<CommandResult>, unsupportedKey?: string): Promise<void> {
     busy.value = true;
     outcome.value = null;
+    const vehicleId = mavlink.vehicleId;
     try {
-        outcome.value = describe(await task(), unsupportedKey);
+        const result = await task();
+        // A command cancelled by a vehicle change says nothing about the vehicle now shown.
+        if (mavlink.vehicleId === vehicleId) {
+            outcome.value = describe(result, unsupportedKey);
+        }
     } finally {
         busy.value = false;
     }

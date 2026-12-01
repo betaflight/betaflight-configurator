@@ -59,6 +59,7 @@ vi.mock("../../src/composables/useMavlinkGcsFailsafe", () => ({
 }));
 
 import type { SerialProtocol } from "../../src/js/serial";
+import type { CommandResult } from "../../src/js/protocols/mavlink/commands";
 import MavlinkLinkPanel from "../../src/components/tabs/mavlink/MavlinkLinkPanel.vue";
 import MavlinkParamsPanel from "../../src/components/tabs/mavlink/MavlinkParamsPanel.vue";
 import MavlinkControlPanel from "../../src/components/tabs/mavlink/MavlinkControlPanel.vue";
@@ -339,6 +340,29 @@ describe("MavlinkControlPanel", () => {
         await flushPromises();
         expect(wrapper.find('[data-testid="mavlink-confirm"]').exists()).toBe(false);
         expect(disarm).not.toHaveBeenCalled();
+        vi.useRealTimers();
+    });
+
+    it("shows no outcome for a command a vehicle change cancelled", async () => {
+        vi.useFakeTimers();
+        heartbeat(true);
+        let answer!: (result: CommandResult) => void;
+        control.disarm = vi.fn(() => new Promise<CommandResult>((resolve) => (answer = resolve)));
+        const wrapper = shallowMount(MavlinkControlPanel, mountOptions);
+        await flushPromises();
+        await click(wrapper, "mavlink-disarm");
+        await click(wrapper, "mavlink-confirm");
+
+        transport.receive(
+            vehicleFrame(
+                "HEARTBEAT",
+                { type: 2, autopilot: 3, base_mode: MAV_MODE_FLAG.SAFETY_ARMED, custom_mode: 0, system_status: 4 },
+                { seq: 1 },
+            ),
+        );
+        answer({ result: null, resultParam2: 0 });
+        await flushPromises();
+        expect(wrapper.text()).not.toContain("mavlinkResultNoAnswer");
         vi.useRealTimers();
     });
 
