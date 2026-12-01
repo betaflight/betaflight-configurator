@@ -1,3 +1,24 @@
+/*
+ * This file is part of Betaflight.
+ *
+ * Betaflight is free software. You can redistribute this software
+ * and/or modify this software under the terms of the GNU General
+ * Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * Betaflight is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public
+ * License along with this software.
+ *
+ * If not, see <http://www.gnu.org/licenses/>.
+ */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
@@ -121,6 +142,29 @@ describe("useMavlinkParamsStore", () => {
             expect(await store.save()).toEqual({ ok: true });
             expect(vehicle.saved).toBe(1);
             expect(store.unsaved).toBe(false);
+        });
+
+        it("answers a value the parameter's type can't hold as rejected", async () => {
+            await store.load();
+            expect(await store.set("SR_EXT_STAT", 300)).toEqual({ ok: false, reason: "rejected" });
+        });
+
+        it("reloads after a write in flight, so the list keeps the written value", async () => {
+            await store.load();
+            vehicle.ignore.PARAM_SET = 1;
+            const write = store.set("AP_MAX_VEL", 600);
+            const reload = store.load();
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(await write).toEqual({ ok: true });
+            await reload;
+            expect(store.params.find((p) => p.id === "AP_MAX_VEL")?.value).toBe(600);
+        });
+
+        it("refuses a write while the list reloads", async () => {
+            await store.load();
+            const loading = store.load();
+            expect(await store.set("AP_MAX_VEL", 600)).toEqual({ ok: false, reason: "unavailable" });
+            await loading;
         });
 
         it("keeps the vehicle's value when it refuses one", async () => {
@@ -248,6 +292,27 @@ describe("useMavlinkParamsStore", () => {
                     max: 50,
                 },
             ]);
+        });
+
+        it("reloads after a write in flight, so the list keeps the written value", async () => {
+            await store.load();
+            let finishWrite!: () => void;
+            msp.setSetting.mockImplementationOnce(
+                (name: string, value: string) =>
+                    new Promise((resolve) => {
+                        finishWrite = () => {
+                            msp.settings.get(name)!.text = value;
+                            resolve(value);
+                        };
+                    }),
+            );
+            const write = store.set("SR_EXT_STAT", 7);
+            const reload = store.load();
+            await vi.advanceTimersByTimeAsync(0);
+            finishWrite();
+            expect(await write).toEqual({ ok: true });
+            await reload;
+            expect(store.params.find((p) => p.id === "SR_EXT_STAT")?.value).toBe(7);
         });
 
         it("writes lookups by name and numbers as text, then saves to EEPROM", async () => {
