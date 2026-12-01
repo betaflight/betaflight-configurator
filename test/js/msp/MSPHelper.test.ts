@@ -331,6 +331,36 @@ describe("MspHelper", () => {
         });
     });
 
+    describe("sendServoConfigurations", () => {
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        it("builds every payload from the config as it was when the send started", async () => {
+            const servo = (indexOfChannelToForward: number) => ({
+                min: 1000,
+                max: 2000,
+                middle: 1500,
+                rate: 100,
+                indexOfChannelToForward,
+                reversedInputSources: 0,
+            });
+            fcStore.servoConfig = [servo(2), servo(2)];
+            const sentForwarding: number[] = [];
+            vi.spyOn(MSP, "promise").mockImplementation(async (_code, data) => {
+                // payload: index, min16, max16, middle16, rate, then the forwarded channel at byte 8
+                sentForwarding.push((data as MspBuffer)[8]);
+                // a read-back reply landing between servos replaces the store
+                fcStore.servoConfig = [servo(255), servo(255)];
+                return undefined;
+            });
+
+            await mspHelper.sendServoConfigurations();
+
+            expect(sentForwarding).toEqual([2, 2]);
+        });
+    });
+
     describe("simplified filter calculate replies", () => {
         // Reply layout: U8 mode, U8 multiplier, U16 lpf1, U16 lpf2, U16 dyn min, U16 dyn max, 2x U32 reserved.
         function calculateReply(code: number, mode: number, multiplier: number, cutoffs: number[]) {

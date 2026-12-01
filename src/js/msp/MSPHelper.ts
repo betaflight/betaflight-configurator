@@ -556,9 +556,12 @@ class MspHelper {
     }
 
     async sendServoConfigurations() {
-        const fcStore = useFlightControllerStore();
-        for (let servoIndex = 0; servoIndex < fcStore.servoConfig.length; servoIndex++) {
-            const servoConfiguration = fcStore.servoConfig[servoIndex];
+        // Copied before the first await: a reply that lands between servos (e.g. a read-back after
+        // a failed preview) can replace fcStore.servoConfig, and every payload must come from the
+        // values marshalled for this send.
+        const servoConfigs = useFlightControllerStore().servoConfig.map((cfg) => ({ ...cfg }));
+        for (let servoIndex = 0; servoIndex < servoConfigs.length; servoIndex++) {
+            const servoConfiguration = servoConfigs[servoIndex];
             const buffer = new MspBuffer();
 
             buffer
