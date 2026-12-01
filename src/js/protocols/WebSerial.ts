@@ -155,7 +155,8 @@ class WebSerial extends EventTarget {
 
     isNeedBatchWrite = false;
 
-    constructor() {
+    /** @param options.monitorDevices - follow ports being plugged in and out (default true). */
+    constructor(options: { monitorDevices?: boolean } = {}) {
         super();
 
         this.connected = false;
@@ -187,9 +188,12 @@ class WebSerial extends EventTarget {
         this.handleDisconnect = this.handleDisconnect.bind(this);
         this.handleReceiveBytes = this.handleReceiveBytes.bind(this);
 
-        // Initialize device connection/disconnection listeners
-        serial.addEventListener("connect", (e) => this.handleNewDevice(e.target as WebSerialPort));
-        serial.addEventListener("disconnect", (e) => this.handleRemovedDevice(e.target as WebSerialPort));
+        // Initialize device connection/disconnection listeners. They are never removed, so an instance made
+        // per connection attempt goes without.
+        if (options.monitorDevices ?? true) {
+            serial.addEventListener("connect", (e) => this.handleNewDevice(e.target as WebSerialPort));
+            serial.addEventListener("disconnect", (e) => this.handleRemovedDevice(e.target as WebSerialPort));
+        }
 
         this.isNeedBatchWrite = false;
         // Fire-and-forget load, kept out of the constructor body (Sonar S7059).
