@@ -208,10 +208,11 @@ export const useMavlinkTelemetryStore = defineStore("mavlinkTelemetry", () => {
     mavlink.subscribe(onFrame);
 
     // Another vehicle's telemetry starts afresh; what the last one reported says nothing about it. Adopting
-    // a vehicle passes through null, so compare with the last vehicle there was.
-    let lastVehicle: string | null = null;
+    // a vehicle passes through null, so compare with the last vehicle there was. vehicleId also changes when
+    // another aircraft reuses the old one's ids.
+    let lastVehicle: number | null = null;
     watch(
-        () => (mavlink.vehicle ? `${mavlink.vehicle.sysid}:${mavlink.vehicle.compid}` : null),
+        () => (mavlink.vehicle ? mavlink.vehicleId : null),
         (vehicle) => {
             if (vehicle === null) {
                 return;
