@@ -452,7 +452,6 @@
                                             :max="maxSliderValue"
                                             :model-value="motorValues[i - 1]"
                                             :disabled="slidersDisabled"
-                                            tooltip
                                             class="h-24"
                                             @update:model-value="onMotorValueUpdate(i - 1, $event)"
                                         />
@@ -465,7 +464,6 @@
                                             :model-value="masterValue"
                                             :disabled="slidersDisabled"
                                             color="warning"
-                                            tooltip
                                             class="h-24"
                                             @update:model-value="onMasterValueUpdate($event)"
                                         />
