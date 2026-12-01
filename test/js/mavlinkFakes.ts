@@ -247,6 +247,13 @@ export class FakeVehicle {
                 this.sendValue(index);
                 return;
             }
+            case "COMMAND_INT": {
+                const results = this.commandResults.get(frame.fields.command);
+                for (const result of results === undefined ? [] : Array.isArray(results) ? results : [results]) {
+                    this.ack(frame.fields.command, result);
+                }
+                return;
+            }
             case "COMMAND_LONG":
                 if (this.handleCommand(frame)) {
                     return;

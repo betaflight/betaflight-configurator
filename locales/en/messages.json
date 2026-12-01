@@ -9815,5 +9815,83 @@
     },
     "mavlinkResultNoAnswer": {
         "message": "No answer from the flight controller."
+    },
+    "mavlinkGuidedTitle": {
+        "message": "Guided flight"
+    },
+    "mavlinkGuidedHelp": {
+        "message": "Click the map to pick a target, then send the vehicle there. Altitudes are above the home point, so the flight controller needs a home fix. It refuses what its arming and navigation checks don't allow."
+    },
+    "mavlinkGuidedPickTarget": {
+        "message": "Click the map to pick a target."
+    },
+    "mavlinkGuidedTarget": {
+        "message": "Target: {{lat}}, {{lon}}"
+    },
+    "mavlinkGuidedAltitude": {
+        "message": "Altitude (m above home)"
+    },
+    "mavlinkGuidedAltitudeHelp": {
+        "message": "For Takeoff, the height to climb to. For Go to and Orbit, leave it empty to keep the current altitude."
+    },
+    "mavlinkGuidedSpeed": {
+        "message": "Speed (m/s)"
+    },
+    "mavlinkGuidedSpeedHelp": {
+        "message": "Leave it empty for the flight controller's default speed."
+    },
+    "mavlinkGuidedOrbitRadius": {
+        "message": "Orbit radius (m)"
+    },
+    "mavlinkGuidedCurrentAltitude": {
+        "message": "the current altitude"
+    },
+    "mavlinkGuidedTakeoff": {
+        "message": "Take off"
+    },
+    "mavlinkGuidedLand": {
+        "message": "Land"
+    },
+    "mavlinkGuidedGoTo": {
+        "message": "Go to target"
+    },
+    "mavlinkGuidedOrbit": {
+        "message": "Orbit target"
+    },
+    "mavlinkGuidedPause": {
+        "message": "Pause"
+    },
+    "mavlinkGuidedResume": {
+        "message": "Continue mission"
+    },
+    "mavlinkGuidedStartMission": {
+        "message": "Start mission"
+    },
+    "mavlinkGuidedSetSpeed": {
+        "message": "Set speed"
+    },
+    "mavlinkGuidedResetSpeed": {
+        "message": "Default speed"
+    },
+    "mavlinkGuidedTakeoffConfirm": {
+        "message": "Arm, take off and hold at {{altitude}} m above home? The motors start."
+    },
+    "mavlinkGuidedLandConfirm": {
+        "message": "Land where the vehicle is now?"
+    },
+    "mavlinkGuidedGoToConfirm": {
+        "message": "Fly to the target at {{altitude}} m above home and hold there?"
+    },
+    "mavlinkGuidedOrbitConfirm": {
+        "message": "Fly to the target and circle it at {{altitude}} m above home?"
+    },
+    "mavlinkGuidedResumeConfirm": {
+        "message": "Continue the mission from where it was interrupted?"
+    },
+    "mavlinkGuidedStartMissionConfirm": {
+        "message": "Start the mission stored on the flight controller from its first waypoint?"
+    },
+    "mavlinkTakeoffUnsupported": {
+        "message": "This firmware was built without remote arming, so it can't take off on command."
     }
 }

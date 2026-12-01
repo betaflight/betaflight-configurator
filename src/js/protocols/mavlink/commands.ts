@@ -26,6 +26,20 @@ import type { ParamSender, ParamTarget } from "./params";
 /** The seven float parameters of COMMAND_LONG; unset ones are sent as 0. */
 export type CommandParams = [number?, number?, number?, number?, number?, number?, number?];
 
+/** A position for COMMAND_INT. A missing coordinate is sent as "not given", never as zero. */
+export interface CommandPosition {
+    /** MAV_FRAME of the altitude, a global frame. */
+    frame: number;
+    /** Degrees. */
+    lat?: number | null;
+    lon?: number | null;
+    /** Metres in `frame`. */
+    alt?: number | null;
+}
+
+/** COMMAND_INT's "no coordinate" value for x and y. */
+const INT32_MAX = 0x7fffffff;
+
 export interface CommandResult {
     /** MAV_RESULT, or null when no acknowledgement arrived. */
     result: number | null;
@@ -73,13 +87,65 @@ export class MavlinkCommandClient {
         }
     }
 
-    /** Sends a command and resolves with the vehicle's final answer. */
-    async send(command: number, params: CommandParams = []): Promise<CommandResult> {
+    /**
+     * Sends a command as COMMAND_LONG and resolves with the vehicle's final answer. For commands without
+     * a position only: Betaflight reads param5 to param7 of COMMAND_LONG as a position in degrees and
+     * metres AMSL, so an unused 0 there would be a real altitude. Use sendWithPosition for the others.
+     */
+    send(command: number, params: CommandParams = []): Promise<CommandResult> {
+        return this.queue(command, (confirmation) =>
+            this.sender.send("COMMAND_LONG", {
+                target_system: this.target.sysid,
+                target_component: this.target.compid,
+                command,
+                confirmation,
+                param1: params[0] ?? 0,
+                param2: params[1] ?? 0,
+                param3: params[2] ?? 0,
+                param4: params[3] ?? 0,
+                param5: params[4] ?? 0,
+                param6: params[5] ?? 0,
+                param7: params[6] ?? 0,
+            }),
+        );
+    }
+
+    /**
+     * Sends a command as COMMAND_INT, which carries the position at full precision and names its frame.
+     * @param params - param1 to param4; unset ones are sent as 0.
+     */
+    sendWithPosition(
+        command: number,
+        params: [number?, number?, number?, number?],
+        position: CommandPosition,
+    ): Promise<CommandResult> {
+        const coordinate = (degrees: number | null | undefined) =>
+            degrees === null || degrees === undefined ? INT32_MAX : Math.round(degrees * 1e7);
+        return this.queue(command, () =>
+            this.sender.send("COMMAND_INT", {
+                target_system: this.target.sysid,
+                target_component: this.target.compid,
+                frame: position.frame,
+                command,
+                current: 0,
+                autocontinue: 0,
+                param1: params[0] ?? 0,
+                param2: params[1] ?? 0,
+                param3: params[2] ?? 0,
+                param4: params[3] ?? 0,
+                x: coordinate(position.lat),
+                y: coordinate(position.lon),
+                z: position.alt ?? Number.NaN,
+            }),
+        );
+    }
+
+    private async queue(command: number, sendOnce: (confirmation: number) => Promise<boolean>): Promise<CommandResult> {
         // Wait for an earlier send of the same command; its ack would otherwise answer this one.
         while (this.pending.has(command)) {
             await this.pending.get(command);
         }
-        const run = this.run(command, params);
+        const run = this.run(command, sendOnce);
         this.pending.set(command, run);
         try {
             return await run;
@@ -93,7 +159,7 @@ export class MavlinkCommandClient {
         this.waiters.clear();
     }
 
-    private run(command: number, params: CommandParams): Promise<CommandResult> {
+    private run(command: number, sendFrame: (confirmation: number) => Promise<boolean>): Promise<CommandResult> {
         return new Promise((resolve) => {
             let attempt = 0;
             let inProgress = false;
@@ -105,19 +171,7 @@ export class MavlinkCommandClient {
                 resolve(result);
             };
             const sendOnce = () => {
-                void this.sender.send("COMMAND_LONG", {
-                    target_system: this.target.sysid,
-                    target_component: this.target.compid,
-                    command,
-                    confirmation: attempt,
-                    param1: params[0] ?? 0,
-                    param2: params[1] ?? 0,
-                    param3: params[2] ?? 0,
-                    param4: params[3] ?? 0,
-                    param5: params[4] ?? 0,
-                    param6: params[5] ?? 0,
-                    param7: params[6] ?? 0,
-                });
+                void sendFrame(attempt);
                 attempt++;
                 timer = setTimeout(onTimeout, this.timeoutMs);
             };

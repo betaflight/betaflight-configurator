@@ -23,7 +23,15 @@ import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import type { MavlinkFrame } from "../js/protocols/mavlink/codec";
 import { MavlinkCommandClient, type CommandClientOptions, type CommandResult } from "../js/protocols/mavlink/commands";
-import { MAV_CMD, MAV_MODE_FLAG, MAV_MODE_PROPERTY, MAVLINK_MESSAGES } from "../js/protocols/mavlink/definitions";
+import {
+    MAV_CMD,
+    MAV_DO_REPOSITION_FLAGS,
+    MAV_FRAME,
+    MAV_MODE_FLAG,
+    MAV_MODE_PROPERTY,
+    MAVLINK_MESSAGES,
+    SPEED_TYPE,
+} from "../js/protocols/mavlink/definitions";
 import { useMavlinkStore } from "./mavlink";
 
 /** One entry of the vehicle's AVAILABLE_MODES list. */
@@ -43,6 +51,19 @@ const MODES_RETRY_MS = 1000;
 const MODES_ATTEMPTS = 3;
 /** COMPONENT_ARM_DISARM param2: force, which bypasses the arming checks. Never sent. */
 const ARM_NO_FORCE = 0;
+/** Guided targets are given relative to home; the firmware converts them to AMSL and refuses without a home fix. */
+const GUIDED_FRAME = MAV_FRAME.GLOBAL_RELATIVE_ALT_INT;
+/** DO_REPOSITION and DO_CHANGE_SPEED: use the vehicle's default speed. */
+const DEFAULT_SPEED = -1;
+const RESET_SPEED = -2;
+
+/** A guided target. A null altitude keeps the vehicle's current one. */
+export interface GuidedTarget {
+    lat: number;
+    lon: number;
+    /** Metres above home. */
+    alt: number | null;
+}
 
 /** Flight modes and vehicle commands over the MAVLink link. */
 export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
@@ -201,6 +222,61 @@ export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
         return command(MAV_CMD.NAV_RETURN_TO_LAUNCH);
     }
 
+    function guided(id: number, params: [number?, number?, number?, number?], target: Partial<GuidedTarget>) {
+        return client
+            ? client.sendWithPosition(id, params, {
+                  frame: GUIDED_FRAME,
+                  lat: target.lat,
+                  lon: target.lon,
+                  alt: target.alt,
+              })
+            : Promise.resolve({ result: null, resultParam2: 0 });
+    }
+
+    /** Takes off and holds at an altitude above home. Betaflight needs remote arming built in for this. */
+    function takeoff(altitude: number): Promise<CommandResult> {
+        return guided(MAV_CMD.NAV_TAKEOFF, [0, 0, 0, Number.NaN], { alt: altitude });
+    }
+
+    /** Lands where the vehicle is. */
+    function land(): Promise<CommandResult> {
+        return guided(MAV_CMD.NAV_LAND, [0, 0, 0, Number.NaN], {});
+    }
+
+    /** Flies to a point and holds there, switching the vehicle to guided flight. */
+    function goTo(target: GuidedTarget, speed: number | null = null): Promise<CommandResult> {
+        return guided(
+            MAV_CMD.DO_REPOSITION,
+            [speed ?? DEFAULT_SPEED, MAV_DO_REPOSITION_FLAGS.CHANGE_MODE, 0, Number.NaN],
+            target,
+        );
+    }
+
+    /** Circles a point until told otherwise. A null radius or speed uses the vehicle's default. */
+    function orbit(target: GuidedTarget, radius: number | null, speed: number | null = null): Promise<CommandResult> {
+        return guided(MAV_CMD.DO_ORBIT, [radius ?? Number.NaN, speed ?? Number.NaN, 0, 0], target);
+    }
+
+    /** Stops and holds where the vehicle is. */
+    function pause(): Promise<CommandResult> {
+        return command(MAV_CMD.DO_PAUSE_CONTINUE, [0]);
+    }
+
+    /** Continues the mission a pause or guided command interrupted. */
+    function resume(): Promise<CommandResult> {
+        return command(MAV_CMD.DO_PAUSE_CONTINUE, [1]);
+    }
+
+    /** Starts the mission stored on the vehicle. */
+    function startMission(): Promise<CommandResult> {
+        return command(MAV_CMD.MISSION_START, [0, 0]);
+    }
+
+    /** Overrides the guided and mission ground speed; null returns to the vehicle's default. */
+    function changeSpeed(speed: number | null): Promise<CommandResult> {
+        return command(MAV_CMD.DO_CHANGE_SPEED, [SPEED_TYPE.GROUNDSPEED, speed ?? RESET_SPEED, -1]);
+    }
+
     function setClientOptions(options: CommandClientOptions): void {
         clientOptions = options;
     }
@@ -216,6 +292,14 @@ export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
         arm,
         disarm,
         returnToLaunch,
+        takeoff,
+        land,
+        goTo,
+        orbit,
+        pause,
+        resume,
+        startMission,
+        changeSpeed,
         setClientOptions,
     };
 });

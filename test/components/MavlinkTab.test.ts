@@ -26,6 +26,8 @@ import { computed, defineComponent, h, ref } from "vue";
 
 const connection = vi.hoisted(() => ({ disconnect: vi.fn(), connect: vi.fn() }));
 const failsafe = vi.hoisted(() => ({ needsConfirm: false }));
+/** The guided panel's onReady; tests call it with a stand-in for the OpenLayers map. */
+const located = vi.hoisted(() => ({ onReady: null as ((instance: unknown) => void) | null }));
 
 vi.mock("i18next-vue", () => ({
     useTranslation: () => ({ t: (key: string) => key, i18next: { exists: () => false } }),
@@ -50,6 +52,16 @@ vi.mock("../../src/composables/useMavlinkConnection", () => ({
         disconnect: connection.disconnect,
     }),
 }));
+// The guided map is OpenLayers; the panel tests hand it a stand-in through onReady instead.
+vi.mock("../../src/composables/useLocatedMap", async () => {
+    const { ref } = await import("vue");
+    return {
+        useLocatedMap: (options: { onReady: (instance: unknown) => void }) => {
+            located.onReady = options.onReady;
+            return { mapRef: ref(null), mapContainerRef: ref(null), isLoading: ref(false) };
+        },
+    };
+});
 vi.mock("../../src/composables/useMavlinkGcsFailsafe", () => ({
     useMavlinkGcsFailsafe: () => ({
         failsafeState: computed(() => "on"),
@@ -62,6 +74,8 @@ import type { SerialProtocol } from "../../src/js/serial";
 import MavlinkLinkPanel from "../../src/components/tabs/mavlink/MavlinkLinkPanel.vue";
 import MavlinkParamsPanel from "../../src/components/tabs/mavlink/MavlinkParamsPanel.vue";
 import MavlinkControlPanel from "../../src/components/tabs/mavlink/MavlinkControlPanel.vue";
+import MavlinkGuidedPanel from "../../src/components/tabs/mavlink/MavlinkGuidedPanel.vue";
+import { fromLonLat } from "ol/proj";
 import { useMavlinkControlStore } from "../../src/stores/mavlinkControl";
 import MavlinkTab from "../../src/components/tabs/MavlinkTab.vue";
 import {
@@ -312,5 +326,113 @@ describe("MavlinkControlPanel", () => {
         (wrapper.findComponent('[data-testid="mavlink-mode"]') as VueWrapper).vm.$emit("update:model-value", 1);
         await flushPromises();
         expect(setMode).toHaveBeenCalledWith(expect.objectContaining({ name: "Angle", customMode: 1 }));
+    });
+});
+
+describe("MavlinkGuidedPanel", () => {
+    let control: ReturnType<typeof useMavlinkControlStore>;
+    let mavlink: ReturnType<typeof useMavlinkStore>;
+    let transport: FakeTransport;
+
+    beforeEach(async () => {
+        setActivePinia(createPinia());
+        located.onReady = null;
+        transport = new FakeTransport();
+        mavlink = useMavlinkStore();
+        mavlink.setLinkOptions({
+            heartbeatIntervalMs: 0,
+            createTransport: () => transport as unknown as SerialProtocol,
+        });
+        control = useMavlinkControlStore();
+        await mavlink.connect("tcp://127.0.0.1:5762");
+        transport.receive(vehicleHeartbeat());
+        await flushPromises();
+    });
+
+    afterEach(async () => {
+        await mavlink.disconnect();
+    });
+
+    /** Hands the panel a stand-in map and returns a function that clicks it at a position. */
+    function readyMap(): (lat: number, lon: number) => void {
+        let onClick: ((event: { coordinate: number[] }) => void) | null = null;
+        located.onReady!({
+            map: { addLayer: vi.fn(), on: (_type: string, fn: typeof onClick) => (onClick = fn) },
+            mapView: { setCenter: vi.fn() },
+            iconGeometry: { setCoordinates: vi.fn() },
+            iconFeature: { setStyle: vi.fn() },
+            iconStyleGPS: {},
+        });
+        return (lat, lon) => onClick!({ coordinate: fromLonLat([lon, lat]) });
+    }
+
+    const accepted = () => vi.fn().mockResolvedValue({ result: MAV_RESULT.ACCEPTED, resultParam2: 0 });
+
+    it("shows no craft on the map until the vehicle reports a position", async () => {
+        shallowMount(MavlinkGuidedPanel, mountOptions);
+        const iconFeature = { setStyle: vi.fn() };
+        const gps = { name: "gps-style" };
+        located.onReady!({
+            map: { addLayer: vi.fn(), on: vi.fn() },
+            mapView: { setCenter: vi.fn() },
+            iconGeometry: { setCoordinates: vi.fn() },
+            iconFeature,
+            iconStyleGPS: gps,
+        });
+        expect(iconFeature.setStyle).toHaveBeenCalledOnce();
+        expect(iconFeature.setStyle).not.toHaveBeenCalledWith(gps);
+
+        transport.receive(
+            vehicleFrame("GLOBAL_POSITION_INT", {
+                time_boot_ms: 0,
+                lat: -338500000,
+                lon: 1512100000,
+                alt: 0,
+                relative_alt: 0,
+                vx: 0,
+                vy: 0,
+                vz: 0,
+                hdg: 0,
+            }),
+        );
+        await flushPromises();
+        expect(iconFeature.setStyle).toHaveBeenLastCalledWith(gps);
+    });
+
+    it("pauses at once, without a confirmation", async () => {
+        const pause = accepted();
+        control.pause = pause;
+        const wrapper = shallowMount(MavlinkGuidedPanel, mountOptions);
+        await click(wrapper, "mavlink-pause");
+        expect(pause).toHaveBeenCalledOnce();
+    });
+
+    it("goes to the clicked point at the set altitude once confirmed", async () => {
+        const goTo = accepted();
+        control.goTo = goTo;
+        const wrapper = shallowMount(MavlinkGuidedPanel, mountOptions);
+        expect(wrapper.find('[data-testid="mavlink-goto"]').attributes("disabled")).toBeDefined();
+
+        readyMap()(-33.85, 151.21);
+        await flushPromises();
+        await click(wrapper, "mavlink-goto");
+        expect(goTo).not.toHaveBeenCalled();
+        await click(wrapper, "mavlink-guided-confirm");
+
+        expect(goTo).toHaveBeenCalledOnce();
+        const [target, speed] = goTo.mock.calls[0];
+        expect(target.lat).toBeCloseTo(-33.85, 9);
+        expect(target.lon).toBeCloseTo(151.21, 9);
+        expect(target.alt).toBe(10);
+        expect(speed).toBeNull();
+    });
+
+    it("explains a takeoff refused on a build without remote arming", async () => {
+        control.takeoff = vi.fn().mockResolvedValue({ result: MAV_RESULT.UNSUPPORTED, resultParam2: 0 });
+        const wrapper = shallowMount(MavlinkGuidedPanel, mountOptions);
+        await click(wrapper, "mavlink-takeoff");
+        await click(wrapper, "mavlink-guided-confirm");
+        expect(control.takeoff).toHaveBeenCalledWith(10);
+        expect(wrapper.text()).toContain("mavlinkTakeoffUnsupported");
     });
 });

@@ -52,6 +52,26 @@ export interface MavlinkGps {
     alt: number;
 }
 
+/** GLOBAL_POSITION_INT: the vehicle's fused position. */
+export interface MavlinkPosition {
+    /** Degrees. */
+    lat: number;
+    lon: number;
+    /** Metres above mean sea level, and above home. */
+    altAmsl: number;
+    altRelative: number;
+    /** Degrees, or null when unknown. */
+    heading: number | null;
+}
+
+/** HOME_POSITION, which the firmware sends once it has a home fix. */
+export interface MavlinkHome {
+    lat: number;
+    lon: number;
+    /** Metres above mean sea level. */
+    alt: number;
+}
+
 export interface MavlinkHud {
     groundspeed: number;
     alt: number;
@@ -78,6 +98,8 @@ export const useMavlinkTelemetryStore = defineStore("mavlinkTelemetry", () => {
     const battery = shallowRef<MavlinkBattery | null>(null);
     const gps = shallowRef<MavlinkGps | null>(null);
     const hud = shallowRef<MavlinkHud | null>(null);
+    const position = shallowRef<MavlinkPosition | null>(null);
+    const home = shallowRef<MavlinkHome | null>(null);
     const statusTexts = ref<MavlinkStatusText[]>([]);
     /** Messages per second from the vehicle, by message name, over the last window. */
     const rates = ref<Record<string, number>>({});
@@ -133,6 +155,22 @@ export const useMavlinkTelemetryStore = defineStore("mavlinkTelemetry", () => {
                     throttle: frame.fields.throttle,
                 };
                 break;
+            case "GLOBAL_POSITION_INT":
+                position.value = {
+                    lat: frame.fields.lat / 1e7,
+                    lon: frame.fields.lon / 1e7,
+                    altAmsl: frame.fields.alt / 1000,
+                    altRelative: frame.fields.relative_alt / 1000,
+                    heading: frame.fields.hdg === 0xffff ? null : frame.fields.hdg / 100,
+                };
+                break;
+            case "HOME_POSITION":
+                home.value = {
+                    lat: frame.fields.latitude / 1e7,
+                    lon: frame.fields.longitude / 1e7,
+                    alt: frame.fields.altitude / 1000,
+                };
+                break;
             case "STATUSTEXT":
                 statusTexts.value = [
                     { severity: frame.fields.severity, text: frame.fields.text, at: Date.now() },
@@ -160,6 +198,8 @@ export const useMavlinkTelemetryStore = defineStore("mavlinkTelemetry", () => {
         battery.value = null;
         gps.value = null;
         hud.value = null;
+        position.value = null;
+        home.value = null;
         statusTexts.value = [];
         rates.value = {};
         counts = {};
@@ -185,5 +225,5 @@ export const useMavlinkTelemetryStore = defineStore("mavlinkTelemetry", () => {
         { immediate: true },
     );
 
-    return { attitude, battery, gps, hud, statusTexts, rates };
+    return { attitude, battery, gps, hud, position, home, statusTexts, rates };
 });

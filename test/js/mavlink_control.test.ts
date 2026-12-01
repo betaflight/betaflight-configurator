@@ -6,10 +6,13 @@ import { MavlinkParser } from "../../src/js/protocols/mavlink/codec";
 import { MavlinkCommandClient } from "../../src/js/protocols/mavlink/commands";
 import {
     MAV_CMD,
+    MAV_DO_REPOSITION_FLAGS,
+    MAV_FRAME,
     MAV_MODE_FLAG,
     MAV_MODE_PROPERTY,
     MAV_RESULT,
     MAV_STANDARD_MODE,
+    SPEED_TYPE,
 } from "../../src/js/protocols/mavlink/definitions";
 import { useMavlinkStore } from "../../src/stores/mavlink";
 import { useMavlinkControlStore } from "../../src/stores/mavlinkControl";
@@ -226,5 +229,113 @@ describe("useMavlinkControlStore", () => {
 
     it("answers no result with no vehicle", async () => {
         expect(await control.disarm()).toEqual({ result: null, resultParam2: 0 });
+    });
+});
+
+describe("guided commands", () => {
+    let vehicle: FakeVehicle;
+    let transport: FakeTransport;
+    let mavlink: ReturnType<typeof useMavlinkStore>;
+    let control: ReturnType<typeof useMavlinkControlStore>;
+
+    const lastInt = () =>
+        vehicle.received.filter((f) => f.name === "COMMAND_INT").at(-1)!.fields as Record<string, number>;
+    const lastLong = () => commandsOf(vehicle).at(-1)!;
+
+    beforeEach(async () => {
+        setActivePinia(createPinia());
+        transport = new FakeTransport();
+        vehicle = new FakeVehicle([]);
+        vehicle.deliver = (bytes) => transport.receive(bytes);
+        transport.send.mockImplementation(async (data: Uint8Array) => {
+            vehicle.accept(data);
+            return { bytesSent: data.length };
+        });
+        for (const command of [
+            MAV_CMD.NAV_TAKEOFF,
+            MAV_CMD.NAV_LAND,
+            MAV_CMD.DO_REPOSITION,
+            MAV_CMD.DO_ORBIT,
+            MAV_CMD.DO_PAUSE_CONTINUE,
+            MAV_CMD.MISSION_START,
+            MAV_CMD.DO_CHANGE_SPEED,
+        ]) {
+            vehicle.commandResults.set(command, MAV_RESULT.ACCEPTED);
+        }
+        mavlink = useMavlinkStore();
+        mavlink.setLinkOptions({
+            heartbeatIntervalMs: 0,
+            createTransport: () => transport as unknown as SerialProtocol,
+        });
+        control = useMavlinkControlStore();
+        await mavlink.connect("tcp://127.0.0.1:5762");
+        transport.receive(vehicleHeartbeat());
+        await Promise.resolve();
+    });
+
+    afterEach(async () => {
+        await mavlink.disconnect();
+    });
+
+    it("takes off to an altitude above home, with no position", async () => {
+        expect((await control.takeoff(15)).result).toBe(MAV_RESULT.ACCEPTED);
+        const sent = lastInt();
+        expect(sent).toMatchObject({
+            command: MAV_CMD.NAV_TAKEOFF,
+            frame: MAV_FRAME.GLOBAL_RELATIVE_ALT_INT,
+            x: 0x7fffffff,
+            y: 0x7fffffff,
+            z: 15,
+            target_system: 1,
+            target_component: 1,
+        });
+        expect(Number.isNaN(sent.param4)).toBe(true);
+    });
+
+    it("lands where it is: no position and no altitude, never a zero", async () => {
+        await control.land();
+        const sent = lastInt();
+        expect(sent).toMatchObject({ command: MAV_CMD.NAV_LAND, x: 0x7fffffff, y: 0x7fffffff });
+        expect(Number.isNaN(sent.z)).toBe(true);
+    });
+
+    it("goes to a point at full precision, switching to guided, with the default speed", async () => {
+        await control.goTo({ lat: -33.8523456, lon: 151.2108123, alt: null });
+        const sent = lastInt();
+        expect(sent).toMatchObject({
+            command: MAV_CMD.DO_REPOSITION,
+            param1: -1,
+            param2: MAV_DO_REPOSITION_FLAGS.CHANGE_MODE,
+            x: -338523456,
+            y: 1512108123,
+        });
+        expect(Number.isNaN(sent.z)).toBe(true);
+
+        await control.goTo({ lat: 1, lon: 2, alt: 20 }, 5);
+        expect(lastInt()).toMatchObject({ param1: 5, z: 20 });
+    });
+
+    it("orbits a point, the vehicle's default radius when none is given", async () => {
+        await control.orbit({ lat: 1, lon: 2, alt: 30 }, 25, 3);
+        expect(lastInt()).toMatchObject({ command: MAV_CMD.DO_ORBIT, param1: 25, param2: 3, param4: 0, z: 30 });
+        await control.orbit({ lat: 1, lon: 2, alt: null }, null);
+        expect(Number.isNaN(lastInt().param1)).toBe(true);
+    });
+
+    it("pauses, continues, starts the mission and sets or resets the speed", async () => {
+        await control.pause();
+        expect(lastLong()).toMatchObject({ command: MAV_CMD.DO_PAUSE_CONTINUE, param1: 0 });
+        await control.resume();
+        expect(lastLong()).toMatchObject({ command: MAV_CMD.DO_PAUSE_CONTINUE, param1: 1 });
+        await control.startMission();
+        expect(lastLong()).toMatchObject({ command: MAV_CMD.MISSION_START, param1: 0 });
+        await control.changeSpeed(4.5);
+        expect(lastLong()).toMatchObject({
+            command: MAV_CMD.DO_CHANGE_SPEED,
+            param1: SPEED_TYPE.GROUNDSPEED,
+            param2: 4.5,
+        });
+        await control.changeSpeed(null);
+        expect(lastLong()).toMatchObject({ param2: -2 });
     });
 });

@@ -1519,6 +1519,11 @@ export const MAV_COMPONENT = {
     MAV_COMP_ID_SYSTEM_CONTROL: 250,
 } as const;
 
+export const MAV_DO_REPOSITION_FLAGS = {
+    CHANGE_MODE: 1,
+    RELATIVE_YAW: 2,
+} as const;
+
 export const MAV_FRAME = {
     GLOBAL: 0,
     LOCAL_NED: 1,
@@ -1822,4 +1827,11 @@ export const PREFLIGHT_STORAGE_PARAMETER_ACTION = {
     PARAM_RESET_FACTORY_DEFAULT: 2,
     PARAM_RESET_SENSOR_DEFAULT: 3,
     PARAM_RESET_ALL_DEFAULT: 4,
+} as const;
+
+export const SPEED_TYPE = {
+    AIRSPEED: 0,
+    GROUNDSPEED: 1,
+    CLIMB_SPEED: 2,
+    DESCENT_SPEED: 3,
 } as const;

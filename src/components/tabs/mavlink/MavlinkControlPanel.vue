@@ -69,8 +69,7 @@ import { useTranslation } from "i18next-vue";
 import UiBox from "@/components/elements/UiBox.vue";
 import SettingRow from "@/components/elements/SettingRow.vue";
 import Dialog from "@/components/elements/Dialog.vue";
-import type { CommandResult } from "@/js/protocols/mavlink/commands";
-import { MAV_RESULT } from "@/js/protocols/mavlink/definitions";
+import { useMavlinkCommandOutcome } from "@/composables/useMavlinkCommandOutcome";
 import { useMavlinkStore } from "@/stores/mavlink";
 import { useMavlinkControlStore } from "@/stores/mavlinkControl";
 
@@ -80,9 +79,8 @@ const { t } = useTranslation();
 const mavlink = useMavlinkStore();
 const control = useMavlinkControlStore();
 
-const busy = ref(false);
+const { busy, outcome, run } = useMavlinkCommandOutcome();
 const confirming = ref<Action | null>(null);
-const outcome = ref<{ ok: boolean; text: string } | null>(null);
 
 const modeItems = computed(() => control.selectableModes.map((m) => ({ label: m.name, value: m.customMode })));
 
@@ -93,31 +91,6 @@ const ACTION_KEYS: Record<Action, { title: string; body: string }> = {
 };
 const confirmTitle = computed(() => (confirming.value ? t(ACTION_KEYS[confirming.value].title) : ""));
 const confirmBody = computed(() => (confirming.value ? t(ACTION_KEYS[confirming.value].body) : ""));
-
-function describe(result: CommandResult, unsupportedKey = "mavlinkResultUnsupported"): { ok: boolean; text: string } {
-    switch (result.result) {
-        case MAV_RESULT.ACCEPTED:
-            return { ok: true, text: t("mavlinkResultAccepted") };
-        case MAV_RESULT.TEMPORARILY_REJECTED:
-            return { ok: false, text: t("mavlinkResultTemporarilyRejected") };
-        case MAV_RESULT.UNSUPPORTED:
-            return { ok: false, text: t(unsupportedKey) };
-        case null:
-            return { ok: false, text: t("mavlinkResultNoAnswer") };
-        default:
-            return { ok: false, text: t("mavlinkResultRefused") };
-    }
-}
-
-async function run(task: () => Promise<CommandResult>, unsupportedKey?: string): Promise<void> {
-    busy.value = true;
-    outcome.value = null;
-    try {
-        outcome.value = describe(await task(), unsupportedKey);
-    } finally {
-        busy.value = false;
-    }
-}
 
 function selectMode(customMode: number): void {
     const mode = control.modes.find((m) => m.customMode === customMode);
