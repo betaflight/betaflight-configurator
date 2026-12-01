@@ -36,6 +36,8 @@ import { MavlinkLink, type MavlinkLinkOptions } from "../js/protocols/mavlink/li
 export const HEARTBEAT_TIMEOUT_MS = 3000;
 const AUTOPILOT_VERSION_RETRY_MS = 1000;
 const AUTOPILOT_VERSION_ATTEMPTS = 3;
+/** How long a new connect waits for a released link to close; a close that never settles must not block it. */
+export const CLOSE_TIMEOUT_MS = 5000;
 
 export type MavlinkLinkStatus = "disconnected" | "connecting" | "connected";
 
@@ -80,6 +82,8 @@ export const useMavlinkStore = defineStore("mavlink", () => {
     let attemptId = 0;
     /** Settles once every link this store has let go of has finished closing. */
     let closing: Promise<void> = Promise.resolve();
+    /** Opens in progress by target, each settling once its attempt has opened and, if superseded, closed. */
+    const openings = new Map<string, Promise<void>>();
     let clock: ReturnType<typeof setInterval> | null = null;
     let versionTimer: ReturnType<typeof setTimeout> | null = null;
     // Lets tests and later slices swap the link's transport factory or timing.
@@ -111,6 +115,11 @@ export const useMavlinkStore = defineStore("mavlink", () => {
     }
 
     function resetVehicle(): void {
+        // The old vehicle's version requests stop; a new one starts its own.
+        if (versionTimer) {
+            clearTimeout(versionTimer);
+            versionTimer = null;
+        }
         vehicle.value = null;
         lastHeartbeatAt.value = 0;
         autopilotVersion.value = null;
@@ -225,19 +234,32 @@ export const useMavlinkStore = defineStore("mavlink", () => {
         // Taken first: a disconnect, or a newer connect, from here on supersedes this attempt.
         const attempt = ++attemptId;
         await closeLink();
-        // A link let go of earlier (an unawaited disconnect, a superseded attempt) may still hold the port.
+        // A link let go of earlier (an unawaited disconnect, a superseded attempt) may still hold the port,
+        // and so may a superseded open of the same target that is still in progress. Other targets don't
+        // share a port, so they don't wait for it.
         await closing;
+        await openings.get(target);
         if (attempt !== attemptId) {
             return false;
         }
         status.value = "connecting";
         path.value = target;
         const next = markRaw(new MavlinkLink(linkOptions));
-        const opened = await next.connect(target, options);
-        if (attempt !== attemptId) {
-            if (opened) {
+        const run = (async () => {
+            const opened = await next.connect(target, options);
+            if (opened && attempt !== attemptId) {
                 await trackClose(next);
             }
+            return opened;
+        })();
+        const settled = run.then(
+            () => undefined,
+            () => undefined,
+        );
+        openings.set(target, settled);
+        void settled.then(() => openings.get(target) === settled && openings.delete(target));
+        const opened = await run;
+        if (attempt !== attemptId) {
             return false;
         }
         if (!opened) {
@@ -274,12 +296,25 @@ export const useMavlinkStore = defineStore("mavlink", () => {
         await trackClose(current);
     }
 
-    /** Disconnects a link the store has let go of; connect() waits for it before opening another. */
+    /**
+     * Disconnects a link the store has let go of; connect() waits for it before opening another, up to
+     * CLOSE_TIMEOUT_MS.
+     */
     function trackClose(released: MavlinkLink): Promise<void> {
-        const closed = released.disconnect().then(
-            () => undefined,
-            () => undefined,
-        );
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const deadline = new Promise<void>((resolve) => {
+            timer = setTimeout(() => {
+                console.warn("[MAVLINK] A link did not close in time; opening the next one anyway.");
+                resolve();
+            }, CLOSE_TIMEOUT_MS);
+        });
+        const closed = Promise.race([
+            released.disconnect().then(
+                () => undefined,
+                () => undefined,
+            ),
+            deadline,
+        ]).finally(() => clearTimeout(timer));
         closing = Promise.all([closing, closed]).then(() => undefined);
         return closed;
     }

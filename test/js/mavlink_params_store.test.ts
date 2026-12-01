@@ -287,6 +287,31 @@ describe("useMavlinkParamsStore", () => {
             expect(failsafe.failsafeState.value).toBe("unknown");
         });
 
+        it("doesn't take a replacement aircraft's reply, in the same chunk as its heartbeat, for the old one", async () => {
+            await store.load();
+            vehicle.ignore.PARAM_SET = 10;
+            const pending = store.set("SR_EXT_STAT", 4);
+            await vi.advanceTimersByTimeAsync(0);
+            const heartbeat = vehicleHeartbeat({ seq: 50 }, MAV_AUTOPILOT.ARDUPILOTMEGA);
+            const reply = encodeFrame(
+                "PARAM_VALUE",
+                {
+                    param_id: "SR_EXT_STAT",
+                    param_value: encodeParamValue(MAV_PARAM_TYPE.UINT8, 4),
+                    param_type: MAV_PARAM_TYPE.UINT8,
+                    param_count: 3,
+                    param_index: 2,
+                },
+                { sysid: 1, compid: 1, seq: 51 },
+            );
+            const chunk = new Uint8Array(heartbeat.length + reply.length);
+            chunk.set(heartbeat);
+            chunk.set(reply, heartbeat.length);
+            transport.receive(chunk);
+            await vi.advanceTimersByTimeAsync(10_000);
+            expect((await pending).ok).toBe(false);
+        });
+
         it("clears the list when another vehicle takes over, and refuses to save into it", async () => {
             await store.load();
             await store.set("SR_EXT_STAT", 4);

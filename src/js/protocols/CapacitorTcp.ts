@@ -21,7 +21,7 @@
 
 import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { base64ToUint8Array, uint8ArrayToBase64 } from "../utils/bytes";
-import { registerListeners } from "./capacitorListeners";
+import { registerListeners, removeListeners } from "./capacitorListeners";
 import { bracketHost, unbracketHost } from "../utils/host";
 
 /**
@@ -95,7 +95,7 @@ class CapacitorTcp extends EventTarget {
      * connect() awaits it, so a transport that cannot hear the device never reports a
      * connection. Null when the plugin is missing.
      */
-    _listening: Promise<void> | null;
+    _listening: Promise<PluginListenerHandle[]> | null;
 
     constructor(options: CapacitorTcpOptions = {}) {
         super();
@@ -229,6 +229,13 @@ class CapacitorTcp extends EventTarget {
             console.error(`${this.logHead}Failed to connect to socket: ${e}`);
             this.connected = false;
             this.dispatchEvent(new CustomEvent<CapacitorTcpConnectDetail>("connect", { detail: false }));
+        }
+    }
+
+    /** Removes this instance's native listeners, for an owner that is done with it. */
+    async dispose(): Promise<void> {
+        if (this._listening) {
+            await removeListeners(this._listening);
         }
     }
 

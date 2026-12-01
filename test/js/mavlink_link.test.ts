@@ -106,6 +106,7 @@ describe("MavlinkLink", () => {
         transport.drop();
         expect(close).toHaveBeenCalledOnce();
         expect(link.connected).toBe(false);
+        expect(transport.dispose).toHaveBeenCalledOnce();
 
         const before = transport.sent.length;
         await vi.advanceTimersByTimeAsync(5000);
@@ -119,6 +120,10 @@ describe("MavlinkLink", () => {
 
         await link.disconnect();
         expect(transport.disconnect).toHaveBeenCalledOnce();
+        expect(transport.dispose).toHaveBeenCalledOnce();
+        expect(transport.dispose.mock.invocationCallOrder[0]).toBeGreaterThan(
+            transport.disconnect.mock.invocationCallOrder[0],
+        );
         expect(close).not.toHaveBeenCalled();
         expect(await link.send("PARAM_REQUEST_LIST", { target_system: 1, target_component: 1 })).toBe(false);
     });
@@ -128,6 +133,8 @@ describe("MavlinkLink", () => {
         expect(await link.connect("tcp://127.0.0.1:5762")).toBe(false);
         expect(link.connected).toBe(false);
         expect(transport.sent).toHaveLength(0);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(transport.dispose).toHaveBeenCalledOnce();
     });
 
     it("waits for a transport that opens after connect() resolves (WebSocket)", async () => {
