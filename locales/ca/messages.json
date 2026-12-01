@@ -1,4 +1,7 @@
 {
+    "ledStripLoadFailed": {
+        "message": "No s'ha pogut carregar la configuració dels LED. Torneu a connectar i recarregueu aquesta pestanya abans de desar."
+    },
     "yes": {
         "message": "Sí",
         "description": "General Yes message to be used across the application"
@@ -30,6 +33,18 @@
     },
     "search": {
         "message": "Cerca"
+    },
+    "settingsSearchTitle": {
+        "message": "Configuració de la cerca",
+        "description": "Title and accessible label for the global settings search"
+    },
+    "settingsSearchPlaceholder": {
+        "message": "Cerca configuracions...",
+        "description": "Placeholder text for the global settings search input"
+    },
+    "settingsSearchNoResults": {
+        "message": "No s'ha trobat cap configuració",
+        "description": "Message shown when the global settings search has no matching results"
     },
     "dontShowAgain": {
         "message": "No ho mostris més"
@@ -209,6 +224,24 @@
     "save": {
         "message": "Desa"
     },
+    "saveAndReboot": {
+        "message": "Desa i Reinicia"
+    },
+    "refresh": {
+        "message": "Actualitza"
+    },
+    "saveToFile": {
+        "message": "Desa a arxiu"
+    },
+    "loadFromFile": {
+        "message": "Carrega des del fitxer"
+    },
+    "loadFromClipboard": {
+        "message": "Carrega des del porta-retalls"
+    },
+    "copyToClipboard": {
+        "message": "Copia al porta-retalls"
+    },
     "autoConnectEnabled": {
         "message": "Auto-Connectar: Habilitat - L'App provarà de connectar-se automàticament quan el nou port sigui detectat"
     },
@@ -361,17 +394,17 @@
     "tabOptions": {
         "message": "Opcions"
     },
-    "sidebarOpenOptions": {
-        "message": "Opcions",
-        "description": "Tooltip for the options icon button in the sidebar footer."
+    "sidebarSettingsMenu": {
+        "message": "Configuració",
+        "description": "Accessible label for the gear button in the sidebar footer that opens the settings menu (Options, Log, dark mode, expert mode)."
     },
     "sidebarToggleDarkMode": {
         "message": "Canvi mode fosc / clar",
-        "description": "Tooltip for the dark mode toggle icon button in the sidebar footer."
+        "description": "Item in the sidebar footer settings menu that toggles dark mode."
     },
     "sidebarToggleExpertMode": {
         "message": "Canvi Mode Expert",
-        "description": "Tooltip for the expert mode toggle icon button in the sidebar footer."
+        "description": "Item in the sidebar footer settings menu that toggles expert mode."
     },
     "tabSetup": {
         "message": "Configuració"
@@ -381,6 +414,9 @@
     },
     "sensorConfigHardware": {
         "message": "Hardware del sensor"
+    },
+    "sensorConfigActiveGyros": {
+        "message": "Gyros actius"
     },
     "sensorConfigGyroLabel": {
         "message": "Giro $1"
@@ -638,8 +674,9 @@
     "tabAuxiliary": {
         "message": "Modes"
     },
-    "logActionShow": {
-        "message": "Mostrar Log"
+    "logActionOpenWindow": {
+        "message": "Obrir en una nova finestra",
+        "description": "Opens the activity log in a separate window that can be moved independently of the app."
     },
     "tabLog": {
         "message": "Registre"
@@ -699,6 +736,15 @@
     },
     "stm32UsbDfuNotFound": {
         "message": "USB DFU no trobat"
+    },
+    "dfuDeviceOpenFailed": {
+        "message": "No s'ha pogut obrir el dispositiu DFU. Torneu a connectar el controlador de vol i torneu-ho a provar"
+    },
+    "dfuDeviceAccessDeniedLinux": {
+        "message": "S'ha denegat l'accés al dispositiu DFU. Comproveu que les regles udev estiguin instal·lades; consulteu la documentació per obtenir instruccions"
+    },
+    "dfuDeviceAccessDeniedWindows": {
+        "message": "S'ha denegat l'accés al dispositiu DFU. Instal·leu el controlador WinUSB (ImpulseRC Driver Fixer o Zadig) i tanqueu qualsevol altre programa que utilitzi el controlador de vol"
     },
     "stm32DfuPermissionRequired": {
         "message": "El dispositiu s'ha reiniciat en mode DFU.<br><br>El navegador requereix permís USB per accedir al dispositiu DFU. Feu clic al botó següent per seleccionar-lo al selector de dispositius."
@@ -843,6 +889,21 @@
     "tabSwitchWaitForOperation": {
         "message": "Encara <span class=\"message-negative\">no</span> pots fer això. Espera que la operació actual acabi ..."
     },
+    "unsavedChangesTitle": {
+        "message": "Canvis no desats"
+    },
+    "unsavedChangesText": {
+        "message": "Aquesta pestanya conté canvis que encara no s'han desat."
+    },
+    "unsavedChangesSave": {
+        "message": "Desa els canvis"
+    },
+    "unsavedChangesLeave": {
+        "message": "Sortir sense desar"
+    },
+    "unsavedChangesStay": {
+        "message": "Queda't a la pestanya"
+    },
     "tabSwitchUpgradeRequired": {
         "message": "Has <strong>d'actualitzar</strong> el teu firmware a la última versió abans d'utilitzar la pestanya $1."
     },
@@ -924,6 +985,9 @@
     },
     "dfu_hex_address_errors": {
         "message": "La imatge del firmware conté adreces que no s'han trobat al dispositiu de destinació"
+    },
+    "dfu_hex_alt_switch_unsupported": {
+        "message": "La imatge del firmware abasta memòries flash entre les quals aquesta aplicació no pot commutar en aquest dispositiu"
     },
     "eeprom_saved_ok": {
         "message": "EEPROM <span class=\"message-positive\">desada</span>"
@@ -1321,6 +1385,12 @@
     },
     "initialSetupAccelCalibEnded": {
         "message": "Calibració de l'acceleròmetre <span class=\"message-positive\">finalitzada</span>"
+    },
+    "initialSetupMagCalibStarted": {
+        "message": "Calibració del magnetòmetre iniciada"
+    },
+    "initialSetupMagCalibEnded": {
+        "message": "Calibració del magnetòmetre <span class=\"message-positive\">finalitzada</span>"
     },
     "initialSetupSettingsRestored": {
         "message": "Configuració restaurada per <strong>defecte</strong>"
@@ -1971,9 +2041,6 @@
         "message": "$t(eeprom_saved_ok.message)",
         "description": "Don't translate!!!"
     },
-    "configurationButtonSave": {
-        "message": "Desa i Reinicia"
-    },
     "dialogClose": {
         "message": "Tanca"
     },
@@ -2442,6 +2509,46 @@
         "message": "Un factor d'accionament addicional, derivat exclusivament de l'entrada del stick, que ajuda a empènyer el quad a moviments ràpids del stick.<br><br>FF no pot causar oscil·lacions, permet una P més baixa per a respostes de stick similars i compensa l'oposició natural de D a entrades malaltes.<br><br>Els valors baixos o zero donaran com a resultat una resposta més suau però més retardada a les entrades del stick.",
         "description": "Feedforward Term helpicon message on PID table titlebar"
     },
+    "pidTuningPhysicalUnits": {
+        "message": "Unitats físiques",
+        "description": "Section label above the PID gains expressed in physical units"
+    },
+    "pidTuningPhysicalUnitsHelp": {
+        "message": "Aquests valors mostren els increments anteriors en unitats físiques. No es poden editar. Durant el vol, el TPA, la compensació de la caiguda de tensió de la bateria i la mescla de motors modifiquen els valors efectius.",
+        "description": "Help for the physical units section of the PID table"
+    },
+    "pidTuningPhysicalUnitP": {
+        "message": "% / 100°/s",
+        "description": "Unit label for P in physical units"
+    },
+    "pidTuningPhysicalUnitPHelp": {
+        "message": "La sortida motriu de P per a un error de velocitat de 100 graus/s, expressada com a percentatge del rang del motor.",
+        "description": "Help for P in physical units"
+    },
+    "pidTuningPhysicalUnitI": {
+        "message": "reset ms",
+        "description": "Unit label for I in physical units"
+    },
+    "pidTuningPhysicalUnitIHelp": {
+        "message": "Temps de restabliment. El temps necessari perquè l'acció integral I produeixi la mateixa sortida que l'acció proporcional P quan l'error de velocitat és constant. Un temps més curt implica una acció integral més intensa.",
+        "description": "Help for I in physical units"
+    },
+    "pidTuningPhysicalUnitD": {
+        "message": "avanç ms",
+        "description": "Unit label for D and D Max in physical units"
+    },
+    "pidTuningPhysicalUnitDHelp": {
+        "message": "Temps de avanç. El temps que D mira cap al futur en la velocitat giroscòpica per proporcionar amortiment. Un temps més llarg proporciona més amortiment.",
+        "description": "Help for D in physical units"
+    },
+    "pidTuningPhysicalUnitF": {
+        "message": "avanç ms",
+        "description": "Unit label for Feedforward in physical units"
+    },
+    "pidTuningPhysicalUnitFHelp": {
+        "message": "Temps d'avanç. El temps durant el qual el mecanisme d'acció anticipada (*feedforward*) desplaça els motors per davant de la posició de la palanca. Un temps més llarg proporciona una resposta de la palanca més ràpida.",
+        "description": "Help for Feedforward in physical units"
+    },
     "pidTuningMaxRateWarning": {
         "message": "<span class=\"message-negative\"><b>Advertència:</b></span> taxes molt altes poden donar lloc a desincronitzacions en desacceleracions ràpides."
     },
@@ -2510,12 +2617,6 @@
     },
     "throttle": {
         "message": "Throttle"
-    },
-    "pidTuningButtonSave": {
-        "message": "Desa"
-    },
-    "pidTuningButtonRefresh": {
-        "message": "Actualitza"
     },
     "pidTuningCopyProfile": {
         "message": "Copia el perfil"
@@ -2660,12 +2761,6 @@
         "message": "Throttle [T]:",
         "description": "Throttle label in signal graph"
     },
-    "receiverButtonSave": {
-        "message": "Desa"
-    },
-    "receiverButtonRefresh": {
-        "message": "Refresca"
-    },
     "receiverButtonBind": {
         "message": "Lliga el receptor"
     },
@@ -2719,9 +2814,6 @@
     },
     "auxiliaryAddLink": {
         "message": "Afegir enllaç"
-    },
-    "auxiliaryButtonSave": {
-        "message": "Desa"
     },
     "auxiliaryAutoChannelSelect": {
         "message": "AUTO"
@@ -2935,13 +3027,13 @@
         "message": "Desactiva el control de la configuració de VTX mitjançant l'OSD",
         "description": "Help text to VTX CONTROL DISABLE mode"
     },
-    "auxiliaryHelpMode_VTXPOWER": {
-        "message": "Canvia pels nivells de potència del VTX (si el VTX és compatible)",
-        "description": "Help text to VTX POWER mode"
-    },
     "auxiliaryHelpMode_VTXPITMODE": {
         "message": "Canvia el VTX al mode PIT (potència de sortida baixa, si és compatible)",
         "description": "Help text to VTX PIT MODE mode"
+    },
+    "auxiliaryHelpMode_WPCAPTURE": {
+        "message": "Captura punts de ruta durant el vol: una pressió breu afegeix la posició actual al pla de vol com a punt de ruta; mantenir premut l'interruptor durant 1,5 segons esborra l'últim punt de ruta",
+        "description": "Help text to WP CAPTURE mode"
     },
     "auxiliaryHelpMode_LAPTIMERRESET": {
         "message": "Restableix el cronòmetre de volta del transponedor",
@@ -3091,9 +3183,6 @@
         "message": "Selecció del perfil de bateria",
         "description": "Allows switching battery profiles via RC channel"
     },
-    "adjustmentsSave": {
-        "message": "Desa"
-    },
     "adjustmentsShowAll": {
         "message": "Mostra tots els espais"
     },
@@ -3130,9 +3219,6 @@
     },
     "servosLiveMode": {
         "message": "Habilita live mode"
-    },
-    "servosButtonSave": {
-        "message": "Desa"
     },
     "gpsHead": {
         "message": "General"
@@ -3290,11 +3376,11 @@
     },
     "flightPlanSpeedWithUnit": {
         "message": "Velocitat <span class=\"units\">{{unit}}</span>",
-        "description": "Waypoint editor label. {{unit}} is the selected speed unit: kts or km/h"
+        "description": "Waypoint editor label. {{unit}} is the selected speed unit: mph or km/h"
     },
     "flightPlanSpeedAria": {
         "message": "Velocitat en {{unit}}",
-        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is kts or km/h"
+        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is mph or km/h"
     },
     "flightPlanUnits": {
         "message": "Unitats",
@@ -3721,6 +3807,15 @@
     "sensorsMagTitle": {
         "message": "Magnetòmetre"
     },
+    "sensorsAltitudeDisplayTitle": {
+        "message": "Altitud - {{unit}}"
+    },
+    "sensorsSonarDisplayTitle": {
+        "message": "Sonar - {{unit}}"
+    },
+    "sensorsPitotDisplayTitle": {
+        "message": "Velocitat vent - {{unit}}"
+    },
     "sensorsAltitudeTitle": {
         "message": "Altitud - metres"
     },
@@ -3751,20 +3846,11 @@
     "cliReboot": {
         "message": "Reinici CLI detectat"
     },
-    "cliSaveToFileBtn": {
-        "message": "Desa a arxiu"
-    },
     "cliClearOutputHistoryBtn": {
         "message": "Esborra l'historial de sortides"
     },
-    "cliCopyToClipboardBtn": {
-        "message": "Copia al porta-retalls"
-    },
     "cliCopySuccessful": {
         "message": "Copiat!"
-    },
-    "cliLoadFromFileBtn": {
-        "message": "Carrega des del fitxer"
     },
     "cliSupportRequestBtn": {
         "message": "Envieu dades de suport"
@@ -3822,9 +3908,6 @@
     },
     "blackboxConfiguration": {
         "message": "Configuració Blackbox"
-    },
-    "blackboxButtonSave": {
-        "message": "Desa i reinicia"
     },
     "blackboxLoggingNone": {
         "message": "No enregistrar"
@@ -3950,6 +4033,9 @@
     "firmwareFlasherReleaseDate": {
         "message": "Data:"
     },
+    "firmwareFlasherReleaseCommit": {
+        "message": "Confirmar:"
+    },
     "firmwareFlasherReleaseTarget": {
         "message": "Model:"
     },
@@ -4001,6 +4087,12 @@
     "firmwareFlasherNoReboot": {
         "message": "Sense seqüència de reinici"
     },
+    "firmwareFlasherBuildTypeLabel": {
+        "message": "Tipus de compilació"
+    },
+    "firmwareFlasherBoardLabel": {
+        "message": "Placa"
+    },
     "firmwareFlasherOnlineSelectBuildType": {
         "message": "Seleccioneu tipus de versió per veure les controladores disponibles."
     },
@@ -4034,20 +4126,20 @@
     "firmwareFlasherManualBaudDescription": {
         "message": "Selecció manual de la velocitat de bauds per a controladores que no suporten la velocitat per defecte o per flashejar per bluetooth.<br /><span class=\"message-negative\">Nota:</span> No es fa servir quan es flasheja per USB per DFU"
     },
-    "firmwareFlasherShowDevelopmentReleases": {
-        "message": "Mostra les versions candidates"
+    "firmwareFlasherShowReleaseOptions": {
+        "message": "Mostra les opcions de llançament"
     },
-    "firmwareFlasherShowDevelopmentReleasesDescription": {
-        "message": "Mostra versions candidates afegides a versions estables"
+    "firmwareFlasherShowReleaseOptionsDescription": {
+        "message": "Tria quines versions mostrar"
     },
-    "firmwareFlasherOptionLabelBuildTypeRelease": {
-        "message": "Llançament"
+    "firmwareFlasherOptionLabelShowReleases": {
+        "message": "Mostra els llançaments"
     },
-    "firmwareFlasherOptionLabelBuildTypeReleaseCandidate": {
-        "message": "Llançament i Candidat a Llançament (RC)"
+    "firmwareFlasherOptionLabelShowAllReleases": {
+        "message": "Mostra tots els llançaments"
     },
-    "firmwareFlasherOptionLabelBuildTypeDevelopment": {
-        "message": "Desenvolupament"
+    "firmwareFlasherOptionLabelShowDevelopmentReleases": {
+        "message": "Mostra les versions en desenvolupament"
     },
     "firmwareFlasherOptionLabelSelectFirmwareVersion": {
         "message": "Escull una versió de Firmware"
@@ -4209,8 +4301,8 @@
     "unstableFirmwareAcknowledgementDialog": {
         "message": "Esteu a punt de mostrar una <strong>build de desenvolupament del microprogramari</strong>. Aquestes compilacions són un treball en curs, i qualsevol dels següents casos pot ser:<strong><ul><li>el microprogramari no funciona en absolut;</li><li>el microprogramari no es pot volar;</li><li>hi ha problemes de seguretat amb el microprogramari, per exemple, les fugues volants</li><li>el microprogramari pot fer que el controlador de vol no respongui o es faci malbé</li></ul></strong>Si continueu amb el parpelleig d'aquest microprogramari, <strong>assumeu tota la responsabilitat del risc que passi qualsevol dels anteriors</strong>. A més, reconeixeu que cal dur a terme <strong>proves de banc exhaustives amb els accessoris apagats</strong> abans d'intentar fer volar aquest programari."
     },
-    "unstableFirmwareAcknowledgement": {
-        "message": "He llegit l'anterior i <strong>assumeixo tota la responsabilitat</strong> per instal·lar un maquinari inestable"
+    "developmentFirmwareAcknowledgement": {
+        "message": "He llegit l'anterior i <strong>assumeixo tota la responsabilitat</strong> per instal·lar un maquinari de desenvolupament"
     },
     "unstableFirmwareAcknowledgementFlash": {
         "message": "Flash"
@@ -4242,9 +4334,6 @@
     },
     "ledStripHelp": {
         "message": "La controladora pot controlar colors i efectes d'una tira de LEDs individualment.<br />Configura els LEDs a la graella i configura l'ordre del cablejat. Els LEDs que no tinguin ordre no es desaran.<br />Fes doble clic a un color per editar el valor HSV."
-    },
-    "ledStripButtonSave": {
-        "message": "Desa"
     },
     "ledStripColorSetupTitle": {
         "message": "Configuració de color",
@@ -5052,6 +5141,10 @@
     "failsafeChannelFallbackSettingsTitle": {
         "message": "Etapa 1: Configuració de reserva del canal"
     },
+    "failsafeChannelServoBadge": {
+        "message": "Servo {{servo}} {{min}}–{{max}}",
+        "description": "Badge on a failsafe channel that a servo forwards, with the servo's output range in µs"
+    },
     "failsafeChannelFallbackSettingsValueAuto": {
         "message": "Automàtic",
         "description": "Text for Auto option"
@@ -5205,9 +5298,6 @@
     },
     "failsafeSwitchOptionKill": {
         "message": "Matar"
-    },
-    "powerButtonSave": {
-        "message": "Desa"
     },
     "powerFirmwareUpgradeRequired": {
         "message": "Actualització de firmware <span class=\"message-negative\">requerida</span>. La configuració de Batería/Amperatge/Voltatge fa servir l'API &lt; 1.33.0 (Versió de Betaflight &lt;= 3.17) no està suportada."
@@ -5731,14 +5821,9 @@
         "message": "La tipografia seleccionada és de mida petita per a OSD de *framebuffer*, però aquest OSD utilitza tipografies de mida estàndard. No es visualitzarà correctament. Voleu carregar-la igualment?",
         "description": "Confirmation shown before uploading a small font to an OSD that uses standard size fonts"
     },
-    "osdSetupSaveReboot": {
-        "message": "Desa i reinicia"
-    },
-    "osdSetupSave": {
-        "message": "Desa"
-    },
-    "osdSetupRefresh": {
-        "message": "Actualitza"
+    "osdSetupSaveOptions": {
+        "message": "Opcions de desament de l'OSD",
+        "description": "Accessible label for the toolbar dropdown button"
     },
     "osdTextElementMainBattVoltage": {
         "message": "Voltatge de la bateria",
@@ -6963,7 +7048,7 @@
         "message": "Velocitat de l'aire"
     },
     "vtxHelp": {
-        "message": "Aquí podeu configurar els valors del vostre transmissor de vídeo (VTX). Podeu veure i canviar els valors de transmissió, incloses les taules VTX, si el controlador de vol i el VTX ho admeten.<br>Per configurar el vostre VTX, seguiu els passos següents:<br>1. Aneu a <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://betaflight.com/docs/wiki/archive/VTX-tables\">aquesta</a> pàgina;<br>2. Trobeu el fitxer de configuració VTX adequat per al vostre país i el vostre model VTX i descarregueu-lo;<br>3. Feu clic a \"$t(vtxButtonLoadFile.message)\" a continuació, seleccioneu el fitxer de configuració VTX, carregueu-lo;<br>4. Comproveu que la configuració sigui correcta;<br>5. Feu clic a \"$t(vtxButtonSave.message)\" per emmagatzemar la configuració de VTX al controlador de vol.<br>6. Opcionalment, feu clic a \"$t(vtxButtonSaveLua.message)\" per desar un fitxer de configuració lua que podeu utilitzar amb els scripts lua betaflight (vegeu més <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://github. com/betaflight/betaflight-tx-lua-scripts/\">aquí</a>.)",
+        "message": "Aquí podeu configurar els valors del vostre transmissor de vídeo (VTX). Podeu veure i canviar els valors de transmissió, incloses les taules VTX, si el controlador de vol i el VTX ho admeten.<br>Per configurar el vostre VTX, seguiu els passos següents:<br>1. Aneu a <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://betaflight.com/docs/wiki/archive/VTX-tables\">aquesta</a> pàgina;<br>2. Trobeu el fitxer de configuració VTX adequat per al vostre país i el vostre model VTX i descarregueu-lo;<br>3. Feu clic a '$t(loadFromFile.message)' a continuació, seleccioneu el fitxer de configuració VTX, carregueu-lo;<br>4. Comproveu que la configuració sigui correcta;<br>5. Feu clic a '$t(save.message)' per emmagatzemar la configuració de VTX al controlador de vol.<br>6. Opcionalment, feu clic a '$t(vtxButtonSaveLua.message) per desar un fitxer de configuració lua que podeu utilitzar amb els scripts lua betaflight (vegeu més<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://github.com/betaflight/betaflight-tx-lua-scripts/\">here</a>.)",
         "description": "Introduction message in the VTX tab"
     },
     "vtxMessageNotSupported": {
@@ -6975,11 +7060,11 @@
         "description": "Message to show when the VTX is not supported in the VTX tab"
     },
     "vtxMessageFactoryBandsNotSupported": {
-        "message": "<span class=\"message-negative\">Atenció:</span> El tipus de VTX seleccionat no admet la configuració \"de fàbrica\" de bandes, però algunes de les vostres bandes tenen aquesta configuració. Feu clic a \"$t(vtxButtonSave.message)\" per solucionar-ho.",
+        "message": "<span class=\"message-negative\">Atenció:</span> El tipus de VTX seleccionat no admet la configuració \"de fàbrica\" de bandes, però algunes de les vostres bandes tenen aquesta configuració. Feu clic a \"$t(save.message)\" per solucionar-ho.",
         "description": "Message to show when the configured VTX type does not support factory bands, but one or more of the configured bands are of this type"
     },
     "vtxMessageVerifyTable": {
-        "message": "<span class=\"message-negative\">Atenció:</span> Els valors de la taula VTX s'han carregat, però encara no s'han emmagatzemat al controlador de vol. Heu de verificar i modificar els valors per assegurar-vos que són vàlids i legals al vostre país i, a continuació, premeu el botó $t(vtxButtonSave.message) per emmagatzemar-los al controlador de vol.",
+        "message": "<span class=\"message-negative\">Atenció:</span> Els valors de la taula VTX s'han carregat, però encara no s'han emmagatzemat al controlador de vol. Heu de verificar i modificar els valors per assegurar-vos que són vàlids i legals al vostre país i, a continuació, premeu el botó $t(save.message) per emmagatzemar-los al controlador de vol.",
         "description": "Message to show when the VTX Table has been loaded from a external source"
     },
     "vtxFrequencyChannel": {
@@ -7228,25 +7313,17 @@
         "message": "<span class=\"message-negative\">Error</span> al carregar la informació de configuració de VTX des del porta-retalls. Potser el contingut no és correcte",
         "description": "Message in the GUI log when the VTX Config file is pasted from clipboard"
     },
-    "vtxButtonSaveFile": {
-        "message": "Desar en arxiu",
-        "description": "Save to file button in the VTX tab"
+    "vtxButtonSaveFileOptions": {
+        "message": "Opcions d'exportació de la taula VTX",
+        "description": "Accessible label for the toolbar dropdown button"
     },
     "vtxButtonSaveLua": {
         "message": "Desar Script Lua",
         "description": "Save Lua script button in the VTX tab"
     },
-    "vtxButtonLoadFile": {
-        "message": "Carrega des del fitxer",
-        "description": "Load to file button in the VTX tab"
-    },
-    "vtxButtonLoadClipboard": {
-        "message": "Carrega des del porta-retalls",
-        "description": "Paste from clipboard button in the VTX tab"
-    },
-    "vtxButtonSave": {
-        "message": "Desa",
-        "description": "Save button in the VTX tab"
+    "vtxButtonLoadOptions": {
+        "message": "Opcions de càrrega de la taula VTX",
+        "description": "Accessible label for the toolbar dropdown button"
     },
     "buttonSaving": {
         "message": "Desant",
@@ -7393,6 +7470,15 @@
     },
     "magCalibrationUnguidedDone": {
         "message": "Calibratge del programari completat!"
+    },
+    "magCalibrationNotSent": {
+        "message": "No s'ha pogut iniciar el calibratge: el controlador de vol no ha rebut l'ordre."
+    },
+    "magCalibrationLegacyStarting": {
+        "message": "Iniciant..."
+    },
+    "magCalibrationLegacyCountdown": {
+        "message": "Calibrant... {{seconds}}s"
     },
     "magCalibrationCheck": {
         "message": "Comprova"
@@ -7842,13 +7928,9 @@
         "message": "Error al carregar preajustos des de Internet",
         "description": "Error report when failed to load presets index or a specific preset"
     },
-    "presetsButtonSave": {
-        "message": "Desa i reinicia",
-        "description": "A button that saves all applied presets - analogous to 'save' command in CLI"
-    },
-    "presetsButtonCancel": {
-        "message": "Canceŀlar",
-        "description": "A button that restarts FC without saving applied presets - analogous to 'exit' command in CLI"
+    "presetsButtonClearSelection": {
+        "message": "Esborrar Selecció",
+        "description": "Clear the picked presets without applying them to the flight controller"
     },
     "presetsApplyingPresets": {
         "message": "Aplicant configuració...",
@@ -7873,10 +7955,6 @@
     "presetsWarningDialogYesButton": {
         "message": "D'acord",
         "description": "Agree button in the presets warning dialog"
-    },
-    "presetsWarningDialogNoButton": {
-        "message": "Canceŀlar",
-        "description": "Cancel button in the presets warning dialog"
     },
     "presetsFavoriteAddAriaLabel": {
         "message": "Afegir pre-ajust favorit",
@@ -8531,6 +8609,9 @@
     "deleteAccountDescription": {
         "message": "Suprimeix definitivament el teu compte de Betaflight, incloent-hi el perfil, les claus d'accés, els tokens d'inici de sessió i les còpies de seguretat al núvol. Aquesta acció és irreversible."
     },
+    "deleteAccountTypeEmail": {
+        "message": "Introduïu la vostra adreça de correu electrònic per confirmar"
+    },
     "actionDeleteAccount": {
         "message": "Suprimeix el compte"
     },
@@ -8860,6 +8941,30 @@
     "preflightFlightWindow": {
         "message": "Finestra de vol"
     },
+    "preflightTimelineDescription": {
+        "message": "Cronologia que mostra la nit, l'hora blava, l'hora daurada i la llum diürna, amb indicadors de la sortida i la posta del sol"
+    },
+    "preflightTimelineHelp": {
+        "message": "Passa el cursor, toca o selecciona un segment per veure'n els temps. Utilitza la llegenda per ressaltar tots els períodes d'un mateix tipus."
+    },
+    "preflightTimelineHint": {
+        "message": "Passa el cursor o toca un segment per veure els temps exactes."
+    },
+    "preflightTimelineNight": {
+        "message": "Nit i altres crepuscles"
+    },
+    "preflightBlueHour": {
+        "message": "Hora blava"
+    },
+    "preflightGoldenHour": {
+        "message": "Hora daurada"
+    },
+    "preflightMorning": {
+        "message": "Matí"
+    },
+    "preflightEvening": {
+        "message": "Vespre"
+    },
     "preflightSunrise": {
         "message": "Sortida del sol"
     },
@@ -8874,6 +8979,9 @@
     },
     "preflightTempRange": {
         "message": "Rang de temperatura"
+    },
+    "preflightNow": {
+        "message": "Ara"
     },
     "preflightCurrentlyDay": {
         "message": "Actual"
@@ -8907,6 +9015,24 @@
     },
     "preflightRainProb": {
         "message": "Pluja %"
+    },
+    "displayUnitsHelp": {
+        "message": "Controla les visualitzacions de l'aplicació i el pla de vol. La configuració del controlador de vol i les unitats de l'OSD es configuren per separat."
+    },
+    "displayUnits": {
+        "message": "Mostra les unitats"
+    },
+    "displayUnitsMetric": {
+        "message": "Mètric"
+    },
+    "displayUnitsBritish": {
+        "message": "Anglès"
+    },
+    "displayUnitsImperial": {
+        "message": "Imperial"
+    },
+    "preflightWindUnitDynamic": {
+        "message": "Velocitats del vent en {{unit}}. Altituds sobre el nivell del terra (AGL)."
     },
     "preflightWindUnit": {
         "message": "Velocitats del vent en m/s. Altituds sobre el nivell del terra (AGL)."
@@ -9214,6 +9340,9 @@
     "pidTuningWingTpaSpeedAdvanced": {
         "message": "Avançat"
     },
+    "pidTuningWingTpaSpeedPitot": {
+        "message": "Sensor Pitot"
+    },
     "pidTuningWingTpaCurveType": {
         "message": "Tipus de corba"
     },
@@ -9226,11 +9355,17 @@
     "pidTuningWingTpaCurveHyperbolic": {
         "message": "Hiperbòlic"
     },
+    "pidTuningWingTpaCurveHyperbolicRefSpeed": {
+        "message": "Hiperbòlic en funció de la velocitat de referència"
+    },
     "pidTuningWingTpaBasicSpeedSettings": {
         "message": "Configuració bàsica de velocitat"
     },
     "pidTuningWingTpaAdvancedSpeedSettings": {
         "message": "Configuració avançada de velocitat"
+    },
+    "pidTuningWingTpaPitotSpeedSettings": {
+        "message": "Configuració velocitat Pitot"
     },
     "pidTuningWingTpaBasicSpeedDelay": {
         "message": "Retard"
@@ -9286,6 +9421,12 @@
     "pidTuningWingTpaAdvSpeedPitchOffsetHelp": {
         "message": "Desplaçament de pas en graus*10 per a l'estimació de la velocitat de l'aeronau"
     },
+    "pidTuningWingTpaMaxPitotSpeed": {
+        "message": "Velocitat màxima d'aire Pitot"
+    },
+    "pidTuningWingTpaMaxPitotSpeedHelp": {
+        "message": "Velocitat màxima de l'aeronau segons el sensor Pitot"
+    },
     "pidTuningWingTpaAdvSpeedCurveSettings": {
         "message": "Configuració de la corba hiperbòlica"
     },
@@ -9316,6 +9457,9 @@
     "pidTuningWingTpaAdvSpeedCurveDetails": {
         "message": "Gràfic de corbes hiperbòliques"
     },
+    "pidTuningWingTpaClassicCurvesCaution": {
+        "message": "La corba «Clàssic» no es recomana per a ales. Aplica la taxa TPA i el punt de tall (breakpoint) —propis dels multirotors— a la velocitat de l'aire estimada, en lloc de fer-ho a la posició de l'accelerador."
+    },
     "pidTuningWingMiscSettings": {
         "message": "Configuració diversa"
     },
@@ -9336,5 +9480,29 @@
     },
     "pidTuningWingMiscPitchOffsetHelp": {
         "message": "Desplaçament del pas (pitch offset) per als modes d'angle, en dècimes de grau. Els valors positius inclinen l'ala cap avall."
+    },
+    "speedCurvesReferenceSpeed": {
+        "message": "Velocitat de referència"
+    },
+    "speedCurvesReferenceSpeedHelp": {
+        "message": "Velocitat de referència, m/s — les corbes tenen un valor d'1,0 en aquest punt"
+    },
+    "speedCurvesPower": {
+        "message": "La potència de les corbes"
+    },
+    "speedCurvesPowerHelp": {
+        "message": "La potència de les corbes hiperbòliques, *0,1"
+    },
+    "speedCurvesCurveMin": {
+        "message": "El valor mínim de les corbes"
+    },
+    "speedCurvesCurveMinHelp": {
+        "message": "Límit del valor mínim de les corbes hiperbòliques, *0,01"
+    },
+    "speedCurvesCurveMax": {
+        "message": "El valor màxim de les corbes"
+    },
+    "speedCurvesCurveMaxHelp": {
+        "message": "Límit del valor màxim de les corbes hiperbòliques, *0,01"
     }
 }

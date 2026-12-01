@@ -31,8 +31,11 @@ interface GpxExportRequest {
     /** Log header values; "Log start datetime" anchors the track's timestamps. */
     sysConfig: Record<string, unknown>;
     fieldNames: string[];
-    /** The log's chunks, each a list of frames, each a row of field values. */
-    frames: number[][][];
+    /**
+     * The log's chunks, each a list of frames, each a row of field values. The GPS slots are null
+     * until the log's first GPS frame.
+     */
+    frames: (number | null)[][][];
 }
 
 /** The dedicated worker scope; the project's lib.dom describes a window instead. */
@@ -60,28 +63,47 @@ gpxWorker.onmessage = function (event) {
     const lngIndex = event.data.fieldNames.indexOf("GPS_coord[1]");
     const altitudeIndex = event.data.fieldNames.indexOf("GPS_altitude");
 
+    function trkpt(frame: (number | null)[]): string {
+        const timeMillis = Math.floor(Number(frame[timeIndex]) / 1000);
+        const lat = Number(frame[latIndex]) / 10000000;
+        const lng = Number(frame[lngIndex]) / 10000000;
+        // A null altitude counts as 0, as `/` made it.
+        const altitude = Number(frame[altitudeIndex]) / 10;
+
+        // A log without the header gives an Invalid Date, and toISOString() throws, as before.
+        const date = new Date(event.data.sysConfig["Log start datetime"] as string);
+        date.setTime(date.getTime() + timeMillis);
+
+        return `<trkpt lat="${lat}" lon="${lng}"><ele>${altitude}</ele><time>${date.toISOString()}</time></trkpt>\n`;
+    }
+
     let trkpts = "";
+    // Every main frame carries the latest GPS values, so a 10 Hz fix repeats across about a hundred
+    // frames of a 1 kHz log. Only the first frame of each new position is written, timed from when
+    // it arrived; a fix that repeats the previous position adds nothing to the track. The last frame
+    // with a position is written too, so the track lasts as long as the log.
+    let lastWritten: (number | null)[] | null = null;
+    let lastWithFix: (number | null)[] | null = null;
     for (const chunk of event.data.frames) {
         for (const frame of chunk) {
             if (!frame[latIndex] || !frame[lngIndex]) {
                 continue;
             }
-            const timeMillis = Math.floor(frame[timeIndex] / 1000);
-            const lat = frame[latIndex] / 10000000;
-            const lng = frame[lngIndex] / 10000000;
-            const altitude = frame[altitudeIndex] / 10;
-
-            // A log without the header gives an Invalid Date, and toISOString() throws, as before.
-            const date = new Date(event.data.sysConfig["Log start datetime"] as string);
-            date.setTime(date.getTime() + timeMillis);
-
-            let trkpt = `<trkpt lat="${lat}" lon="${lng}">`;
-            trkpt += `<ele>${altitude}</ele>`;
-            trkpt += `<time>${date.toISOString()}</time>`;
-            trkpt += `</trkpt>\n`;
-
-            trkpts += trkpt;
+            lastWithFix = frame;
+            if (
+                lastWritten &&
+                frame[latIndex] === lastWritten[latIndex] &&
+                frame[lngIndex] === lastWritten[lngIndex] &&
+                frame[altitudeIndex] === lastWritten[altitudeIndex]
+            ) {
+                continue;
+            }
+            lastWritten = frame;
+            trkpts += trkpt(frame);
         }
+    }
+    if (lastWithFix && lastWithFix !== lastWritten) {
+        trkpts += trkpt(lastWithFix);
     }
 
     const trk = `  <trk>

@@ -738,13 +738,37 @@
                     <UButton
                         size="xs"
                         class="w-fit"
-                        :label="$t('sensorConfigCalibrate')"
+                        :label="legacyCalButtonLabel"
+                        :loading="calIsCalibrating || cal.starting"
                         @click="startLegacyFirmwareCal()"
                     >
                         <template #trailing>
                             <HelpIcon :text="$t('initialSetupCalibrateMagText')" />
                         </template>
                     </UButton>
+                    <!-- Always rendered so screen readers pick up the messages swapped in below. -->
+                    <div class="legacy-mag-cal-status" aria-live="polite">
+                        <p v-if="calIsCalibrating" class="text-xs text-[var(--surface-600)]">
+                            {{ $t(cal.statusMessage) }}
+                        </p>
+                        <!-- Restarting from 'complete' or 'error' keeps that phase until the offset read returns. -->
+                        <p v-else-if="cal.starting" class="text-xs text-[var(--surface-600)]">
+                            {{ $t("magCalibrationLegacyStarting") }}
+                        </p>
+                        <p
+                            v-else-if="cal.mode === 'quick' && cal.phase === 'complete'"
+                            class="text-xs font-semibold status-ok"
+                        >
+                            {{ $t("magCalibrationUnguidedDone") }}
+                        </p>
+                        <p
+                            v-else-if="cal.mode === 'quick' && cal.phase === 'error'"
+                            class="text-xs status-bad"
+                            role="alert"
+                        >
+                            {{ $t(cal.statusMessage || "magCalibrationError") }}
+                        </p>
+                    </div>
                 </template>
             </UiBox>
 
@@ -773,12 +797,7 @@
             </UiBox>
 
             <div class="content_toolbar toolbar_fixed_bottom">
-                <UButton
-                    :label="$t('configurationButtonSave')"
-                    :disabled="!canSave"
-                    :loading="isSaving"
-                    @click="saveConfig"
-                />
+                <UButton :label="$t('saveAndReboot')" :disabled="!canSave" :loading="isSaving" @click="saveConfig" />
             </div>
 
             <!-- MANUAL LOCATION FALLBACK DIALOG -->
@@ -872,7 +891,7 @@ import { buildCharacterizationModel } from "../../js/utils/magModelExport";
 import { useTimeout } from "../../composables/useTimeout";
 import { useInterval } from "../../composables/useInterval";
 import Model from "../../js/model";
-import { flightIndicator } from "../../../libraries/flightIndicators";
+import { flightIndicator } from "../../js/flightIndicators";
 import BaseTab from "./BaseTab.vue";
 import UiBox from "../elements/UiBox.vue";
 import SettingRow from "../elements/SettingRow.vue";
@@ -883,9 +902,11 @@ import WikiButton from "../elements/WikiButton.vue";
 import MagSphereView from "../dialogs/mag-calibration/MagSphereView.vue";
 import MagCalOffsetEditor from "../dialogs/mag-calibration/MagCalOffsetEditor.vue";
 import LiveSensorPanel from "./sensors/LiveSensorPanel.vue";
+import { registerTabSave } from "@/js/unsaved_changes";
+import { tabSwitchCleanup } from "@/js/tab_adapters";
 
 const fcStore = useFlightControllerStore();
-const { saveAndReboot } = useReboot();
+const { reboot, saveToEeprom } = useReboot();
 
 // From API 1.49 each of these owns its own UART. Both still set the same FUNCTION_LIDAR bit in the
 // synthesised mask, which is why neither can be read back from it — the setting is the only thing
@@ -1627,10 +1648,26 @@ const calFirmwareOffsetsText = computed(() => {
     return `${fw.x}, ${fw.y}, ${fw.z}`;
 });
 
+// Legacy (API < 1.47) Calibrate button: show the 30 s firmware countdown on the button itself,
+// since this path has no inline calibration panel (#5652).
+const legacyCalButtonLabel = computed(() => {
+    if (cal.phase === "collecting" && cal.firmwareSecondsRemaining >= 0) {
+        return i18n.getMessage("magCalibrationLegacyCountdown", { seconds: cal.firmwareSecondsRemaining });
+    }
+    // cal.starting covers the CLI offset read before the firmware calibration is triggered.
+    if (calIsCalibrating.value || cal.starting) {
+        return i18n.getMessage("magCalibrationLegacyStarting");
+    }
+    return i18n.getMessage("sensorConfigCalibrate");
+});
+
 async function startLegacyFirmwareCal() {
     lastCalStarter = startLegacyFirmwareCal;
     calGeoRef.value = getGeoReference();
     await cal.startCalibration("quick");
+    if (calIsCalibrating.value) {
+        gui_log(i18n.getMessage("initialSetupMagCalibStarted"));
+    }
 }
 
 function cancelMagCal() {
@@ -1959,6 +1996,7 @@ watch(
         if (done && cal.mode === "quick") {
             cal.completeCalibration();
             magNeedsCalibration.value = false;
+            gui_log(i18n.getMessage("initialSetupMagCalibEnded"));
             playCalCompletionBeep();
         }
     },
@@ -2378,14 +2416,14 @@ const loadConfig = async () => {
 
 // --- Save ---
 
-const saveConfig = () =>
-    runSave(async () => {
-        // Warn before a pick that would take a port from another feature; a cancel here leaves the
-        // save untouched, before anything has been written to the FC.
-        if (!(await confirmPortConflicts())) {
-            return;
-        }
+const saveConfig = async () => {
+    // Warn before a pick that would take a port from another feature; a cancel here leaves the
+    // save untouched, before anything has been written to the FC, and counts as not saved.
+    if (!(await confirmPortConflicts())) {
+        return false;
+    }
 
+    return runSave(async () => {
         const savedSnapshot = takeSnapshot();
 
         // Push sensor hardware to store
@@ -2458,11 +2496,16 @@ const saveConfig = () =>
 
         gui_log(i18n.getMessage("sensorConfigSaved"));
 
-        // Save to EEPROM and reboot
-        await saveAndReboot();
+        // Error-aware persist: a timeout rejects here instead of leaving the save pending.
+        await saveToEeprom();
+        tabSwitchCleanup(() => {
+            reboot();
+        });
 
         markClean(savedSnapshot);
     });
+};
+registerTabSave(() => saveConfig());
 
 // --- Lifecycle ---
 

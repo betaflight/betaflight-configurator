@@ -1,4 +1,7 @@
 {
+    "ledStripLoadFailed": {
+        "message": "La configuration de la LED n'a pas pu être chargée. Reconnectez et rechargez cet onglet avant d'enregistrer."
+    },
     "yes": {
         "message": "Oui",
         "description": "General Yes message to be used across the application"
@@ -30,6 +33,18 @@
     },
     "search": {
         "message": "Recherche"
+    },
+    "settingsSearchTitle": {
+        "message": "Paramètres de recherche",
+        "description": "Title and accessible label for the global settings search"
+    },
+    "settingsSearchPlaceholder": {
+        "message": "Paramètres de recherche...",
+        "description": "Placeholder text for the global settings search input"
+    },
+    "settingsSearchNoResults": {
+        "message": "Aucun paramètre trouvé",
+        "description": "Message shown when the global settings search has no matching results"
     },
     "dontShowAgain": {
         "message": "Ne plus me le montrer"
@@ -209,6 +224,24 @@
     "save": {
         "message": "Enregistrer"
     },
+    "saveAndReboot": {
+        "message": "Sauvegarder et Redémarrer"
+    },
+    "refresh": {
+        "message": "Actualiser"
+    },
+    "saveToFile": {
+        "message": "Enregistrer sous"
+    },
+    "loadFromFile": {
+        "message": "Charger à partir d’un fichier"
+    },
+    "loadFromClipboard": {
+        "message": "Coller depuis le presse-papiers"
+    },
+    "copyToClipboard": {
+        "message": "Copier dans le presse-papiers"
+    },
     "autoConnectEnabled": {
         "message": "Connexion auto : Activée - Connexion dès la détection d'un port"
     },
@@ -349,17 +382,17 @@
     "tabOptions": {
         "message": "Options"
     },
-    "sidebarOpenOptions": {
-        "message": "Options",
-        "description": "Tooltip for the options icon button in the sidebar footer."
+    "sidebarSettingsMenu": {
+        "message": "Paramètres",
+        "description": "Accessible label for the gear button in the sidebar footer that opens the settings menu (Options, Log, dark mode, expert mode)."
     },
     "sidebarToggleDarkMode": {
         "message": "Changer le mode sombre/clair",
-        "description": "Tooltip for the dark mode toggle icon button in the sidebar footer."
+        "description": "Item in the sidebar footer settings menu that toggles dark mode."
     },
     "sidebarToggleExpertMode": {
         "message": "Activer/désactiver le mode expert",
-        "description": "Tooltip for the expert mode toggle icon button in the sidebar footer."
+        "description": "Item in the sidebar footer settings menu that toggles expert mode."
     },
     "tabSetup": {
         "message": "Installation"
@@ -369,6 +402,9 @@
     },
     "sensorConfigHardware": {
         "message": "Matériel Capteur"
+    },
+    "sensorConfigActiveGyros": {
+        "message": "Gyros actifs"
     },
     "sensorConfigGyroLabel": {
         "message": "Gyro $1"
@@ -626,8 +662,9 @@
     "tabAuxiliary": {
         "message": "Modes"
     },
-    "logActionShow": {
-        "message": "Afficher les logs"
+    "logActionOpenWindow": {
+        "message": "Ouvrir dans une nouvelle fenêtre",
+        "description": "Opens the activity log in a separate window that can be moved independently of the app."
     },
     "tabLog": {
         "message": "Journal"
@@ -687,6 +724,15 @@
     },
     "stm32UsbDfuNotFound": {
         "message": "DFU USB non détecté"
+    },
+    "dfuDeviceOpenFailed": {
+        "message": "Impossible d'ouvrir le périphérique DFU. Reconnectez le contrôleur de vol et réessayez"
+    },
+    "dfuDeviceAccessDeniedLinux": {
+        "message": "L'accès au périphérique DFU a été refusé. Vérifiez que les règles udev sont installées, consultez la documentation pour les instructions"
+    },
+    "dfuDeviceAccessDeniedWindows": {
+        "message": "L'accès au périphérique DFU a été refusé. Installez le pilote WinUSB (ImpulseRC Driver Fixer ou Radio) et fermez tout autre programme en utilisant le contrôleur de vol"
     },
     "stm32DfuPermissionRequired": {
         "message": "L'appareil a redémarré en mode DFU.<br><br>Votre navigateur nécessite une autorisation USB pour accéder au périphérique DFU. Cliquez sur le bouton ci-dessous pour le sélectionner dans le sélecteur de périphérique."
@@ -831,6 +877,21 @@
     "tabSwitchWaitForOperation": {
         "message": "Veuillez <span class=\"message-negative\">attendre</span> la fin de l'opération en cours."
     },
+    "unsavedChangesTitle": {
+        "message": "Modifications non enregistrées"
+    },
+    "unsavedChangesText": {
+        "message": "Cet onglet contient des modifications qui n'ont pas encore été enregistrées."
+    },
+    "unsavedChangesSave": {
+        "message": "Enregistrer les modifications"
+    },
+    "unsavedChangesLeave": {
+        "message": "Quitter sans enregistrer"
+    },
+    "unsavedChangesStay": {
+        "message": "Rester sur l'onglet"
+    },
     "tabSwitchUpgradeRequired": {
         "message": "Veuillez <strong>mettre à jour</strong> le firmware pour accéder à la rubrique $1 tab."
     },
@@ -913,6 +974,9 @@
     "dfu_hex_address_errors": {
         "message": "L'image du Firmware contient des adresses introuvables sur le périphérique cible"
     },
+    "dfu_hex_alt_switch_unsupported": {
+        "message": "L'image du firmware s'étend sur les mémoires flash de cette application ne peut pas basculer entre cet appareil"
+    },
     "eeprom_saved_ok": {
         "message": "EEPROM <span class=\"message-positive\">enregistrée</span>"
     },
@@ -923,7 +987,7 @@
         "message": "Matériel"
     },
     "defaultHardwareText": {
-        "message": "Betaflight fonctionne sur les contrôleurs de vol de nombreux fabricants, répertoriés dans l’onglet Firmware Flasher . La prise en charge de votre matériel provient de son fabricant, voir <a href=\"https://betaflight.com/support\" target=\"_blank\" rel=\"noopener noreferrer\">Support matériel</a>.<br /><br />Utilitaires matériels utiles / pilotes :<ul><li>Pour le matériel existant en utilisant une puce USB CP210x vers une puce série, les derniers pilotes <b>CP210x</b> peuvent être téléchargés depuis <a href=\"https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers\" target=\"_blank\" rel=\"noopener noreferrer\">ici</a></li><li>La dernière <b>Zadig</b> pour l'installation du pilote USB Windows peut être téléchargée depuis <a href=\"https://zadig.akeo.ie/\" target=\"_blank\" rel=\"noopener noreferrer\">ici</a></li><li><b>ImpulseRC Driver Fixer</b> peut être téléchargé <a href=\"https://github.com/ImpulseRC/ImpulseRC_Driver_Fixer\" target=\"_blank\" rel=\"noopener noreferrer\">ici</a></li></ul>"
+        "message": "Betaflight fonctionne sur les contrôleurs de vol de nombreux fabricants, répertoriés dans l’onglet Firmware Flasher. La prise en charge de votre matériel provient de son fabricant, voir <a href=\"https://betaflight.com/support\" target=\"_blank\" rel=\"noopener noreferrer\">Support matériel</a>.<br /><br />Utilitaires matériels utiles / pilotes :<ul><li>Pour le matériel existant en utilisant une puce USB CP210x vers une puce série, les derniers pilotes <b>CP210x</b> peuvent être téléchargés depuis <a href=\"https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers\" target=\"_blank\" rel=\"noopener noreferrer\">ici</a></li><li>La dernière <b>Zadig</b> pour l'installation du pilote USB Windows peut être téléchargée depuis <a href=\"https://zadig.akeo.ie/\" target=\"_blank\" rel=\"noopener noreferrer\">ici</a></li><li><b>ImpulseRC Driver Fixer</b> peut être téléchargé <a href=\"https://github.com/ImpulseRC/ImpulseRC_Driver_Fixer\" target=\"_blank\" rel=\"noopener noreferrer\">ici</a></li></ul>"
     },
     "defaultSoftwareHead": {
         "message": "Logiciel"
@@ -1309,6 +1373,12 @@
     },
     "initialSetupAccelCalibEnded": {
         "message": "Calibrage de l'accéléromètre <span class=\"message-positive\">terminé</span>"
+    },
+    "initialSetupMagCalibStarted": {
+        "message": "Calibrage du magnétomètre commencé"
+    },
+    "initialSetupMagCalibEnded": {
+        "message": "Calibration du magnétomètre <span class=\"message-positive\">terminé</span>"
     },
     "initialSetupSettingsRestored": {
         "message": "Restauration des paramètres par <strong>défaut</strong>"
@@ -1951,9 +2021,6 @@
     "configurationSaveFailed": {
         "message": "Échec de l'enregistrement de la configuration"
     },
-    "configurationButtonSave": {
-        "message": "Sauvegarder et Redémarrer"
-    },
     "dialogClose": {
         "message": "Fermer"
     },
@@ -2422,6 +2489,46 @@
         "message": "Un facteur d'entraînement supplémentaire, dérivé uniquement de la commande des sticks, qui aide à pousser rapidement la machine lors des mouvements de sticks rapides.<br><br>FF ne peut pas causer d'oscillation, permet un P plus bas pour des réponses aux sticks similaires, et compense l'opposition naturelle de D aux entrées des sticks.<br><br>Les valeurs basses ou nulles se traduiront par une réponse plus lisse mais plus retardée aux commandes des sticks.",
         "description": "Feedforward Term helpicon message on PID table titlebar"
     },
+    "pidTuningPhysicalUnits": {
+        "message": "Unités physiques",
+        "description": "Section label above the PID gains expressed in physical units"
+    },
+    "pidTuningPhysicalUnitsHelp": {
+        "message": "Ces valeurs montrent les gains ci-dessus en unités physiques. Vous ne pouvez pas les modifier. En vol, le TPA, la compensation des chutes de batterie et le mixage moteur changent les valeurs effectives.",
+        "description": "Help for the physical units section of the PID table"
+    },
+    "pidTuningPhysicalUnitP": {
+        "message": "% / 100°/s",
+        "description": "Unit label for P in physical units"
+    },
+    "pidTuningPhysicalUnitPHelp": {
+        "message": "La sortie du moteur à partir de P pour une erreur de taux de 100 degs/s, en pourcentage de la gamme du moteur.",
+        "description": "Help for P in physical units"
+    },
+    "pidTuningPhysicalUnitI": {
+        "message": "réinitialise ms",
+        "description": "Unit label for I in physical units"
+    },
+    "pidTuningPhysicalUnitIHelp": {
+        "message": "Réinitialise le temps. Le temps pour que I fasse la même sortie que P lorsque l'erreur de débit est constante. Un temps plus court donne un I plus fort.",
+        "description": "Help for I in physical units"
+    },
+    "pidTuningPhysicalUnitD": {
+        "message": "ms d'anticipation",
+        "description": "Unit label for D and D Max in physical units"
+    },
+    "pidTuningPhysicalUnitDHelp": {
+        "message": "Temps d'anticipation. Durée pendant laquelle le paramètre D anticipe la vitesse de rotation du gyroscope afin de fournir un effet d'amortissement. Une durée plus longue augmente l'amortissement.",
+        "description": "Help for D in physical units"
+    },
+    "pidTuningPhysicalUnitF": {
+        "message": "ms d'anticipation",
+        "description": "Unit label for Feedforward in physical units"
+    },
+    "pidTuningPhysicalUnitFHelp": {
+        "message": "Temps d'anticipation. Durée pendant laquelle le feedforward fait réagir les moteurs avant le mouvement du manche. Une durée plus longue permet d'obtenir une réponse plus rapide des sticks.",
+        "description": "Help for Feedforward in physical units"
+    },
     "pidTuningMaxRateWarning": {
         "message": "<span class=\"message-negative\"><b>Avertissement:</b></span> des rates très élevés peuvent entraîner des désynchronisations lors des décélérations rapides."
     },
@@ -2490,12 +2597,6 @@
     },
     "throttle": {
         "message": "Gaz"
-    },
-    "pidTuningButtonSave": {
-        "message": "Sauvegarder"
-    },
-    "pidTuningButtonRefresh": {
-        "message": "Rafraîchir"
     },
     "pidTuningCopyProfile": {
         "message": "Copier le profil"
@@ -2637,12 +2738,6 @@
         "message": "Throttle [T]:",
         "description": "Throttle label in signal graph"
     },
-    "receiverButtonSave": {
-        "message": "Enregistrer"
-    },
-    "receiverButtonRefresh": {
-        "message": "Rafraîchir"
-    },
     "receiverButtonBind": {
         "message": "Appairer le récepteur"
     },
@@ -2696,9 +2791,6 @@
     },
     "auxiliaryAddLink": {
         "message": "Ajouter un lien"
-    },
-    "auxiliaryButtonSave": {
-        "message": "Enregistrer"
     },
     "auxiliaryAutoChannelSelect": {
         "message": "AUTOMATIQUE"
@@ -2912,13 +3004,13 @@
         "message": "Désactiver le contrôle des paramètres VTX via l'OSD",
         "description": "Help text to VTX CONTROL DISABLE mode"
     },
-    "auxiliaryHelpMode_VTXPOWER": {
-        "message": "Cycler entre les niveaux de puissance VTX (si pris en charge par VTX)",
-        "description": "Help text to VTX POWER mode"
-    },
     "auxiliaryHelpMode_VTXPITMODE": {
         "message": "Basculer le VTX en mode pit (faible puissance de sortie, si pris en charge)",
         "description": "Help text to VTX PIT MODE mode"
+    },
+    "auxiliaryHelpMode_WPCAPTURE": {
+        "message": "Capturez les points de passage en vol : un appui court ajoute la position actuelle au plan de vol en tant que waypoint, en maintenant le commutateur enfoncé pendant 1.5 secondes supprime le dernier waypoint",
+        "description": "Help text to WP CAPTURE mode"
     },
     "auxiliaryHelpMode_LAPTIMERRESET": {
         "message": "Réinitialiser le chronomètre du transpondeur",
@@ -3068,9 +3160,6 @@
         "message": "Sélection du profil de batterie",
         "description": "Allows switching battery profiles via RC channel"
     },
-    "adjustmentsSave": {
-        "message": "Enregistrer"
-    },
     "adjustmentsShowAll": {
         "message": "Afficher tous les emplacements"
     },
@@ -3107,9 +3196,6 @@
     },
     "servosLiveMode": {
         "message": "Activer le mode direct"
-    },
-    "servosButtonSave": {
-        "message": "Sauvegarder"
     },
     "gpsHead": {
         "message": "Général"
@@ -3267,11 +3353,11 @@
     },
     "flightPlanSpeedWithUnit": {
         "message": "Vitesse <span class=\"units\">{{unit}}</span>",
-        "description": "Waypoint editor label. {{unit}} is the selected speed unit: kts or km/h"
+        "description": "Waypoint editor label. {{unit}} is the selected speed unit: mph or km/h"
     },
     "flightPlanSpeedAria": {
         "message": "Vitesse en {{unit}}",
-        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is kts or km/h"
+        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is mph or km/h"
     },
     "flightPlanUnits": {
         "message": "Unités",
@@ -3698,6 +3784,15 @@
     "sensorsMagTitle": {
         "message": "Magnétomètre"
     },
+    "sensorsAltitudeDisplayTitle": {
+        "message": "Altitude - {{unit}}"
+    },
+    "sensorsSonarDisplayTitle": {
+        "message": "Sonar - {{unit}}"
+    },
+    "sensorsPitotDisplayTitle": {
+        "message": "Vitesse de l'air - {{unit}}"
+    },
     "sensorsAltitudeTitle": {
         "message": "Altitude - mètres"
     },
@@ -3728,20 +3823,11 @@
     "cliReboot": {
         "message": "Redémarrage CLI détecté"
     },
-    "cliSaveToFileBtn": {
-        "message": "Enregistrer sous"
-    },
     "cliClearOutputHistoryBtn": {
         "message": "Effacer l'historique"
     },
-    "cliCopyToClipboardBtn": {
-        "message": "Copier dans le presse-papier"
-    },
     "cliCopySuccessful": {
         "message": "Copié !"
-    },
-    "cliLoadFromFileBtn": {
-        "message": "Charger à partir du fichier"
     },
     "cliSupportRequestBtn": {
         "message": "Soumettre les données d’assistance"
@@ -3799,9 +3885,6 @@
     },
     "blackboxConfiguration": {
         "message": "Configuration de la Blackbox"
-    },
-    "blackboxButtonSave": {
-        "message": "Sauvegarder et redémarrer"
     },
     "blackboxLoggingNone": {
         "message": "Pas d'enregistrement"
@@ -3927,6 +4010,9 @@
     "firmwareFlasherReleaseDate": {
         "message": "Date:"
     },
+    "firmwareFlasherReleaseCommit": {
+        "message": "Valider :"
+    },
     "firmwareFlasherReleaseTarget": {
         "message": "Cible:"
     },
@@ -3978,6 +4064,12 @@
     "firmwareFlasherNoReboot": {
         "message": "Pas de redémarrage"
     },
+    "firmwareFlasherBuildTypeLabel": {
+        "message": "Type de build"
+    },
+    "firmwareFlasherBoardLabel": {
+        "message": "Carte"
+    },
     "firmwareFlasherOnlineSelectBuildType": {
         "message": "Choisir le type de build pour voir les cartes disponibles."
     },
@@ -4011,20 +4103,20 @@
     "firmwareFlasherManualBaudDescription": {
         "message": "Régler manuellement la vitesse baud des cartes qui ne supportent pas la vitesse par défaut ou flasher par bluetooth.<br /><span class=\"message-negative\">Note:</span> Ne pas utiliser pour flasher en USB DFU"
     },
-    "firmwareFlasherShowDevelopmentReleases": {
-        "message": "Afficher les versions RC"
+    "firmwareFlasherShowReleaseOptions": {
+        "message": "Afficher les options de publication"
     },
-    "firmwareFlasherShowDevelopmentReleasesDescription": {
-        "message": "Montrer les releases candidates en plus des versions stables"
+    "firmwareFlasherShowReleaseOptionsDescription": {
+        "message": "Choisir les versions à afficher"
     },
-    "firmwareFlasherOptionLabelBuildTypeRelease": {
-        "message": "Release"
+    "firmwareFlasherOptionLabelShowReleases": {
+        "message": "Afficher les versions"
     },
-    "firmwareFlasherOptionLabelBuildTypeReleaseCandidate": {
-        "message": "Release et Release Candidate"
+    "firmwareFlasherOptionLabelShowAllReleases": {
+        "message": "Afficher toutes les versions"
     },
-    "firmwareFlasherOptionLabelBuildTypeDevelopment": {
-        "message": "Développement"
+    "firmwareFlasherOptionLabelShowDevelopmentReleases": {
+        "message": "Afficher les versions de développement"
     },
     "firmwareFlasherOptionLabelSelectFirmwareVersion": {
         "message": "Choisir la version du Firmware"
@@ -4186,7 +4278,7 @@
     "unstableFirmwareAcknowledgementDialog": {
         "message": "Vous êtes sur le point de flasher une version de <strong>développement du firmware</strong>. Ces versions ne sont pas terminées, et peuvent produire les effets suivants :<strong><ul><li>le firmware ne fonctionne pas du tout ;</li><li>l'engin ne vole pas ;</li><li>il y a des problèmes de sécurité avec le firmware, par exemple des flyaways (l'engin s'envole et ne revient plus)</li><li>le firmware peut planter le contrôleur de vol, ou l'endommager</li></ul></strong>Si vous flashez ce firmware, <strong>vous assumez l'entière responsabilité que l'un de ces événements se produise</strong>. En outre, vous avez bien compris qu'il est nécessaire d'effectuer des <strong>tests de banc approfondis avec les hélices retirées des moteurs</strong> avant toute tentative de voler avec ce firmware."
     },
-    "unstableFirmwareAcknowledgement": {
+    "developmentFirmwareAcknowledgement": {
         "message": "J'ai lu ce qui précède et <strong>j'assume l'entière responsabilité</strong> pour le flash du firmware instable"
     },
     "unstableFirmwareAcknowledgementFlash": {
@@ -4219,9 +4311,6 @@
     },
     "ledStripHelp": {
         "message": "Le contrôleur de vol peut piloter des LEDs RGB.<br />Configurez les LEDs sur la grille et câblez les LEDs en fonction de votre grille. Les LEDs sans numéro ne seront pas sauvegardées.<br />Double-cliquer sur une couleur pour éditer sa valeur."
-    },
-    "ledStripButtonSave": {
-        "message": "Sauvegarder"
     },
     "ledStripColorSetupTitle": {
         "message": "Configurer la couleur",
@@ -5025,6 +5114,10 @@
     "failsafeChannelFallbackSettingsTitle": {
         "message": "Étape 1 - Réglage de sécurité du canal"
     },
+    "failsafeChannelServoBadge": {
+        "message": "Servo {{servo}} {{min}}–{{max}}",
+        "description": "Badge on a failsafe channel that a servo forwards, with the servo's output range in µs"
+    },
     "failsafeChannelFallbackSettingsValueAuto": {
         "message": "Auto",
         "description": "Text for Auto option"
@@ -5178,9 +5271,6 @@
     },
     "failsafeSwitchOptionKill": {
         "message": "Tue"
-    },
-    "powerButtonSave": {
-        "message": "Sauvegarder"
     },
     "powerFirmwareUpgradeRequired": {
         "message": "Mise à jour du firmware <span class=\"message-negative\">nécessaire</span>.  L'API &lt; 1.33.0 (Betaflight release &lt;= 3.17) ne permet de configurer les rubriques Batterie / Intensité / Tension."
@@ -5704,14 +5794,9 @@
         "message": "La police sélectionnée est une petite police pour les OSD framebuffer, mais cet OSD utilise des polices de taille standard. Il ne s'affichera pas correctement. Télécharger quand même ?",
         "description": "Confirmation shown before uploading a small font to an OSD that uses standard size fonts"
     },
-    "osdSetupSaveReboot": {
-        "message": "Sauvegarder et Redémarrer"
-    },
-    "osdSetupSave": {
-        "message": "Sauvegarder"
-    },
-    "osdSetupRefresh": {
-        "message": "Actualiser"
+    "osdSetupSaveOptions": {
+        "message": "Options de sauvegarde OSD",
+        "description": "Accessible label for the toolbar dropdown button"
     },
     "osdTextElementMainBattVoltage": {
         "message": "Tension batterie",
@@ -6936,7 +7021,7 @@
         "message": "Vitesse de l'air"
     },
     "vtxHelp": {
-        "message": "Ici, vous pouvez configurer les valeurs de votre Transmetteur Vidéo (VTX). Vous pouvez voir et modifier les valeurs de transmission, y compris les tables VTX, si le contrôleur de vol et le VTX le supportent.<br>Pour configurer votre VTX utilisez les étapes suivantes :<br>1. Allez sur <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://betaflight.com/docs/wiki/archive/VTX-tables\">cette</a> page ;<br>2. Trouvez le fichier de configuration VTX approprié pour votre pays et votre modèle VTX et téléchargez-le ;<br>3. Cliquez sur '$t(vtxButtonLoadFile.message)' ci-dessous, sélectionnez le fichier de configuration VTX, chargez-le ;<br>4. Vérifiez que les paramètres sont corrects ;<br>5. Cliquez sur '$t(vtxButtonSave.message)' pour stocker les paramètres VTX sur le contrôleur de vol.<br>6. Vous pouvez éventuellement cliquer sur '$t(vtxButtonSaveLua.message)' pour enregistrer un fichier de configuration de lua que vous pouvez utiliser avec les scripts de betaflight lua (Voir plus <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://github.com/betaflight/betaflight-tx-lua-scripts/\">ici</a>.)",
+        "message": "Ici, vous pouvez configurer les valeurs de votre Transmetteur Vidéo (VTX). Vous pouvez voir et modifier les valeurs de transmission, y compris les tables VTX, si le contrôleur de vol et le VTX le supportent.<br>Pour configurer votre VTX utilisez les étapes suivantes:<br>1. Allez sur <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://betaflight.com/docs/wiki/archive/VTX-tables\">cette</a> page;<br>2. Trouvez le fichier de configuration VTX approprié pour votre pays et votre modèle VTX et téléchargez-le ;<br>3. Cliquez sur '$t(loadFromFile.message)' ci-dessous, sélectionnez le fichier de configuration VTX, chargez-le ;<br>4. Vérifiez que les paramètres sont corrects ;<br>5. Cliquez sur '$t(save.message)' pour stocker les paramètres VTX sur le contrôleur de vol.<br>6. Vous pouvez éventuellement cliquer sur '$t(vtxButtonSaveLua.message)' pour enregistrer un fichier de configuration de lua que vous pouvez utiliser avec les scripts de betaflight lua (Voir plus <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://github.com/betaflight/betaflight-tx-lua-scripts/\">ici</a>.)",
         "description": "Introduction message in the VTX tab"
     },
     "vtxMessageNotSupported": {
@@ -6948,11 +7033,11 @@
         "description": "Message to show when the VTX is not supported in the VTX tab"
     },
     "vtxMessageFactoryBandsNotSupported": {
-        "message": "<span class=\"message-negative\">Attention:</span> Le type VTX sélectionné ne prend pas en charge le paramètre \"usine\" pour les bandes, mais certaines de vos bandes ont ce paramètre. Cliquez sur '$t(vtxButtonSave.message)' pour résoudre ce problème.",
+        "message": "<span class=\"message-negative\">Attention:</span> Le type VTX sélectionné ne prend pas en charge le paramètre \"usine\" pour les bandes, mais certaines de vos bandes ont ce paramètre. Cliquez sur '$t(save.message)' pour résoudre ce problème.",
         "description": "Message to show when the configured VTX type does not support factory bands, but one or more of the configured bands are of this type"
     },
     "vtxMessageVerifyTable": {
-        "message": "<span class=\"message-negative\">Attention:</span> Les valeurs de la table VTX ont été chargées, mais pas encore stockées dans le contrôleur de vol. Vous devez vérifier et modifier les valeurs pour être sûr qu'elles sont valides et légales dans votre pays et puis cliquer sur le bouton $t(vtxButtonSave.message) pour les stocker dans le contrôleur de vol.",
+        "message": "<span class=\"message-negative\">Attention:</span> Les valeurs de la table VTX ont été chargées, mais pas encore stockées dans le contrôleur de vol. Vous devez vérifier et modifier les valeurs pour être sûr qu'elles sont valides et légales dans votre pays et puis cliquer sur le bouton $t(save.message) pour les stocker dans le contrôleur de vol.",
         "description": "Message to show when the VTX Table has been loaded from a external source"
     },
     "vtxFrequencyChannel": {
@@ -7201,25 +7286,17 @@
         "message": "<span class=\"message-negative\">Erreur</span> lors du chargement des informations de configuration VTX depuis le presse-papiers. Le contenu est peut-être inapproprié",
         "description": "Message in the GUI log when the VTX Config file is pasted from clipboard"
     },
-    "vtxButtonSaveFile": {
-        "message": "Enregistrer sous",
-        "description": "Save to file button in the VTX tab"
+    "vtxButtonSaveFileOptions": {
+        "message": "Exporter les options de table VTX",
+        "description": "Accessible label for the toolbar dropdown button"
     },
     "vtxButtonSaveLua": {
         "message": "Sauvegarder Script Lua",
         "description": "Save Lua script button in the VTX tab"
     },
-    "vtxButtonLoadFile": {
-        "message": "Charger à partir du fichier",
-        "description": "Load to file button in the VTX tab"
-    },
-    "vtxButtonLoadClipboard": {
-        "message": "Charger depuis le presse-papiers",
-        "description": "Paste from clipboard button in the VTX tab"
-    },
-    "vtxButtonSave": {
-        "message": "Enregistrer",
-        "description": "Save button in the VTX tab"
+    "vtxButtonLoadOptions": {
+        "message": "Charger les options de table VTX",
+        "description": "Accessible label for the toolbar dropdown button"
     },
     "buttonSaving": {
         "message": "Sauvegarde",
@@ -7366,6 +7443,15 @@
     },
     "magCalibrationUnguidedDone": {
         "message": "Calibration du firmware terminée !"
+    },
+    "magCalibrationNotSent": {
+        "message": "L'étalonnage n'a pas pu démarrer : le contrôleur de vol n'a pas reçu la commande."
+    },
+    "magCalibrationLegacyStarting": {
+        "message": "Démarrage..."
+    },
+    "magCalibrationLegacyCountdown": {
+        "message": "Étalonnage en cours... {{seconds}}s"
     },
     "magCalibrationCheck": {
         "message": "Vérifier"
@@ -7815,13 +7901,9 @@
         "message": "Erreur lors du chargement des préréglages depuis Internet",
         "description": "Error report when failed to load presets index or a specific preset"
     },
-    "presetsButtonSave": {
-        "message": "Enregistrer et redémarrer",
-        "description": "A button that saves all applied presets - analogous to 'save' command in CLI"
-    },
-    "presetsButtonCancel": {
-        "message": "Annuler",
-        "description": "A button that restarts FC without saving applied presets - analogous to 'exit' command in CLI"
+    "presetsButtonClearSelection": {
+        "message": "Effacer la sélection",
+        "description": "Clear the picked presets without applying them to the flight controller"
     },
     "presetsApplyingPresets": {
         "message": "Application de la configuration...",
@@ -7846,10 +7928,6 @@
     "presetsWarningDialogYesButton": {
         "message": "Accepter",
         "description": "Agree button in the presets warning dialog"
-    },
-    "presetsWarningDialogNoButton": {
-        "message": "Annuler",
-        "description": "Cancel button in the presets warning dialog"
     },
     "presetsFavoriteAddAriaLabel": {
         "message": "Ajouter un préréglage favori",
@@ -8504,6 +8582,9 @@
     "deleteAccountDescription": {
         "message": "Supprimez définitivement votre compte Betaflight, y compris votre profil, votre mot de passe, vos jetons de connexion et vos sauvegardes dans le cloud. Cela ne peut pas être annulé."
     },
+    "deleteAccountTypeEmail": {
+        "message": "Tapez votre adresse e-mail pour confirmer"
+    },
     "actionDeleteAccount": {
         "message": "Supprimer le compte"
     },
@@ -8833,6 +8914,30 @@
     "preflightFlightWindow": {
         "message": "Fenêtre de vol"
     },
+    "preflightTimelineDescription": {
+        "message": "Chronologie montrant la nuit, l'heure bleue, l'heure d'or et la lumière du jour, avec le lever du soleil et les marqueurs du coucher du soleil"
+    },
+    "preflightTimelineHelp": {
+        "message": "Survoler, appuyer ou concentrer un segment pour voir son temps. Utilisez la légende pour mettre en surbrillance toutes les périodes d'un type."
+    },
+    "preflightTimelineHint": {
+        "message": "Survolez ou tapotez un segment pour des heures exactes."
+    },
+    "preflightTimelineNight": {
+        "message": "Nuit et autre crépuscule"
+    },
+    "preflightBlueHour": {
+        "message": "Heure bleue"
+    },
+    "preflightGoldenHour": {
+        "message": "Heure dorée"
+    },
+    "preflightMorning": {
+        "message": "Matin"
+    },
+    "preflightEvening": {
+        "message": "Soirée"
+    },
     "preflightSunrise": {
         "message": "Lever du Soleil"
     },
@@ -8847,6 +8952,9 @@
     },
     "preflightTempRange": {
         "message": "Plage de température"
+    },
+    "preflightNow": {
+        "message": "Actuellement"
     },
     "preflightCurrentlyDay": {
         "message": "Actuel"
@@ -8880,6 +8988,24 @@
     },
     "preflightRainProb": {
         "message": "% de pluie"
+    },
+    "displayUnitsHelp": {
+        "message": "Contrôle l'affichage des applications et le plan de vol. Les paramètres du contrôleur de vol et des unités OSD sont configurés séparément."
+    },
+    "displayUnits": {
+        "message": "Unités d'affichage"
+    },
+    "displayUnitsMetric": {
+        "message": "Métrique"
+    },
+    "displayUnitsBritish": {
+        "message": "Britannique"
+    },
+    "displayUnitsImperial": {
+        "message": "Impériale"
+    },
+    "preflightWindUnitDynamic": {
+        "message": "Vitesse du vent en {{unit}}. Altitudes au-dessus du niveau du sol (AGL)."
     },
     "preflightWindUnit": {
         "message": "Vitesse du vent en m/s. Altitudes au-dessus du niveau du sol (AGL)."
@@ -9187,6 +9313,9 @@
     "pidTuningWingTpaSpeedAdvanced": {
         "message": "Avancé"
     },
+    "pidTuningWingTpaSpeedPitot": {
+        "message": "Capteur Pitot"
+    },
     "pidTuningWingTpaCurveType": {
         "message": "Type de courbe"
     },
@@ -9199,11 +9328,17 @@
     "pidTuningWingTpaCurveHyperbolic": {
         "message": "Hyperbolique"
     },
+    "pidTuningWingTpaCurveHyperbolicRefSpeed": {
+        "message": "Hyperbolique par vitesse de réf"
+    },
     "pidTuningWingTpaBasicSpeedSettings": {
         "message": "Configuration de la vitesse de base"
     },
     "pidTuningWingTpaAdvancedSpeedSettings": {
         "message": "Réglage avancé de la vitesse"
+    },
+    "pidTuningWingTpaPitotSpeedSettings": {
+        "message": "Configuration de la vitesse de Pitot"
     },
     "pidTuningWingTpaBasicSpeedDelay": {
         "message": "Délai"
@@ -9259,6 +9394,12 @@
     "pidTuningWingTpaAdvSpeedPitchOffsetHelp": {
         "message": "Décalage du pitch en degrés*10 pour l'estimation de la vitesse de fabrication"
     },
+    "pidTuningWingTpaMaxPitotSpeed": {
+        "message": "Vitesse pitot maximale"
+    },
+    "pidTuningWingTpaMaxPitotSpeedHelp": {
+        "message": "Vitesse maximale de l'air par capteur Pitot"
+    },
     "pidTuningWingTpaAdvSpeedCurveSettings": {
         "message": "Paramètres de courbe hyperbolique"
     },
@@ -9289,6 +9430,9 @@
     "pidTuningWingTpaAdvSpeedCurveDetails": {
         "message": "Graphique des courbes hyperboliques"
     },
+    "pidTuningWingTpaClassicCurvesCaution": {
+        "message": "La courbe classique n'est pas recommandée pour les ailes, elle applique le taux de TPA multirotor et le point d'arrêt à la vitesse estimée au lieu de la limite."
+    },
     "pidTuningWingMiscSettings": {
         "message": "Paramètres divers"
     },
@@ -9309,5 +9453,29 @@
     },
     "pidTuningWingMiscPitchOffsetHelp": {
         "message": "Décalage du pitch pour les modes d'angle en décidegrés. Valeurs positives inclinant l'aile vers le bas"
+    },
+    "speedCurvesReferenceSpeed": {
+        "message": "Vitesse de référence"
+    },
+    "speedCurvesReferenceSpeedHelp": {
+        "message": "Vitesse de référence, m/s - les courbes ont une valeur 1.0 dans ce point"
+    },
+    "speedCurvesPower": {
+        "message": "La puissance des courbes"
+    },
+    "speedCurvesPowerHelp": {
+        "message": "La puissance des courbes hyperboliques, *0.1"
+    },
+    "speedCurvesCurveMin": {
+        "message": "La valeur minimale des courbes"
+    },
+    "speedCurvesCurveMinHelp": {
+        "message": "La limite de valeur minimale des courbes hyperboliques, *0,01"
+    },
+    "speedCurvesCurveMax": {
+        "message": "La valeur max des courbes"
+    },
+    "speedCurvesCurveMaxHelp": {
+        "message": "La limite de valeur maximale des courbes hyperboliques, *0,01"
     }
 }

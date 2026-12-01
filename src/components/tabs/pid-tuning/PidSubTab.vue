@@ -411,6 +411,29 @@
                         :format-options="{ useGrouping: false }"
                         class="w-full"
                     />
+
+                    <!-- Physical units -->
+                    <div class="col-span-6 flex items-center gap-0.5 pt-2 text-xs text-dimmed">
+                        <span>{{ $t("pidTuningPhysicalUnits") }}</span>
+                        <HelpIcon :text="$t('pidTuningPhysicalUnitsHelp')" />
+                    </div>
+                    <div></div>
+                    <div
+                        v-for="(unit, index) in physicalUnitHeaders"
+                        :key="index"
+                        class="flex items-center justify-center gap-0.5 text-xs text-dimmed"
+                    >
+                        <span>{{ $t(unit.label) }}</span>
+                        <HelpIcon :text="$t(unit.help)" />
+                    </div>
+                    <template v-for="row in physicalUnitRows" :key="row.axis">
+                        <div class="font-bold text-white text-center py-0.5 px-1 rounded text-xs" :class="row.class">
+                            {{ row.axis }}
+                        </div>
+                        <div v-for="(value, index) in row.values" :key="index" class="text-center text-sm tabular-nums">
+                            {{ value }}
+                        </div>
+                    </template>
                 </div>
             </UiBox>
 
@@ -1120,203 +1143,268 @@
                         v-model="wingConfig.tpa_curve_type"
                         :items="wingTpaCurveTypeItems"
                         size="xs"
-                        class="w-24"
+                        class="w-44"
                     />
                 </SettingRow>
-                <SettingRow
-                    v-if="isWingTpaHyperbolicCurveMode"
-                    :label="$t('pidTuningWingTpaSpeedType')"
-                    :help="$t('pidTuningWingTpaSpeedTypeHelp')"
-                >
+                <SettingRow :label="$t('pidTuningWingTpaSpeedType')" :help="$t('pidTuningWingTpaSpeedTypeHelp')">
                     <USelect
                         v-model="wingConfig.tpa_speed_type"
                         :items="wingTpaSpeedTypeItems"
                         size="xs"
-                        class="w-24"
+                        class="w-26"
                     />
                 </SettingRow>
                 <UiBox
-                    v-if="isWingTpaBasicSpeedMode && isWingTpaHyperbolicCurveMode"
-                    :title="$t('pidTuningWingTpaBasicSpeedSettings')"
+                    :title="
+                        wingTpaSpeedSettingsTitleItems[wingConfig.tpa_speed_type] ?? wingTpaSpeedSettingsTitleItems[0]
+                    "
                     type="neutral"
                 >
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaBasicSpeedDelay')"
-                        :help="$t('pidTuningWingTpaBasicSpeedDelayHelp')"
-                    >
-                        <UInputNumber
-                            v-model="wingConfig.tpa_speed_basic_delay"
-                            :step="1"
-                            :min="1"
-                            size="xs"
-                            orientation="vertical"
-                            class="w-20"
-                        />
-                    </SettingRow>
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaBasicSpeedGravity')"
-                        :help="$t('pidTuningWingTpaBasicSpeedGravityHelp')"
-                    >
-                        <UInputNumber
-                            v-model="wingConfig.tpa_speed_basic_gravity"
-                            :step="1"
-                            :min="1"
-                            size="xs"
-                            orientation="vertical"
-                            class="w-20"
-                        />
-                    </SettingRow>
-                </UiBox>
-                <UiBox
-                    v-if="isWingTpaAdvancedSpeedMode && isWingTpaHyperbolicCurveMode"
-                    :title="$t('pidTuningWingTpaAdvancedSpeedSettings')"
-                    type="neutral"
-                >
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaAdvSpeedPropPitch')"
-                        :help="$t('pidTuningWingTpaAdvSpeedPropPitchHelp')"
-                    >
-                        <UInputNumber
-                            v-model="wingConfig.tpa_speed_adv_prop_pitch"
-                            :step="1"
-                            :min="0"
-                            size="xs"
-                            orientation="vertical"
-                            class="w-20"
-                        />
-                    </SettingRow>
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaAdvSpeedMass')"
-                        :help="$t('pidTuningWingTpaAdvSpeedMassHelp')"
-                    >
-                        <UInputNumber
-                            v-model="wingConfig.tpa_speed_adv_mass"
-                            :step="1"
-                            :min="1"
-                            size="xs"
-                            orientation="vertical"
-                            class="w-20"
-                        />
-                    </SettingRow>
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaAdvSpeedDragK')"
-                        :help="$t('pidTuningWingTpaAdvSpeedDragKHelp')"
-                    >
-                        <UInputNumber
-                            v-model="wingConfig.tpa_speed_adv_drag_k"
-                            :step="1"
-                            :min="1"
-                            size="xs"
-                            orientation="vertical"
-                            class="w-20"
-                        />
-                    </SettingRow>
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaAdvSpeedThrust')"
-                        :help="$t('pidTuningWingTpaAdvSpeedThrustHelp')"
-                    >
-                        <UInputNumber
-                            v-model="wingConfig.tpa_speed_adv_thrust"
-                            :step="1"
-                            :min="1"
-                            size="xs"
-                            orientation="vertical"
-                            class="w-20"
-                        />
-                    </SettingRow>
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaAdvSpeedMaxVoltage')"
-                        :help="$t('pidTuningWingTpaAdvSpeedMaxVoltageHelp')"
-                    >
-                        <UInputNumber
-                            v-model="wingConfig.tpa_speed_max_voltage"
-                            :step="1"
-                            :min="0"
-                            size="xs"
-                            orientation="vertical"
-                            class="w-20"
-                        />
-                    </SettingRow>
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaAdvSpeedMotorKv')"
-                        :help="$t('pidTuningWingTpaAdvSpeedMotorKvHelp')"
-                    >
-                        <UInputNumber v-model="motorKv" disabled size="xs" orientation="vertical" class="w-20" />
-                    </SettingRow>
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaAdvSpeedPitchOffset')"
-                        :help="$t('pidTuningWingTpaAdvSpeedPitchOffsetHelp')"
-                    >
-                        <UInputNumber
-                            v-model="wingConfig.tpa_speed_pitch_offset"
-                            :step="1"
-                            size="xs"
-                            orientation="vertical"
-                            class="w-20"
-                        />
-                    </SettingRow>
+                    <template v-if="isWingTpaBasicSpeedMode">
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaBasicSpeedDelay')"
+                            :help="$t('pidTuningWingTpaBasicSpeedDelayHelp')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_speed_basic_delay"
+                                :step="1"
+                                :min="1"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaBasicSpeedGravity')"
+                            :help="$t('pidTuningWingTpaBasicSpeedGravityHelp')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_speed_basic_gravity"
+                                :step="1"
+                                :min="1"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                    </template>
+                    <template v-else-if="isWingTpaAdvancedSpeedMode">
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaAdvSpeedPropPitch')"
+                            :help="$t('pidTuningWingTpaAdvSpeedPropPitchHelp')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_speed_adv_prop_pitch"
+                                :step="1"
+                                :min="0"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaAdvSpeedMass')"
+                            :help="$t('pidTuningWingTpaAdvSpeedMassHelp')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_speed_adv_mass"
+                                :step="1"
+                                :min="1"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaAdvSpeedDragK')"
+                            :help="$t('pidTuningWingTpaAdvSpeedDragKHelp')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_speed_adv_drag_k"
+                                :step="1"
+                                :min="1"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaAdvSpeedThrust')"
+                            :help="$t('pidTuningWingTpaAdvSpeedThrustHelp')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_speed_adv_thrust"
+                                :step="1"
+                                :min="1"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaAdvSpeedMotorKv')"
+                            :help="$t('pidTuningWingTpaAdvSpeedMotorKvHelp')"
+                        >
+                            <UInputNumber v-model="motorKv" disabled size="xs" orientation="vertical" class="w-20" />
+                        </SettingRow>
+                    </template>
+                    <template v-if="isWingTpaBasicSpeedMode || isWingTpaAdvancedSpeedMode">
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaAdvSpeedMaxVoltage')"
+                            :help="$t('pidTuningWingTpaAdvSpeedMaxVoltageHelp')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_speed_max_voltage"
+                                :step="1"
+                                :min="0"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaAdvSpeedPitchOffset')"
+                            :help="$t('pidTuningWingTpaAdvSpeedPitchOffsetHelp')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_speed_pitch_offset"
+                                :step="1"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                    </template>
+                    <template v-else-if="isWingTpaPitotSpeedMode">
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaMaxPitotSpeed')"
+                            :help="$t('pidTuningWingTpaMaxPitotSpeedHelp')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_max_pitot_speed"
+                                :step="1"
+                                :min="1"
+                                :max="85"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                                :aria-label="$t('pidTuningWingTpaMaxPitotSpeed')"
+                            />
+                        </SettingRow>
+                    </template>
                 </UiBox>
                 <UiBox
                     v-if="isWingTpaHyperbolicCurveMode"
                     :title="$t('pidTuningWingTpaAdvSpeedCurveSettings')"
                     type="neutral"
                 >
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaAdvSpeedCurveStallSpeed')"
-                        :help="$t('pidTuningWingTpaAdvSpeedCurveStallSpeedHelp')"
-                    >
-                        <UInputNumber
-                            v-model="wingConfig.tpa_curve_stall_throttle"
-                            :step="1"
-                            :min="0"
-                            :max="100"
-                            size="xs"
-                            orientation="vertical"
-                            class="w-20"
-                        />
-                    </SettingRow>
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaAdvSpeedCurvePidThr0')"
-                        :help="$t('pidTuningWingTpaAdvSpeedCurvePidThr0Help')"
-                    >
-                        <UInputNumber
-                            v-model="wingConfig.tpa_curve_pid_thr0"
-                            :step="1"
-                            :min="0"
-                            :max="1000"
-                            size="xs"
-                            orientation="vertical"
-                            class="w-20"
-                        />
-                    </SettingRow>
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaAdvSpeedCurvePidThr100')"
-                        :help="$t('pidTuningWingTpaAdvSpeedCurvePidThr100Help')"
-                    >
-                        <UInputNumber
-                            v-model="wingConfig.tpa_curve_pid_thr100"
-                            :step="1"
-                            :min="0"
-                            :max="1000"
-                            size="xs"
-                            orientation="vertical"
-                            class="w-20"
-                        />
-                    </SettingRow>
-                    <SettingRow
-                        :label="$t('pidTuningWingTpaAdvSpeedCurveExpo')"
-                        :help="$t('pidTuningWingTpaAdvSpeedCurveExpoHelp')"
-                    >
-                        <UInputNumber
-                            v-model="wingConfig.tpa_curve_expo"
-                            :step="1"
-                            :min="-100"
-                            :max="100"
-                            size="xs"
-                            orientation="vertical"
-                            class="w-20"
-                        />
-                    </SettingRow>
+                    <template v-if="isWingTpaHyperbolicByRefSpeedCurveMode">
+                        <SettingRow
+                            :label="$t('speedCurvesReferenceSpeed')"
+                            :help="$t('speedCurvesReferenceSpeedHelp')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.speed_curve_vref"
+                                :step="1"
+                                :min="1"
+                                :max="85"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                        <SettingRow :label="$t('speedCurvesPower')" :help="$t('speedCurvesPowerHelp')">
+                            <UInputNumber
+                                v-model="wingConfig.speed_curve_power"
+                                :step="1"
+                                :min="5"
+                                :max="30"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                        <SettingRow :label="$t('speedCurvesCurveMin')" :help="$t('speedCurvesCurveMinHelp')">
+                            <UInputNumber
+                                v-model="wingConfig.speed_curve_min"
+                                :step="1"
+                                :min="5"
+                                :max="99"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                        <SettingRow :label="$t('speedCurvesCurveMax')" :help="$t('speedCurvesCurveMaxHelp')">
+                            <UInputNumber
+                                v-model="wingConfig.speed_curve_max"
+                                :step="1"
+                                :min="100"
+                                :max="1000"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                    </template>
+                    <template v-else>
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaAdvSpeedCurveStallSpeed')"
+                            :help="$t('pidTuningWingTpaAdvSpeedCurveStallSpeedHelp')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_curve_stall_throttle"
+                                :step="1"
+                                :min="0"
+                                :max="100"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaAdvSpeedCurvePidThr0')"
+                            :help="$t('pidTuningWingTpaAdvSpeedCurvePidThr0Help')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_curve_pid_thr0"
+                                :step="1"
+                                :min="0"
+                                :max="1000"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaAdvSpeedCurvePidThr100')"
+                            :help="$t('pidTuningWingTpaAdvSpeedCurvePidThr100Help')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_curve_pid_thr100"
+                                :step="1"
+                                :min="0"
+                                :max="1000"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                        <SettingRow
+                            :label="$t('pidTuningWingTpaAdvSpeedCurveExpo')"
+                            :help="$t('pidTuningWingTpaAdvSpeedCurveExpoHelp')"
+                        >
+                            <UInputNumber
+                                v-model="wingConfig.tpa_curve_expo"
+                                :step="1"
+                                :min="-100"
+                                :max="100"
+                                size="xs"
+                                orientation="vertical"
+                                class="w-20"
+                            />
+                        </SettingRow>
+                    </template>
                     <details>
                         <summary class="text-xs cursor-pointer text-dimmed hover:text-default select-none">
                             {{ $t("pidTuningWingTpaAdvSpeedCurveDetails") }}
@@ -1329,6 +1417,7 @@
                         </div>
                     </details>
                 </UiBox>
+                <span v-else class="text-xs text-warning pl-4">{{ $t("pidTuningWingTpaClassicCurvesCaution") }}</span>
             </UiBox>
             <!-- SPA Table -->
             <UiBox :title="$t('pidTuningWingSPA')" type="neutral">
@@ -1419,7 +1508,7 @@
             </UiBox>
             <UiBox :title="$t('pidTuningWingMiscSettings')" type="neutral">
                 <SettingRow :label="$t('pidTuningWingMiscYawType')" :help="$t('pidTuningWingMiscYawTypeHelp')">
-                    <USelect v-model="wingConfig.yaw_type" :items="wingYawTypeItems" size="xs" class="w-24" />
+                    <USelect v-model="wingConfig.yaw_type" :items="wingYawTypeItems" size="xs" class="w-26" />
                 </SettingRow>
                 <SettingRow :label="$t('pidTuningWingMiscPitchOffset')" :help="$t('pidTuningWingMiscPitchOffsetHelp')">
                     <UInputNumber
@@ -1454,6 +1543,13 @@ import HelpIcon from "@/components/elements/HelpIcon.vue";
 import SettingRow from "@/components/elements/SettingRow.vue";
 import WingCurvesChart from "./WingCurvesChart.vue";
 import getTpaHyperbolicCurve from "./WingTpaCurvesData";
+import {
+    dLeadTimeMs,
+    feedforwardLeadTimeMs,
+    iResetTimeMs,
+    pMotorPercentPer100Dps,
+    YAW_KI_MULTIPLIER,
+} from "./PidPhysicalUnits";
 
 const { t } = useTranslation();
 const fcStore = useFlightControllerStore();
@@ -1625,7 +1721,7 @@ const pidLevelTransition = computed({
 
 // Helper to check if a PID name exists in firmware PID_NAMES
 function hasPidName(name: string) {
-    return fcStore.pidNames && fcStore.pidNames.includes(name);
+    return fcStore.pidNames?.includes(name);
 }
 
 // Helper to create a computed property for an optional PID value by name and component index
@@ -1684,6 +1780,61 @@ const pidNavRD = createPidComputed("NavR", 2);
 
 // Advanced tuning - reactive reference
 const advancedTuning = computed(() => fcStore.advancedTuning);
+
+const physicalUnitHeaders = [
+    { label: "pidTuningPhysicalUnitP", help: "pidTuningPhysicalUnitPHelp" },
+    { label: "pidTuningPhysicalUnitI", help: "pidTuningPhysicalUnitIHelp" },
+    { label: "pidTuningPhysicalUnitD", help: "pidTuningPhysicalUnitDHelp" },
+    { label: "pidTuningPhysicalUnitD", help: "pidTuningPhysicalUnitDHelp" },
+    { label: "pidTuningPhysicalUnitF", help: "pidTuningPhysicalUnitFHelp" },
+];
+
+const formatPhysical = (value: number | null, digits: number) => (value === null ? "–" : value.toFixed(digits));
+
+const physicalUnitRows = computed(() => {
+    const tuning = advancedTuning.value;
+    return [
+        {
+            axis: "ROLL",
+            class: "bg-axis-roll",
+            pid: fcStore.pids[0],
+            dMax: tuning.dMaxRoll,
+            ff: tuning.feedforwardRoll,
+            kiMultiplier: 1,
+            integrated: false,
+        },
+        {
+            axis: "PITCH",
+            class: "bg-axis-pitch",
+            pid: fcStore.pids[1],
+            dMax: tuning.dMaxPitch,
+            ff: tuning.feedforwardPitch,
+            kiMultiplier: 1,
+            integrated: false,
+        },
+        {
+            axis: "YAW",
+            class: "bg-axis-yaw",
+            pid: fcStore.pids[2],
+            dMax: tuning.dMaxYaw,
+            ff: tuning.feedforwardYaw,
+            kiMultiplier: YAW_KI_MULTIPLIER,
+            integrated: Boolean(tuning.useIntegratedYaw),
+        },
+    ].map(({ axis, class: axisClass, pid: [p, i, d], dMax, ff, kiMultiplier, integrated }) => ({
+        axis,
+        class: axisClass,
+        values: integrated
+            ? Array(physicalUnitHeaders.length).fill(formatPhysical(null, 0))
+            : [
+                  formatPhysical(pMotorPercentPer100Dps(p), 1),
+                  formatPhysical(iResetTimeMs(p, i, kiMultiplier), 0),
+                  formatPhysical(dLeadTimeMs(p, d), 1),
+                  formatPhysical(dLeadTimeMs(p, dMax), 1),
+                  formatPhysical(feedforwardLeadTimeMs(p, ff), 1),
+              ],
+    }));
+});
 
 // Dynamic Idle visibility and state
 const dshotTelemetryEnabled = computed(() => fcStore.motorConfig.use_dshot_telemetry ?? false);
@@ -1763,32 +1914,20 @@ const itermRelaxEnabled = computed({
 });
 
 const antiGravityEnabled = computed({
-    get: () =>
-        isPreApi145.value
-            ? fcStore.advancedTuning.itermAcceleratorGain !== 0
-            : fcStore.advancedTuning.antiGravityGain !== 0,
+    get: () => fcStore.advancedTuning.antiGravityGain !== 0,
     set: (val) => {
-        if (isPreApi145.value) {
-            fcStore.advancedTuning.itermAcceleratorGain = val ? fcStore.advancedTuning.itermAcceleratorGain || 1000 : 0;
-        } else {
-            fcStore.advancedTuning.antiGravityGain = val ? fcStore.advancedTuning.antiGravityGain || 80 : 0;
-        }
+        const defaultGain = isPreApi145.value ? 1000 : 80;
+        fcStore.advancedTuning.antiGravityGain = val ? fcStore.advancedTuning.antiGravityGain || defaultGain : 0;
     },
 });
 
 // Anti-gravity gain display value (divided by 10 for API 1.45+, divided by 1000 for older)
+const antiGravityGainScale = computed(() => (isPreApi145.value ? 1000 : 10));
 const antiGravityGainValue = computed({
-    get: () =>
-        isPreApi145.value
-            ? fcStore.advancedTuning.itermAcceleratorGain / 1000
-            : fcStore.advancedTuning.antiGravityGain / 10,
+    get: () => fcStore.advancedTuning.antiGravityGain / antiGravityGainScale.value,
     set: (val) => {
         const parsed = Number.parseFloat(String(val));
-        if (isPreApi145.value) {
-            fcStore.advancedTuning.itermAcceleratorGain = Math.round(parsed * 1000);
-        } else {
-            fcStore.advancedTuning.antiGravityGain = Math.round(parsed * 10);
-        }
+        fcStore.advancedTuning.antiGravityGain = Math.round(parsed * antiGravityGainScale.value);
     },
 });
 
@@ -2042,7 +2181,7 @@ async function onSliderChange(activeSliderKey?: "sliderDGain" | "sliderPIGain" |
 }
 
 function onSliderModeChange() {
-    onSliderChange();
+    void onSliderChange();
 }
 
 // Watch for changes in fcStore.tuningSliders to reinitialize sliders after data loads
@@ -2051,7 +2190,7 @@ watch(
     () => {
         // Don't reinitialize while user is actively changing sliders
         if (!isUserInteracting.value) {
-            initializeSliders();
+            void initializeSliders();
         }
     },
     { deep: true },
@@ -2060,7 +2199,7 @@ watch(
 // Expose method to parent component to force slider update after save
 function forceUpdateSliders() {
     isUserInteracting.value = false; // Allow watcher to work
-    initializeSliders();
+    void initializeSliders();
 }
 
 defineExpose({
@@ -2069,7 +2208,7 @@ defineExpose({
 
 // Initialize sliders when component mounts
 onMounted(() => {
-    initializeSliders();
+    void initializeSliders();
 });
 
 // Clean up timeout on component unmount
@@ -2085,11 +2224,17 @@ const isWingBuildGte49 = computed(
     () => fcStore.config.buildOptions.includes("USE_WING") && semver.gte(fcStore.config.apiVersion, API_VERSION_1_49),
 );
 
-const isWingTpaHyperbolicCurveMode = computed(() => wingConfig.value.tpa_curve_type == 1);
+const isHasPitot = computed(() => fcStore.config.buildOptions.includes("USE_PITOT"));
 
 const isWingTpaBasicSpeedMode = computed(() => wingConfig.value.tpa_speed_type == 0);
 
-const isWingTpaAdvancedSpeedMode = computed(() => wingConfig.value.tpa_speed_type == 1);
+const isWingTpaAdvancedSpeedMode = computed(() => wingConfig.value.tpa_speed_type === 1);
+
+const isWingTpaPitotSpeedMode = computed(() => wingConfig.value.tpa_speed_type === 2);
+
+const isWingTpaHyperbolicCurveMode = computed(() => wingConfig.value.tpa_curve_type > 0);
+
+const isWingTpaHyperbolicByRefSpeedCurveMode = computed(() => wingConfig.value.tpa_curve_type == 2);
 
 // Wing config - reactive reference
 const wingConfig = computed(() => fcStore.wingConfig);
@@ -2103,14 +2248,27 @@ const wingSpaModesItems = computed(() => [
     { value: 4, label: t("pidTuningWingSpaModePDIFreeze") },
 ]);
 
-const wingTpaSpeedTypeItems = computed(() => [
-    { value: 0, label: t("pidTuningWingTpaSpeedBasic") },
-    { value: 1, label: t("pidTuningWingTpaSpeedAdvanced") },
+const wingTpaSpeedTypeItems = computed(() => {
+    const speedTypeItems = [
+        { value: 0, label: t("pidTuningWingTpaSpeedBasic") },
+        { value: 1, label: t("pidTuningWingTpaSpeedAdvanced") },
+    ];
+    if (isHasPitot.value) {
+        speedTypeItems.push({ value: 2, label: t("pidTuningWingTpaSpeedPitot") });
+    }
+    return speedTypeItems;
+});
+
+const wingTpaSpeedSettingsTitleItems = computed(() => [
+    t("pidTuningWingTpaBasicSpeedSettings"),
+    t("pidTuningWingTpaAdvancedSpeedSettings"),
+    t("pidTuningWingTpaPitotSpeedSettings"),
 ]);
 
 const wingTpaCurveTypeItems = computed(() => [
     { value: 0, label: t("pidTuningWingTpaCurveClassic") },
     { value: 1, label: t("pidTuningWingTpaCurveHyperbolic") },
+    { value: 2, label: t("pidTuningWingTpaCurveHyperbolicRefSpeed") },
 ]);
 
 const wingYawTypeItems = computed(() => [

@@ -73,23 +73,21 @@
 
                     <!-- Preferences -->
                     <UiBox title="Preferences">
-                        <SettingRow label="Speed units">
+                        <SettingRow
+                            :label="t('displayUnits')"
+                            help="Shared with the rest of the app: speed, altitude and distance"
+                        >
                             <USelect
-                                v-model="local.speedUnits"
-                                :items="speedOptions"
+                                v-model="localUnitSystem"
+                                :items="unitSystemOptions"
+                                :aria-label="t('displayUnits')"
                                 :ui="{ content: 'z-[3002]' }"
                                 size="sm"
                                 class="min-w-24"
                             />
                         </SettingRow>
-                        <SettingRow label="Altitude units">
-                            <USelect
-                                v-model="local.altitudeUnits"
-                                :items="altitudeOptions"
-                                :ui="{ content: 'z-[3002]' }"
-                                size="sm"
-                                class="min-w-24"
-                            />
+                        <SettingRow label="Speed in m/s" help="Show GPS speed in m/s instead of km/h or mph">
+                            <USwitch v-model="local.speedInMetersPerSecond" size="sm" />
                         </SettingRow>
                     </UiBox>
                 </div>
@@ -225,34 +223,47 @@ import { ref, watch, computed, toRaw } from "vue";
 import UiBox from "./UiBox.vue";
 import SettingRow from "./SettingRow.vue";
 import PercentInput from "./PercentInput.vue";
-import { mixerList } from "../user_settings_data.js";
-import { useSettingsStore } from "../stores/settings.js";
+import { mixerList, type CustomMix, type OverlayPosition, type UserSettings } from "../user_settings_data";
+import { useSettingsStore } from "../stores/settings";
+import { useDisplayUnits } from "@/composables/useDisplayUnits";
+import { i18n } from "../../js/localization";
 
 const open = defineModel("open", { type: Boolean, default: false });
 
 const settingsStore = useSettingsStore();
 
-const emit = defineEmits(["save"]);
+const emit = defineEmits<{ save: [settings: UserSettings] }>();
 
 // Deep-clone store settings into local state for editing
-function cloneSettings() {
+function cloneSettings(): UserSettings {
     return JSON.parse(JSON.stringify(toRaw(settingsStore.userSettings))); // NOSONAR
 }
 
 const local = ref(cloneSettings());
 
+// The units are the app-wide preference (Options); staged here like the rest and written on Save.
+const { unitSystem, setUnitSystem } = useDisplayUnits();
+const localUnitSystem = ref(unitSystem.value);
+
 // Re-clone when dialog opens to pick up any external changes
 watch(open, (val) => {
     if (val) {
         local.value = cloneSettings();
+        localUnitSystem.value = unitSystem.value;
     }
 });
 
-// customMix is truthy object or null — expose as boolean for USwitch
+/** The chosen mixer's own motor order, which the craft is drawn with while Custom is on. */
+function mixFor(mixerConfiguration: number): CustomMix {
+    const mixer = mixerList[(mixerConfiguration || 3) - 1] ?? mixerList[2];
+    return { motorOrder: [...mixer.defaultMotorOrder], yawOffset: mixer.defaultYawOffset };
+}
+
+// customMix is a mix or null — expose as boolean for USwitch
 const customMixBool = computed({
     get: () => !!local.value.customMix,
-    set: (val) => {
-        local.value.customMix = val ? {} : null;
+    set: (val: boolean) => {
+        local.value.customMix = val ? mixFor(local.value.mixerConfiguration) : null;
     },
 });
 
@@ -277,25 +288,22 @@ const stickModeOptions = [
     { label: "Mode 4", value: 4 },
 ];
 
-const speedOptions = [
-    { label: "m/s", value: 1 },
-    { label: "kph", value: 2 },
-    { label: "mph", value: 3 },
-];
+const t = (key: string) => i18n.getMessage(key);
 
-const altitudeOptions = [
-    { label: "meters", value: 1 },
-    { label: "feet", value: 2 },
-];
+const unitSystemOptions = computed(() => [
+    { label: t("displayUnitsMetric"), value: "metric" },
+    { label: t("displayUnitsImperial"), value: "imperial" },
+    { label: t("displayUnitsBritish"), value: "british" },
+]);
 
 // Overlay position rows — driven by local state so grid columns align
 interface PositionRow {
     label: string;
     /** Positions are stored as percentage strings ("50%"); pv() parses, writes re-append %. */
-    obj: Record<string, string>;
-    topKey: string;
-    leftKey: string;
-    sizeKey?: string;
+    obj: OverlayPosition & { size?: string; width?: string };
+    topKey: "top";
+    leftKey: "left";
+    sizeKey?: "size" | "width";
     sizeLabel?: string;
 }
 
@@ -323,8 +331,9 @@ const positionRows = computed(() => {
     return rows;
 });
 
-function pv(v: string) {
-    return Number.parseInt(v) || 0;
+// A missing value parses as NaN either way, so it reads as 0.
+function pv(v: string | undefined) {
+    return Number.parseInt(v ?? "") || 0;
 }
 
 function onLogoChange(e: Event) {
@@ -334,12 +343,18 @@ function onLogoChange(e: Event) {
     }
     const reader = new FileReader();
     reader.onload = () => {
-        local.value.watermark.logo = reader.result;
+        // readAsDataURL() always gives a string once loaded
+        local.value.watermark.logo = typeof reader.result === "string" ? reader.result : null;
     };
     reader.readAsDataURL(file);
 }
 
 function onSave() {
+    // The mixer can change after Custom was switched on; save the mix of the one chosen.
+    if (local.value.customMix) {
+        local.value.customMix = mixFor(local.value.mixerConfiguration);
+    }
+    setUnitSystem(localUnitSystem.value);
     const raw = JSON.parse(JSON.stringify(toRaw(local.value))); // NOSONAR
     emit("save", raw);
     open.value = false;

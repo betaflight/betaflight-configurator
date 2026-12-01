@@ -1,4 +1,7 @@
 {
+    "ledStripLoadFailed": {
+        "message": "LED configuration could not be loaded. Reconnect and reload this tab before saving."
+    },
     "yes": {
         "message": "Yes",
         "description": "General Yes message to be used across the application"
@@ -220,6 +223,24 @@
     },
     "save": {
         "message": "Save"
+    },
+    "saveAndReboot": {
+        "message": "Save and Reboot"
+    },
+    "refresh": {
+        "message": "Refresh"
+    },
+    "saveToFile": {
+        "message": "Save to File"
+    },
+    "loadFromFile": {
+        "message": "Load from File"
+    },
+    "loadFromClipboard": {
+        "message": "Load from Clipboard"
+    },
+    "copyToClipboard": {
+        "message": "Copy to Clipboard"
     },
     "autoConnectEnabled": {
         "message": "Auto-Connect: Enabled - App automatically tries to connect when new port is detected"
@@ -465,17 +486,17 @@
     "tabOptions": {
         "message": "Options"
     },
-    "sidebarOpenOptions": {
-        "message": "Options",
-        "description": "Tooltip for the options icon button in the sidebar footer."
+    "sidebarSettingsMenu": {
+        "message": "Settings",
+        "description": "Accessible label for the gear button in the sidebar footer that opens the settings menu (Options, Log, dark mode, expert mode)."
     },
     "sidebarToggleDarkMode": {
         "message": "Toggle dark / light mode",
-        "description": "Tooltip for the dark mode toggle icon button in the sidebar footer."
+        "description": "Item in the sidebar footer settings menu that toggles dark mode."
     },
     "sidebarToggleExpertMode": {
         "message": "Toggle expert mode",
-        "description": "Tooltip for the expert mode toggle icon button in the sidebar footer."
+        "description": "Item in the sidebar footer settings menu that toggles expert mode."
     },
     "tabSetup": {
         "message": "Setup"
@@ -649,8 +670,9 @@
     "tabAuxiliary": {
         "message": "Modes"
     },
-    "logActionShow": {
-        "message": "Show Log"
+    "logActionOpenWindow": {
+        "message": "Open in new window",
+        "description": "Opens the activity log in a separate window that can be moved independently of the app."
     },
     "tabLog": {
         "message": "Log"
@@ -710,6 +732,15 @@
     },
     "stm32UsbDfuNotFound": {
         "message": "USB DFU not found"
+    },
+    "dfuDeviceOpenFailed": {
+        "message": "Failed to open the DFU device. Reconnect the flight controller and try again"
+    },
+    "dfuDeviceAccessDeniedLinux": {
+        "message": "Access to the DFU device was denied. Check the udev rules are installed, see the docs for instructions"
+    },
+    "dfuDeviceAccessDeniedWindows": {
+        "message": "Access to the DFU device was denied. Install the WinUSB driver (ImpulseRC Driver Fixer or Zadig) and close any other program using the flight controller"
     },
     "stm32DfuPermissionRequired": {
         "message": "The device has rebooted to DFU mode.<br><br>Your browser requires USB permission to access the DFU device. Click the button below to select it from the device picker."
@@ -854,6 +885,21 @@
     "tabSwitchWaitForOperation": {
         "message": "You <span class=\"message-negative\">can't</span> do this right now, please wait for current operation to finish ..."
     },
+    "unsavedChangesTitle": {
+        "message": "Unsaved changes"
+    },
+    "unsavedChangesText": {
+        "message": "This tab has changes that have not been saved yet."
+    },
+    "unsavedChangesSave": {
+        "message": "Save changes"
+    },
+    "unsavedChangesLeave": {
+        "message": "Leave without saving"
+    },
+    "unsavedChangesStay": {
+        "message": "Stay on tab"
+    },
     "tabSwitchUpgradeRequired": {
         "message": "You need to <strong>upgrade</strong> your firmware to the latest version of Betaflight before you can use the $1 tab."
     },
@@ -935,6 +981,9 @@
     },
     "dfu_hex_address_errors": {
         "message": "Firmware image contains addresses not found on target device"
+    },
+    "dfu_hex_alt_switch_unsupported": {
+        "message": "Firmware image spans flash memories this app cannot switch between on this device"
     },
     "eeprom_saved_ok": {
         "message": "EEPROM <span class=\"message-positive\">saved</span>"
@@ -1332,6 +1381,12 @@
     },
     "initialSetupAccelCalibEnded": {
         "message": "Accelerometer calibration <span class=\"message-positive\">finished</span>"
+    },
+    "initialSetupMagCalibStarted": {
+        "message": "Magnetometer calibration started"
+    },
+    "initialSetupMagCalibEnded": {
+        "message": "Magnetometer calibration <span class=\"message-positive\">finished</span>"
     },
     "initialSetupSettingsRestored": {
         "message": "Settings restored to <strong>default</strong>"
@@ -1985,9 +2040,6 @@
         "message": "$t(eeprom_saved_ok.message)",
         "description": "Don't translate!!!"
     },
-    "configurationButtonSave": {
-        "message": "Save and Reboot"
-    },
     "dialogClose": {
         "message": "Close"
     },
@@ -2456,6 +2508,46 @@
         "message": "An additional drive factor, derived purely from stick input, that helps push the aircraft quickly into fast stick moves.<br><br>FF cannot cause oscillation, allows a lower P for similar stick responses, and offsets the natural opposition of D to sick inputs.<br><br>Low or zero values will result in a smoother but more delayed response to stick inputs.",
         "description": "Feedforward Term helpicon message on PID table titlebar"
     },
+    "pidTuningPhysicalUnits": {
+        "message": "Physical units",
+        "description": "Section label above the PID gains expressed in physical units"
+    },
+    "pidTuningPhysicalUnitsHelp": {
+        "message": "These values show the gains above in physical units. You cannot edit them. In flight, TPA, battery sag compensation and motor mixing change the effective values.",
+        "description": "Help for the physical units section of the PID table"
+    },
+    "pidTuningPhysicalUnitP": {
+        "message": "% / 100°/s",
+        "description": "Unit label for P in physical units"
+    },
+    "pidTuningPhysicalUnitPHelp": {
+        "message": "The motor output from P for a rate error of 100 deg/s, in percent of the motor range.",
+        "description": "Help for P in physical units"
+    },
+    "pidTuningPhysicalUnitI": {
+        "message": "reset ms",
+        "description": "Unit label for I in physical units"
+    },
+    "pidTuningPhysicalUnitIHelp": {
+        "message": "Reset time. The time for I to make the same output as P when the rate error is constant. A shorter time gives a stronger I.",
+        "description": "Help for I in physical units"
+    },
+    "pidTuningPhysicalUnitD": {
+        "message": "lead ms",
+        "description": "Unit label for D and D Max in physical units"
+    },
+    "pidTuningPhysicalUnitDHelp": {
+        "message": "Lead time. The time that D looks ahead on the gyro rate to give damping. A longer time gives more damping.",
+        "description": "Help for D in physical units"
+    },
+    "pidTuningPhysicalUnitF": {
+        "message": "lead ms",
+        "description": "Unit label for Feedforward in physical units"
+    },
+    "pidTuningPhysicalUnitFHelp": {
+        "message": "Lead time. The time that feedforward moves the motors ahead of the stick. A longer time gives a faster stick response.",
+        "description": "Help for Feedforward in physical units"
+    },
     "pidTuningMaxRateWarning": {
         "message": "<span class=\"message-negative\"><b>Warning:</b></span> very high rates can result in desyncs from rapid decelerations."
     },
@@ -2524,12 +2616,6 @@
     },
     "throttle": {
         "message": "Throttle"
-    },
-    "pidTuningButtonSave": {
-        "message": "Save"
-    },
-    "pidTuningButtonRefresh": {
-        "message": "Refresh"
     },
     "pidTuningCopyProfile": {
         "message": "Copy profile"
@@ -2674,12 +2760,6 @@
         "message": "Throttle [T]:",
         "description": "Throttle label in signal graph"
     },
-    "receiverButtonSave": {
-        "message": "Save"
-    },
-    "receiverButtonRefresh": {
-        "message": "Refresh"
-    },
     "receiverButtonBind": {
         "message": "Bind Receiver"
     },
@@ -2733,9 +2813,6 @@
     },
     "auxiliaryAddLink": {
         "message": "Add Link"
-    },
-    "auxiliaryButtonSave": {
-        "message": "Save"
     },
     "auxiliaryAutoChannelSelect": {
         "message": "AUTO"
@@ -2949,10 +3026,6 @@
         "message": "Disable the control of VTX settings through the OSD",
         "description": "Help text to VTX CONTROL DISABLE mode"
     },
-    "auxiliaryHelpMode_VTXPOWER": {
-        "message": "Cycle through VTX power levels (if supported by VTX)",
-        "description": "Help text to VTX POWER mode"
-    },
     "auxiliaryHelpMode_VTXPITMODE": {
         "message": "Switch the VTX into pit mode (low output power, if supported)",
         "description": "Help text to VTX PIT MODE mode"
@@ -3109,9 +3182,6 @@
         "message": "Battery Profile Selection",
         "description": "Allows switching battery profiles via RC channel"
     },
-    "adjustmentsSave": {
-        "message": "Save"
-    },
     "adjustmentsShowAll": {
         "message": "Show all slots"
     },
@@ -3148,9 +3218,6 @@
     },
     "servosLiveMode": {
         "message": "Enable Live mode"
-    },
-    "servosButtonSave": {
-        "message": "Save"
     },
     "servosMixerRulesTitle": {
         "message": "Servo Mixer"
@@ -3374,11 +3441,11 @@
     },
     "flightPlanSpeedWithUnit": {
         "message": "Speed <span class=\"units\">{{unit}}</span>",
-        "description": "Waypoint editor label. {{unit}} is the selected speed unit: kts or km/h"
+        "description": "Waypoint editor label. {{unit}} is the selected speed unit: mph or km/h"
     },
     "flightPlanSpeedAria": {
         "message": "Speed in {{unit}}",
-        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is kts or km/h"
+        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is mph or km/h"
     },
     "flightPlanUnits": {
         "message": "Units",
@@ -3805,6 +3872,9 @@
     "sensorsMagTitle": {
         "message": "Magnetometer"
     },
+    "sensorsAltitudeDisplayTitle": { "message": "Altitude - {{unit}}" },
+    "sensorsSonarDisplayTitle": { "message": "Sonar - {{unit}}" },
+    "sensorsPitotDisplayTitle": { "message": "Airspeed - {{unit}}" },
     "sensorsAltitudeTitle": {
         "message": "Altitude - meters"
     },
@@ -3835,20 +3905,11 @@
     "cliReboot": {
         "message": "CLI reboot detected"
     },
-    "cliSaveToFileBtn": {
-        "message": "Save to File"
-    },
     "cliClearOutputHistoryBtn": {
         "message": "Clear output history"
     },
-    "cliCopyToClipboardBtn": {
-        "message": "Copy to clipboard"
-    },
     "cliCopySuccessful": {
         "message": "Copied!"
-    },
-    "cliLoadFromFileBtn": {
-        "message": "Load from file"
     },
     "cliSupportRequestBtn": {
         "message": "Submit Support Data"
@@ -3906,9 +3967,6 @@
     },
     "blackboxConfiguration": {
         "message": "Blackbox configuration"
-    },
-    "blackboxButtonSave": {
-        "message": "Save and reboot"
     },
     "blackboxLoggingNone": {
         "message": "No Logging"
@@ -4034,6 +4092,9 @@
     "firmwareFlasherReleaseDate": {
         "message": "Date:"
     },
+    "firmwareFlasherReleaseCommit": {
+        "message": "Commit:"
+    },
     "firmwareFlasherReleaseTarget": {
         "message": "Target:"
     },
@@ -4124,20 +4185,20 @@
     "firmwareFlasherManualBaudDescription": {
         "message": "Manual selection of baud rate for boards that don't support the default speed or for flashing via bluetooth.<br /><span class=\"message-negative\">Note:</span> Not used when flashing via USB DFU"
     },
-    "firmwareFlasherShowDevelopmentReleases": {
-        "message": "Show release candidates"
+    "firmwareFlasherShowReleaseOptions": {
+        "message": "Show release options"
     },
-    "firmwareFlasherShowDevelopmentReleasesDescription": {
-        "message": "Show release candidates in addition to stable releases"
+    "firmwareFlasherShowReleaseOptionsDescription": {
+        "message": "Choose which releases to show"
     },
-    "firmwareFlasherOptionLabelBuildTypeRelease": {
-        "message": "Release"
+    "firmwareFlasherOptionLabelShowReleases": {
+        "message": "Show releases"
     },
-    "firmwareFlasherOptionLabelBuildTypeReleaseCandidate": {
-        "message": "Release And Release Candidate"
+    "firmwareFlasherOptionLabelShowAllReleases": {
+        "message": "Show all releases"
     },
-    "firmwareFlasherOptionLabelBuildTypeDevelopment": {
-        "message": "Development"
+    "firmwareFlasherOptionLabelShowDevelopmentReleases": {
+        "message": "Show development releases"
     },
     "firmwareFlasherOptionLabelSelectFirmwareVersion": {
         "message": "Choose a Firmware version"
@@ -4299,8 +4360,8 @@
     "unstableFirmwareAcknowledgementDialog": {
         "message": "You are about to flash a <strong>development build of the firmware</strong>. These builds are a work in progress, and any of the following can be the case:<strong><ul><li>the firmware does not work at all;</li><li>the firmware is not flyable;</li><li>there are safety issues with the firmware, for example flyaways</li><li>the firmware can cause the flight controller to become unresponsive, or damaged</li></ul></strong>If you proceed with flashing this firmware, <strong>you are assuming full responsibility for the risk of any of the above happening</strong>. Furthermore you acknowledge that it is necessary to perform <strong>thorough bench tests with props off</strong> before any attempts to fly this firmware."
     },
-    "unstableFirmwareAcknowledgement": {
-        "message": "I have read the above and <strong>I assume full responsibility</strong> for flashing unstable firmware"
+    "developmentFirmwareAcknowledgement": {
+        "message": "I have read the above and <strong>I assume full responsibility</strong> for flashing development firmware"
     },
     "unstableFirmwareAcknowledgementFlash": {
         "message": "Flash"
@@ -4332,9 +4393,6 @@
     },
     "ledStripHelp": {
         "message": "The flight controller can control colors and effects of individual LEDs on a strip.<br />Configure LEDs on the grid, configure wiring order then attach LEDs on your aircraft according to grid positions. LEDs without wire ordering number will not be saved.<br />Double-click on a color to edit the HSV values."
-    },
-    "ledStripButtonSave": {
-        "message": "Save"
     },
     "ledStripColorSetupTitle": {
         "message": "Color setup",
@@ -5142,6 +5200,10 @@
     "failsafeChannelFallbackSettingsTitle": {
         "message": "Stage 1 - Channel Fallback Settings"
     },
+    "failsafeChannelServoBadge": {
+        "message": "Servo {{servo}} {{min}}–{{max}}",
+        "description": "Badge on a failsafe channel that a servo forwards, with the servo's output range in µs"
+    },
     "failsafeChannelFallbackSettingsValueAuto": {
         "message": "Auto",
         "description": "Text for Auto option"
@@ -5295,9 +5357,6 @@
     },
     "failsafeSwitchOptionKill": {
         "message": "Kill"
-    },
-    "powerButtonSave": {
-        "message": "Save"
     },
     "powerFirmwareUpgradeRequired": {
         "message": "Firmware upgrade <span class=\"message-negative\">required</span>. Battery/Amperage/Voltage configurations using API &lt; 1.33.0 (Betaflight release &lt;= 3.17) is not supported."
@@ -5821,14 +5880,9 @@
         "message": "The selected font is a small font for framebuffer OSDs, but this OSD uses standard size fonts. It will not display correctly. Upload anyway?",
         "description": "Confirmation shown before uploading a small font to an OSD that uses standard size fonts"
     },
-    "osdSetupSaveReboot": {
-        "message": "Save and Reboot"
-    },
-    "osdSetupSave": {
-        "message": "Save"
-    },
-    "osdSetupRefresh": {
-        "message": "Refresh"
+    "osdSetupSaveOptions": {
+        "message": "OSD save options",
+        "description": "Accessible label for the toolbar dropdown button"
     },
     "osdTextElementMainBattVoltage": {
         "message": "Battery voltage",
@@ -7053,7 +7107,7 @@
         "message": "Airspeed"
     },
     "vtxHelp": {
-        "message": "Here you can configure the values for your Video Transmitter (VTX). You can view and change the transmission values, including the VTX Tables, if the flight controller and the VTX support it.<br>To set up your VTX use the following steps:<br>1. Go to <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://betaflight.com/docs/wiki/guides/current/VTX#vtx-tables\">this</a> page;<br>2. Find the appropriate VTX configuration file for your country and your VTX model and download it;<br>3. Click '$t(vtxButtonLoadFile.message)' below, select the VTX configuration file, load it;<br>4. Verify that the settings are correct;<br>5. Click '$t(vtxButtonSave.message)' to store the VTX settings on the flight controller.<br>6. Optionally click '$t(vtxButtonSaveLua.message)' to save a lua configuration file you can use with the betaflight lua scripts (See more <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://github.com/betaflight/betaflight-tx-lua-scripts/\">here</a>.)",
+        "message": "Here you can configure the values for your Video Transmitter (VTX). You can view and change the transmission values, including the VTX Tables, if the flight controller and the VTX support it.<br>To set up your VTX use the following steps:<br>1. Go to <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://betaflight.com/docs/wiki/guides/current/VTX#vtx-tables\">this</a> page;<br>2. Find the appropriate VTX configuration file for your country and your VTX model and download it;<br>3. Click '$t(loadFromFile.message)' below, select the VTX configuration file, load it;<br>4. Verify that the settings are correct;<br>5. Click '$t(save.message)' to store the VTX settings on the flight controller.<br>6. Optionally click '$t(vtxButtonSaveLua.message)' to save a lua configuration file you can use with the betaflight lua scripts (See more <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://github.com/betaflight/betaflight-tx-lua-scripts/\">here</a>.)",
         "description": "Introduction message in the VTX tab"
     },
     "vtxMessageNotSupported": {
@@ -7065,11 +7119,11 @@
         "description": "Message to show when the VTX is not supported in the VTX tab"
     },
     "vtxMessageFactoryBandsNotSupported": {
-        "message": "<span class=\"message-negative\">Attention:</span> The selected VTX type does not support the 'factory' setting for bands, but some of your bands have this setting. Click '$t(vtxButtonSave.message)' to fix this.",
+        "message": "<span class=\"message-negative\">Attention:</span> The selected VTX type does not support the 'factory' setting for bands, but some of your bands have this setting. Click '$t(save.message)' to fix this.",
         "description": "Message to show when the configured VTX type does not support factory bands, but one or more of the configured bands are of this type"
     },
     "vtxMessageVerifyTable": {
-        "message": "<span class=\"message-negative\">Attention:</span> The values of the VTX Table have been loaded, but not yet stored on the flight controller. You must verify and modify the values to be sure that they are valid and legal in your country and then press the $t(vtxButtonSave.message) button to store them on the flight controller.",
+        "message": "<span class=\"message-negative\">Attention:</span> The values of the VTX Table have been loaded, but not yet stored on the flight controller. You must verify and modify the values to be sure that they are valid and legal in your country and then press the $t(save.message) button to store them on the flight controller.",
         "description": "Message to show when the VTX Table has been loaded from a external source"
     },
     "vtxFrequencyChannel": {
@@ -7318,25 +7372,17 @@
         "message": "<span class=\"message-negative\">Error</span> while loading the VTX Config info from clipboard. Maybe the contents are not correct",
         "description": "Message in the GUI log when the VTX Config file is pasted from clipboard"
     },
-    "vtxButtonSaveFile": {
-        "message": "Save to file",
-        "description": "Save to file button in the VTX tab"
+    "vtxButtonSaveFileOptions": {
+        "message": "Export VTX table options",
+        "description": "Accessible label for the toolbar dropdown button"
     },
     "vtxButtonSaveLua": {
         "message": "Save Lua Script",
         "description": "Save Lua script button in the VTX tab"
     },
-    "vtxButtonLoadFile": {
-        "message": "Load from file",
-        "description": "Load to file button in the VTX tab"
-    },
-    "vtxButtonLoadClipboard": {
-        "message": "Load from clipboard",
-        "description": "Paste from clipboard button in the VTX tab"
-    },
-    "vtxButtonSave": {
-        "message": "Save",
-        "description": "Save button in the VTX tab"
+    "vtxButtonLoadOptions": {
+        "message": "Load VTX table options",
+        "description": "Accessible label for the toolbar dropdown button"
     },
     "buttonSaving": {
         "message": "Saving",
@@ -7483,6 +7529,15 @@
     },
     "magCalibrationUnguidedDone": {
         "message": "Firmware calibration complete!"
+    },
+    "magCalibrationNotSent": {
+        "message": "Calibration could not start: the flight controller did not receive the command."
+    },
+    "magCalibrationLegacyStarting": {
+        "message": "Starting..."
+    },
+    "magCalibrationLegacyCountdown": {
+        "message": "Calibrating... {{seconds}}s"
     },
     "magCalibrationCheck": {
         "message": "Check"
@@ -7932,13 +7987,9 @@
         "message": "Error loading presets from the internet",
         "description": "Error report when failed to load presets index or a specific preset"
     },
-    "presetsButtonSave": {
-        "message": "Save and Reboot",
-        "description": "A button that saves all applied presets - analogous to 'save' command in CLI"
-    },
-    "presetsButtonCancel": {
-        "message": "Cancel",
-        "description": "A button that restarts FC without saving applied presets - analogous to 'exit' command in CLI"
+    "presetsButtonClearSelection": {
+        "message": "Clear Selection",
+        "description": "Clear the picked presets without applying them to the flight controller"
     },
     "presetsApplyingPresets": {
         "message": "Applying configuration...",
@@ -7963,10 +8014,6 @@
     "presetsWarningDialogYesButton": {
         "message": "Agree",
         "description": "Agree button in the presets warning dialog"
-    },
-    "presetsWarningDialogNoButton": {
-        "message": "Cancel",
-        "description": "Cancel button in the presets warning dialog"
     },
     "presetsFavoriteAddAriaLabel": {
         "message": "Add favorite preset",
@@ -8621,6 +8668,9 @@
     "deleteAccountDescription": {
         "message": "Permanently delete your Betaflight account, including your profile, passkeys, sign-in tokens and cloud backups. This cannot be undone."
     },
+    "deleteAccountTypeEmail": {
+        "message": "Type your email address to confirm"
+    },
     "actionDeleteAccount": {
         "message": "Delete account"
     },
@@ -8950,6 +9000,30 @@
     "preflightFlightWindow": {
         "message": "Flight Window"
     },
+    "preflightTimelineDescription": {
+        "message": "Timeline showing night, blue hour, golden hour, and daylight, with sunrise and sunset markers"
+    },
+    "preflightTimelineHelp": {
+        "message": "Hover, tap, or focus a segment to see its times. Use the legend to highlight all periods of a type."
+    },
+    "preflightTimelineHint": {
+        "message": "Hover or tap a segment for exact times."
+    },
+    "preflightTimelineNight": {
+        "message": "Night & other twilight"
+    },
+    "preflightBlueHour": {
+        "message": "Blue hour"
+    },
+    "preflightGoldenHour": {
+        "message": "Golden hour"
+    },
+    "preflightMorning": {
+        "message": "Morning"
+    },
+    "preflightEvening": {
+        "message": "Evening"
+    },
     "preflightSunrise": {
         "message": "Sunrise"
     },
@@ -8964,6 +9038,9 @@
     },
     "preflightTempRange": {
         "message": "Temp Range"
+    },
+    "preflightNow": {
+        "message": "Now"
     },
     "preflightCurrentlyDay": {
         "message": "Currently"
@@ -8997,6 +9074,24 @@
     },
     "preflightRainProb": {
         "message": "Rain %"
+    },
+    "displayUnitsHelp": {
+        "message": "Controls app displays and Flight Plan. Flight-controller settings and OSD units are configured separately."
+    },
+    "displayUnits": {
+        "message": "Display units"
+    },
+    "displayUnitsMetric": {
+        "message": "Metric"
+    },
+    "displayUnitsBritish": {
+        "message": "British"
+    },
+    "displayUnitsImperial": {
+        "message": "Imperial"
+    },
+    "preflightWindUnitDynamic": {
+        "message": "Wind speeds in {{unit}}. Altitudes above ground level (AGL)."
     },
     "preflightWindUnit": {
         "message": "Wind speeds in m/s. Altitudes above ground level (AGL)."
@@ -9304,6 +9399,9 @@
     "pidTuningWingTpaSpeedAdvanced": {
         "message": "Advanced"
     },
+    "pidTuningWingTpaSpeedPitot": {
+        "message": "Pitot sensor"
+    },
     "pidTuningWingTpaCurveType": {
         "message": "Curve type"
     },
@@ -9316,11 +9414,17 @@
     "pidTuningWingTpaCurveHyperbolic": {
         "message": "Hyperbolic"
     },
+    "pidTuningWingTpaCurveHyperbolicRefSpeed": {
+        "message": "Hyperbolic by ref. speed"
+    },
     "pidTuningWingTpaBasicSpeedSettings": {
         "message": "Basic speed setup"
     },
     "pidTuningWingTpaAdvancedSpeedSettings": {
         "message": "Advanced speed setup"
+    },
+    "pidTuningWingTpaPitotSpeedSettings": {
+        "message": "Pitot speed setup"
     },
     "pidTuningWingTpaBasicSpeedDelay": {
         "message": "Delay"
@@ -9376,6 +9480,12 @@
     "pidTuningWingTpaAdvSpeedPitchOffsetHelp": {
         "message": "Pitch offset in degrees*10 for craft speed estimation"
     },
+    "pidTuningWingTpaMaxPitotSpeed": {
+        "message": "Maximal pitot airspeed"
+    },
+    "pidTuningWingTpaMaxPitotSpeedHelp": {
+        "message": "Planes maximal airspeed by Pitot sensor"
+    },
     "pidTuningWingTpaAdvSpeedCurveSettings": {
         "message": "Hyperbolic curve settings"
     },
@@ -9406,6 +9516,9 @@
     "pidTuningWingTpaAdvSpeedCurveDetails": {
         "message": "Hyperbolic curves chart"
     },
+    "pidTuningWingTpaClassicCurvesCaution": {
+        "message": "The Classic curve is not recommended for wings. It applies the multirotor TPA rate and breakpoint to the estimated airspeed instead of throttle."
+    },
     "pidTuningWingMiscSettings": {
         "message": "Miscellaneous settings"
     },
@@ -9426,5 +9539,29 @@
     },
     "pidTuningWingMiscPitchOffsetHelp": {
         "message": "Pitch offset for angle modes in decidegrees. Positive values tilting the wing down"
+    },
+    "speedCurvesReferenceSpeed": {
+        "message": "Reference speed"
+    },
+    "speedCurvesReferenceSpeedHelp": {
+        "message": "Reference speed, m/s - the curves have 1.0 value in this point"
+    },
+    "speedCurvesPower": {
+        "message": "The curves power"
+    },
+    "speedCurvesPowerHelp": {
+        "message": "The hyperbolic curves power, *0.1"
+    },
+    "speedCurvesCurveMin": {
+        "message": "The curves min value"
+    },
+    "speedCurvesCurveMinHelp": {
+        "message": "The hyperbolic curves min value limit, *0.01"
+    },
+    "speedCurvesCurveMax": {
+        "message": "The curves max value"
+    },
+    "speedCurvesCurveMaxHelp": {
+        "message": "The hyperbolic curves max value limit, *0.01"
     }
 }

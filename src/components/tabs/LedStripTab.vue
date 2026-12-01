@@ -3,13 +3,14 @@
         <div class="content_wrapper" @keydown.esc="handleEscapeKey">
             <div class="tab_title" v-html="$t('tabLedStrip')"></div>
             <WikiButton docUrl="led_strip" />
+            <p v-if="loadFailed" role="alert">{{ $t("ledStripLoadFailed") }}</p>
 
             <UiBox highlight class="mb-3">
                 <p v-html="$t('ledStripHelp')"></p>
             </UiBox>
 
             <!-- LED Grid Container -->
-            <div class="grid-container">
+            <div class="grid-container" :inert="!dataLoaded">
                 <!-- LED Grid with custom selection -->
                 <LedGrid
                     :grid-leds="gridLeds"
@@ -28,7 +29,7 @@
             </div>
 
             <!-- Controls Panel -->
-            <div class="controls">
+            <div class="controls" :inert="!dataLoaded">
                 <div class="top-controls">
                     <!-- Wires Remaining -->
                     <div class="wires-remaining">
@@ -320,7 +321,7 @@
 
         <!-- Bottom Toolbar -->
         <div class="content_toolbar toolbar_fixed_bottom">
-            <UButton size="xs" :label="saveButtonText" :disabled="!dirty" :loading="isSaving" @click="save" />
+            <UButton :label="$t('save')" :disabled="!dirty || !dataLoaded" :loading="isSaving" @click="save" />
         </div>
     </BaseTab>
 </template>
@@ -330,17 +331,18 @@ import { ref, reactive, computed, watch, onBeforeUnmount } from "vue";
 import BaseTab from "./BaseTab.vue";
 import WikiButton from "../elements/WikiButton.vue";
 import LedGrid from "./led_strip/LedGrid.vue";
+import { isEmptyLed } from "@/composables/ledStripUtils";
 import HelpIcon from "../elements/HelpIcon.vue";
 import { useLedStrip, type LedGridCell, type LedModeColorSelection } from "@/composables/useLedStrip";
 import { useSaving } from "@/composables/useSaving";
 import { useDirtyState } from "@/composables/useDirtyState";
-import { useTransientLabel } from "@/composables/useTransientLabel";
 import { runTabLoad } from "@/composables/useTabLoad";
 import { i18n } from "@/js/localization";
 import semver from "semver";
 import { useFlightControllerStore } from "@/stores/fc";
 import { API_VERSION_1_46 } from "@/js/data_storage";
 import UiBox from "../elements/UiBox.vue";
+import { registerTabSave } from "@/js/unsaved_changes";
 
 // Decode HTML entities in translations (some use &amp; etc) so plain-text
 // component props (e.g. USelect item labels) render correctly.
@@ -354,6 +356,8 @@ function decodeHtmlEntities(text: string) {
 }
 const t = (key: string) => decodeHtmlEntities(i18n.getMessage(key));
 const fcStore = useFlightControllerStore();
+const dataLoaded = ref(false);
+const loadFailed = ref(false);
 
 const {
     wireMode,
@@ -415,10 +419,6 @@ const selectedModeColor = ref<LedModeColorSelection | null>(null);
 const auxChannelValue = ref("3");
 const colorDefineSliders = ref<HTMLElement | null>(null);
 const colorHSV = reactive({ h: 0, s: 0, v: 0 });
-const { label: transientSaveButtonText, flash: flashSaveButtonText } = useTransientLabel(
-    i18n.getMessage("ledStripButtonSave"),
-);
-const saveButtonText = computed(() => transientSaveButtonText.value);
 const { isSaving, runSave } = useSaving();
 
 // Color setup popup state
@@ -571,8 +571,12 @@ const onTabMounted = async () => {
             initializeGrid();
             loadConfigValues();
             markClean();
+            dataLoaded.value = true;
         },
-        (error) => console.error("Failed to load LED strip data:", error),
+        (error) => {
+            loadFailed.value = true;
+            console.error("Failed to load LED strip data:", error);
+        },
     );
 };
 
@@ -614,15 +618,7 @@ function initializeGrid() {
 
     // Populate from LED strip
     fcStore.ledStrip.forEach((led, ledIndex) => {
-        if (
-            !led ||
-            (led.functions[0] === "c" &&
-                led.functions.length === 1 &&
-                led.directions.length === 0 &&
-                led.color === 0 &&
-                led.x === 0 &&
-                led.y === 0)
-        ) {
+        if (!led || isEmptyLed(led)) {
             return;
         }
 
@@ -639,9 +635,9 @@ function initializeGrid() {
 
 // Load config values
 function loadConfigValues() {
-    brightness.value = ledConfigValues.value?.brightness || 50;
-    rainbowDelta.value = ledConfigValues.value?.rainbow_delta || 0;
-    rainbowFreq.value = ledConfigValues.value?.rainbow_freq || 1;
+    brightness.value = ledConfigValues.value?.brightness ?? 50;
+    rainbowDelta.value = ledConfigValues.value?.rainbow_delta ?? 0;
+    rainbowFreq.value = ledConfigValues.value?.rainbow_freq ?? 1;
 }
 
 // Selection handlers for custom grid
@@ -889,12 +885,14 @@ function updateColorSliders(colorIndex: number) {
 }
 
 function onColorSliderChange() {
-    if (selectedColorIndex.value !== null) {
-        ledColors.value[selectedColorIndex.value].h = colorHSV.h;
-        ledColors.value[selectedColorIndex.value].s = colorHSV.s;
-        ledColors.value[selectedColorIndex.value].v = colorHSV.v;
-        buildLedStripFromGrid(gridLeds);
+    const color = ledColors.value[selectedColorIndex.value];
+    if (!color) {
+        return;
     }
+    color.h = colorHSV.h;
+    color.s = colorHSV.s;
+    color.v = colorHSV.v;
+    buildLedStripFromGrid(gridLeds);
 }
 
 function openColorSliders(event: MouseEvent) {
@@ -989,15 +987,15 @@ function clearWiresAll() {
 
 // Watch slider changes and update LED config values
 watch(brightness, (newValue) => {
-    updateLedConfigValue("brightness", newValue);
+    if (newValue !== ledConfigValues.value.brightness) updateLedConfigValue("brightness", newValue);
 });
 
 watch(rainbowDelta, (newValue) => {
-    updateLedConfigValue("rainbow_delta", newValue);
+    if (newValue !== ledConfigValues.value.rainbow_delta) updateLedConfigValue("rainbow_delta", newValue);
 });
 
 watch(rainbowFreq, (newValue) => {
-    updateLedConfigValue("rainbow_freq", newValue);
+    if (newValue !== ledConfigValues.value.rainbow_freq) updateLedConfigValue("rainbow_freq", newValue);
 });
 
 // Watch color setup popup state and set up click-outside handler
@@ -1011,19 +1009,19 @@ watch(isColorSlidersOpen, (newValue) => {
 
 // Save
 function save() {
-    runSave(async () => {
+    return runSave(async () => {
         const savedSnapshot = takeSnapshot();
 
         await saveConfig();
 
         // Post-save UI runs only after the persist resolves.
         markClean(savedSnapshot);
-        flashSaveButtonText(i18n.getMessage("buttonSaved"), 1500);
         // saveConfig() ends in saveToEeprom(), which already emits the shared "EEPROM saved"
         // toast; eeprom_saved_ok resolves to the same string, so it's dropped here to avoid
         // showing the identical toast twice.
     });
 }
+registerTabSave(() => save());
 
 // Helper functions
 function getColorStyle(colorIndex: number) {

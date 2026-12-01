@@ -252,7 +252,8 @@
                                     @update:model-value="(checked: boolean) => toggleTelemetry(checked)"
                                 />
                             </SettingRow>
-                            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <!-- Instances are revealed one at a time: auto-fit lets one or two fill the row, and a wrapped one keeps the column width. -->
+                            <div class="grid grid-cols-[repeat(auto-fit,minmax(min(22rem,100%),1fr))] gap-3">
                                 <UiBox
                                     v-for="{ port, instance } in visibleTelemetryPorts"
                                     :key="instance"
@@ -585,30 +586,20 @@
         <div class="content_toolbar toolbar_fixed_bottom">
             <UButton
                 :label="$t('receiverButtonSticks')"
+                :disabled="isSaving"
                 @click="openSticksWindow"
                 v-if="showSticksButton"
                 variant="soft"
-                size="xs"
             />
             <UButton
                 :label="$t('receiverButtonBind')"
+                :disabled="isSaving"
                 @click="sendBind"
                 v-if="showBindButton"
                 variant="soft"
-                size="xs"
             />
-            <UFieldGroup size="xs" orientation="horizontal" class="flex!">
-                <UButton @click="saveConfig(needReboot)" size="xs" :disabled="!dirty || isSaving">
-                    {{ $t("receiverButtonSave") }}
-                </UButton>
-                <UDropdownMenu v-slot="{ open }" :items="saveMenuItems" :content="{ align: 'end', side: 'top' }">
-                    <UButton
-                        :icon="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-                        :disabled="!dirty || isSaving"
-                        square
-                    />
-                </UDropdownMenu>
-            </UFieldGroup>
+            <UButton :label="$t('refresh')" :disabled="!dirty || isSaving" variant="soft" @click="refreshTab" />
+            <UButton :label="saveButtonLabel" :disabled="!dirty" :loading="isSaving" @click="saveConfig(needReboot)" />
         </div>
     </BaseTab>
 </template>
@@ -649,12 +640,14 @@ import UiBox from "../elements/UiBox.vue";
 import SettingRow from "../elements/SettingRow.vue";
 import SettingColumn from "../elements/SettingColumn.vue";
 import { useNavigationStore } from "@/stores/navigation";
+import { registerTabSave } from "@/js/unsaved_changes";
+import { tabSwitchCleanup } from "@/js/tab_adapters";
 
 const t = (key: string) => i18n.getMessage(key);
 const fcStore = useFlightControllerStore();
 const connectionStore = useConnectionStore();
 const navigationStore = useNavigationStore();
-const { saveAndReboot, saveToEeprom } = useReboot();
+const { reboot, saveToEeprom } = useReboot();
 const { loadReceiverData, startModelPreviewPolling, startRcPolling, restartRcPolling } = useReceiverData();
 const { sendReceiverSettings, sendFeatureConfig } = useReceiverSave();
 const { bindReceiver, sendRawRx } = useReceiverCommands();
@@ -838,22 +831,7 @@ function serializeReceiverState() {
 
 const { dirty, markClean, takeSnapshot } = useDirtyState(serializeReceiverState);
 
-const saveMenuItems = computed(() => [
-    [
-        {
-            label: t("receiverButtonSave"),
-            icon: "i-lucide-save",
-            disabled: !dirty.value || isSaving.value,
-            onSelect: () => saveConfig(needReboot.value),
-        },
-        {
-            label: t("receiverButtonRefresh"),
-            icon: "i-lucide-refresh-cw",
-            disabled: !dirty.value || isSaving.value,
-            onSelect: refreshTab,
-        },
-    ],
-]);
+const saveButtonLabel = computed(() => t(needReboot.value ? "saveAndReboot" : "save"));
 
 // Decode HTML entities in translations (some use &lt; etc)
 function decodeHtmlEntities(text: string) {
@@ -1302,14 +1280,14 @@ async function loadConfig() {
 }
 
 // Save configuration
-const saveConfig = (withReboot = false) =>
-    runSave(async () => {
-        // Warn before a pick that would take a port from another feature; a cancel here leaves the
-        // save untouched, before anything has been written to the FC.
-        if (!(await confirmPortConflicts())) {
-            return;
-        }
+const saveConfig = async (withReboot = false) => {
+    // Warn before a pick that would take a port from another feature; a cancel here leaves the
+    // save untouched, before anything has been written to the FC, and counts as not saved.
+    if (!(await confirmPortConflicts())) {
+        return false;
+    }
 
+    return runSave(async () => {
         const savedSnapshot = takeSnapshot();
 
         // Update RC_MAP from channel map string
@@ -1358,7 +1336,11 @@ const saveConfig = (withReboot = false) =>
         await sendFeatureConfig();
 
         if (withReboot) {
-            await saveAndReboot();
+            // Error-aware persist: a timeout rejects here instead of leaving the save pending.
+            await saveToEeprom();
+            tabSwitchCleanup(() => {
+                reboot();
+            });
         } else {
             await saveToEeprom();
             gui_log(t("receiverConfigSaved") || "Configuration saved");
@@ -1368,6 +1350,8 @@ const saveConfig = (withReboot = false) =>
 
         needReboot.value = false;
     });
+};
+registerTabSave(() => saveConfig(needReboot.value));
 
 // Model preview
 function initModelPreview() {
@@ -1522,6 +1506,13 @@ onUnmounted(() => {
 .tab-receiver {
     .content_wrapper {
         padding-bottom: 60px;
+
+        /* Compact: match main.less, which leaves room for the fixed toolbar wrapping to two rows
+           above the floating status bar. This rule outranks it, so it has to be restated here. */
+        @media all and (max-width: 575px),
+            all and (max-width: 950px) and (max-height: 500px) and (orientation: landscape) {
+            padding-bottom: 6rem;
+        }
     }
 
     .bars {

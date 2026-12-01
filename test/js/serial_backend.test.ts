@@ -227,6 +227,7 @@ vi.mock("../../src/components/eventBus", () => ({
 }));
 
 import {
+    cancelRebootReconnect,
     connectDisconnect,
     disconnect,
     initializeSerialBackend,
@@ -774,6 +775,111 @@ describe("serial_backend BLE Save-and-Reboot reconnect", () => {
         }
     });
 
+    it("drops the tab a save was reopening when the reboot window times out without a reconnect", () => {
+        const navigationStore = useNavigationStore();
+        vi.useFakeTimers();
+        try {
+            DeviceHandler.devicePicker.selectedDevice = "bluetooth_1";
+            DeviceHandler.devicePicker.autoConnect = true;
+            establishConnection();
+            navigationStore.tabAfterReconnect = { tab: "ports", mode: "connected" };
+
+            reinitializeConnection();
+
+            // Still waiting for the FC: the target is kept for the reconnect.
+            vi.advanceTimersByTime(5000);
+            expect(navigationStore.tabAfterReconnect).toEqual({ tab: "ports", mode: "connected" });
+
+            // The FC never answers, so the window runs out and a later connect opens the default.
+            vi.advanceTimersByTime(30000);
+            expect(navigationStore.tabAfterReconnect).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("drops the tab a save was reopening when Auto-Connect is off and nothing will reconnect", () => {
+        const navigationStore = useNavigationStore();
+        vi.useFakeTimers();
+        try {
+            DeviceHandler.devicePicker.selectedDevice = "bluetooth_1";
+            DeviceHandler.devicePicker.autoConnect = false;
+            establishConnection();
+            navigationStore.tabAfterReconnect = { tab: "ports", mode: "connected" };
+
+            reinitializeConnection();
+            vi.advanceTimersByTime(1500);
+
+            expect(navigationStore.tabAfterReconnect).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("drops the tab a save was reopening when the user disconnects during the reboot window", () => {
+        const navigationStore = useNavigationStore();
+        vi.useFakeTimers();
+        try {
+            DeviceHandler.devicePicker.selectedDevice = "bluetooth_1";
+            DeviceHandler.devicePicker.autoConnect = true;
+            establishConnection();
+            navigationStore.tabAfterReconnect = { tab: "ports", mode: "connected" };
+
+            reinitializeConnection();
+            disconnect();
+            mspHelperInstance.enableArming.mock.calls.at(-1)?.[0]?.();
+
+            expect(navigationStore.tabAfterReconnect).toBeNull();
+        } finally {
+            vi.advanceTimersByTime(30000);
+            vi.useRealTimers();
+        }
+    });
+
+    it("drops the tab a save was reopening when the reboot reconnect is abandoned unconnected", () => {
+        const navigationStore = useNavigationStore();
+        vi.useFakeTimers();
+        try {
+            DeviceHandler.devicePicker.selectedDevice = "bluetooth_1";
+            DeviceHandler.devicePicker.autoConnect = true;
+            establishConnection();
+            navigationStore.tabAfterReconnect = { tab: "ports", mode: "connected" };
+
+            reinitializeConnection();
+            cancelRebootReconnect();
+
+            expect(getConnectionState().isRebootWindowOpen).toBe(false);
+            expect(navigationStore.tabAfterReconnect).toBeNull();
+        } finally {
+            vi.advanceTimersByTime(30000);
+            vi.useRealTimers();
+        }
+    });
+
+    it("drops the tab a save was reopening when the reconnect lands in a CLI-only session", () => {
+        const navigationStore = useNavigationStore();
+        navigationStore.tabAfterReconnect = { tab: "backups", mode: "loggedin" };
+
+        connectDisconnect();
+        serialHandlers.connect({ detail: true });
+        useFlightControllerStore().config.apiVersion = "1.0.0"; // too old -> version mismatch -> CLI
+        (vi.mocked(MSP.send_message).mock.calls.at(-1)?.[3] as (() => void) | undefined)?.(); // MSP_API_VERSION callback
+
+        expect(getConnectionState().state).toBe("CLI");
+        expect(navigationStore.tabAfterReconnect).toBeNull();
+    });
+
+    it("keeps the tab a save was reopening when the reconnect is abandoned on a live link", () => {
+        const navigationStore = useNavigationStore();
+        const connectionStore = useConnectionStore();
+        navigationStore.tabAfterReconnect = { tab: "ports", mode: "connected" };
+        connectionStore.connectionValid = true;
+
+        cancelRebootReconnect();
+
+        expect(navigationStore.tabAfterReconnect).toEqual({ tab: "ports", mode: "connected" });
+    });
+
     it("an intentional disconnect during the reboot window cancels the reconnect retry", () => {
         vi.useFakeTimers();
         try {
@@ -920,13 +1026,125 @@ describe("serial_backend reinitializeConnection — serial/USB reboot path", () 
             // A serial link that is still open after the flush means the FC did not reboot, or
             // the OS has not noticed yet. Dropping it would tear down a working connection and
             // throw the user off the tab they just opened — the CLI-tab exit path does exactly
-            // this. The transport owns that link; only driven targets are dropped here.
+            // this. The transport owns that link; only driven targets and USB-UART bridges are
+            // dropped here.
             vi.advanceTimersByTime(1500);
             expect(serial.disconnect).not.toHaveBeenCalled();
         } finally {
             vi.advanceTimersByTime(30000); // drain the window
             vi.useRealTimers();
         }
+    });
+
+    describe("port behind a USB-UART bridge", () => {
+        // The bridge's USB side does not restart with the FC (e.g. ESP32 behind a CP2102), so
+        // the port stays open and no disconnect event ever arrives.
+        const describeAs = (vendorId: number, productId: number) =>
+            vi.mocked(DeviceHandler.describeDevice).mockImplementation((path) => ({ path, vendorId, productId }));
+
+        afterEach(() => {
+            vi.mocked(DeviceHandler.describeDevice).mockImplementation((path) => ({
+                path,
+                vendorId: 1155,
+                productId: 22336,
+            }));
+            vi.mocked(DeviceHandler.findDescribedDevice).mockReturnValue(undefined);
+        });
+
+        it("drops the surviving link at the flush delay and reopens it from the cycle", () => {
+            const connectionStore = useConnectionStore();
+            vi.useFakeTimers();
+            try {
+                describeAs(0x10c4, 0xea60); // CP210x
+                DeviceHandler.devicePicker.autoConnect = true;
+                connectionStore.connectionValid = true;
+                establishConnection();
+                serial.disconnect.mockClear();
+                serial.connect.mockClear();
+
+                reinitializeConnection();
+                expect(serial.disconnect).not.toHaveBeenCalled(); // reboot command still flushing
+
+                vi.advanceTimersByTime(1500);
+                expect(serial.disconnect).toHaveBeenCalledTimes(1);
+                expect(getConnectionState().isRebootWindowOpen).toBe(true);
+
+                vi.advanceTimersByTime(1000);
+                expect(serial.connect).toHaveBeenCalledTimes(1);
+                expect(vi.mocked(serial.connect).mock.calls[0][0]).toBe("/dev/ttyACM0"); // same path: no re-enumeration
+            } finally {
+                vi.advanceTimersByTime(30000);
+                vi.useRealTimers();
+            }
+        });
+
+        it("matches a vendor-wide bridge by vendor id alone", () => {
+            const connectionStore = useConnectionStore();
+            vi.useFakeTimers();
+            try {
+                describeAs(0x0403, 0xbeef); // FTDI, a product id not in any filter list
+                DeviceHandler.devicePicker.autoConnect = true;
+                connectionStore.connectionValid = true;
+                establishConnection();
+                serial.disconnect.mockClear();
+
+                reinitializeConnection();
+                vi.advanceTimersByTime(1500);
+                expect(serial.disconnect).toHaveBeenCalledTimes(1);
+            } finally {
+                vi.advanceTimersByTime(30000);
+                vi.useRealTimers();
+            }
+        });
+
+        it("leaves an unlisted product of a product-scoped vendor alone", () => {
+            const connectionStore = useConnectionStore();
+            vi.useFakeTimers();
+            try {
+                describeAs(0x04d8, 0x000a); // Microchip, but a PIC with native USB CDC
+                DeviceHandler.devicePicker.autoConnect = true;
+                connectionStore.connectionValid = true;
+                establishConnection();
+                serial.disconnect.mockClear();
+
+                reinitializeConnection();
+                vi.advanceTimersByTime(1500);
+                expect(serial.disconnect).not.toHaveBeenCalled();
+            } finally {
+                vi.advanceTimersByTime(30000);
+                vi.useRealTimers();
+            }
+        });
+
+        // Nothing reconnects with Auto-Connect off, and the port never left the list, so the
+        // window must end right after the drop instead of holding the UI for the full timeout.
+        it("with Auto-Connect off, drops the link and ends the window without reconnecting", () => {
+            const connectionStore = useConnectionStore();
+            vi.useFakeTimers();
+            try {
+                describeAs(0x0403, 0x6001); // FT232R
+                vi.mocked(DeviceHandler.findDescribedDevice).mockReturnValue({
+                    path: "/dev/ttyACM0",
+                    displayName: "/dev/ttyACM0",
+                });
+                DeviceHandler.devicePicker.autoConnect = false;
+                connectionStore.connectionValid = true;
+                establishConnection();
+                serial.disconnect.mockClear();
+                serial.connect.mockClear();
+
+                reinitializeConnection();
+                vi.advanceTimersByTime(1500);
+                expect(serial.disconnect).toHaveBeenCalledTimes(1);
+
+                vi.advanceTimersByTime(1000);
+                expect(getConnectionState().isRebootWindowOpen).toBe(false);
+                expect(serial.connect).not.toHaveBeenCalled();
+            } finally {
+                vi.advanceTimersByTime(30000);
+                vi.useRealTimers();
+            }
+        });
     });
 
     // Serial used to have no owner: the reconnect depended on an addedDevice event reaching the

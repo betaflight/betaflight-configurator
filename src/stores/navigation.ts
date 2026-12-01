@@ -82,6 +82,12 @@ export const useNavigationStore = defineStore("navigation", () => {
     /** A tab to open once the current connection has been torn down (set to reach the flasher). */
     const pendingTab = ref<string | null>(null);
 
+    /**
+     * A tab to open on the next connect, in place of the default (set by a save that reboots),
+     * with the sidebar mode it was opened from.
+     */
+    const tabAfterReconnect = ref<{ tab: string; mode: string } | null>(null);
+
     /** The tabs the sidebar shows and switchTab accepts. */
     const allowedTabs = ref<string[]>([...DEFAULT_ALLOWED_TABS_WHEN_DISCONNECTED]);
 
@@ -91,16 +97,17 @@ export const useNavigationStore = defineStore("navigation", () => {
     // Sidebar.vue consumes and resets this flag.
     const optionsDialogOpen = ref(false);
 
-    // Same contract for the log dialog.
-    const logDialogOpen = ref(false);
+    // Whether the floating log panel is shown. Unlike optionsDialogOpen this is the panel's own state.
+    const logPanelOpen = ref(false);
 
     return {
         activeTab,
         tabSwitchInProgress,
         pendingTab,
+        tabAfterReconnect,
         allowedTabs,
         expertMode,
         optionsDialogOpen,
-        logDialogOpen,
+        logPanelOpen,
     };
 });

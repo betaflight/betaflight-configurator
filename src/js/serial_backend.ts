@@ -30,6 +30,7 @@ import MSP from "./msp";
 import MSPCodes, { MSP2TextType } from "./msp/MSPCodes";
 import PortUsage from "./port_usage";
 import DeviceHandler from "./device_handler";
+import { isPersistentUsbBridge } from "./protocols/devices";
 import { API_VERSION_1_45, API_VERSION_1_46, API_VERSION_1_47, API_VERSION_ACCEPTED } from "./data_storage";
 import { bit_check } from "./bit";
 import { have_sensor } from "./sensor_helpers";
@@ -137,6 +138,17 @@ let rebootHandshakeSawTraffic = false;
  */
 function isDrivenRebootTarget(port: string): boolean {
     return typeof port === "string" && (port.startsWith("bluetooth") || port === "manual");
+}
+
+/**
+ * Whether the link to this target stays open across an FC reboot and must be dropped by the
+ * reconnect cycle itself for serial ports behind a USB-UART bridge.
+ * @param {string} port - the selected port path
+ * @returns {boolean}
+ */
+function linkSurvivesReboot(port: string): boolean {
+    const device = DeviceHandler.describeDevice(port);
+    return Boolean(device && isPersistentUsbBridge(device.vendorId, device.productId));
 }
 
 /**
@@ -360,8 +372,10 @@ function beginDisconnect() {
     closeRebootDialog();
 
     // A user disconnect aborts any in-flight reboot in the connection state read-model.
-    // (disconnectForReboot is mid-reboot and deliberately does NOT conclude.)
+    // (disconnectForReboot is mid-reboot and deliberately does NOT conclude.) The tab a save was
+    // reopening goes with it, so a later, unrelated connect does not jump to it.
     getConnectionState().concludeReboot(false);
+    dropTabAfterReconnect();
 
     mspHelper?.enableArming(function () {
         finishClose();
@@ -1241,6 +1255,10 @@ function connectCli() {
     // Readiness edge #2: CLI-only / version-mismatch session -> CLI (CLI_ONLY).
     getConnectionState().setPhase(ConnPhase.CLI);
 
+    // A CLI-only session never runs selectDefaultTabWhenConnected, so the tab a save-and-reboot
+    // was heading for will not open here. Drop it, so a later full connect does not jump to it.
+    dropTabAfterReconnect();
+
     switchTab("cli", { mode: "cli" });
 }
 
@@ -1454,6 +1472,7 @@ function handleConnectionTimeout() {
     connectionTimeoutPending = true;
     prepareDisconnect();
     getConnectionState().concludeReboot(false);
+    dropTabAfterReconnect();
     finishClose();
 }
 
@@ -1586,6 +1605,17 @@ export function cancelRebootReconnect() {
     if (getConnectionState().isRebootWindowOpen) {
         getConnectionState().concludeReboot(connectionStore.connectionValid);
     }
+    // Abandoned without a connection, nothing will reopen the tab a save was heading for.
+    if (!connectionStore.connectionValid) {
+        dropTabAfterReconnect();
+    }
+}
+
+// A reboot window that ends without a reconnect (timed out, Auto-Connect off, board unplugged)
+// drops the tab a save-and-reboot was heading for, so a later, unrelated connect opens the
+// remembered tab or Setup instead of jumping to it.
+function dropTabAfterReconnect() {
+    useNavigationStore().tabAfterReconnect = null;
 }
 
 // Drive the disconnect/reconnect cycle for a BLE/manual reboot. The link bounces (or survives)
@@ -1607,9 +1637,10 @@ function rebootReconnect() {
         // user off the tab they just opened, which is what leaving the CLI tab does. Leave it
         // to the transport. The exception is a BLE target about to auto-reconnect: keep its
         // GATT session (softResetForReboot), because re-establishing it produces deaf sessions
-        // on Linux/BlueZ.
-        if (driven && isConnected()) {
-            const target = DeviceHandler.devicePicker.selectedDevice;
+        // on Linux/BlueZ. A serial port behind a USB-UART bridge also survives the reboot (the
+        // bridge does not re-enumerate), so it is closed and reopened like a manual link.
+        const target = DeviceHandler.devicePicker.selectedDevice;
+        if ((driven || linkSurvivesReboot(target)) && isConnected()) {
             const keepBleLink =
                 typeof target === "string" && target.startsWith("bluetooth") && DeviceHandler.devicePicker.autoConnect;
             if (keepBleLink) {
@@ -1627,6 +1658,7 @@ function rebootReconnect() {
         if (driven && !rebootReconnectAllowed()) {
             rebootReconnectTimerId = false;
             getConnectionState().concludeReboot(false);
+            dropTabAfterReconnect();
             return;
         }
 
@@ -1670,6 +1702,9 @@ function rebootReconnect() {
                 // for): concludeReboot settles to IDLE so normal selection resumes. A kept BLE
                 // link that never made it back to connected is dropped for real here.
                 getConnectionState().concludeReboot(connectionStore.connectionValid);
+                if (!connectionStore.connectionValid) {
+                    dropTabAfterReconnect();
+                }
                 releaseKeptRebootLink();
                 return;
             }

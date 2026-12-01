@@ -268,18 +268,12 @@
         <div class="content_toolbar toolbar_fixed_bottom">
             <UButton
                 :label="$t('powerCalibrationManagerButton')"
+                :disabled="isSaving"
                 v-if="showCalibration"
                 @click="openCalibrationManager"
                 variant="soft"
-                size="xs"
             />
-            <UButton
-                :label="$t('powerButtonSave')"
-                :disabled="!dirty"
-                :loading="isSaving"
-                @click="handleSave"
-                size="xs"
-            />
+            <UButton :label="$t('save')" :disabled="!dirty" :loading="isSaving" @click="handleSave" />
         </div>
 
         <!-- Calibration Manager Dialog -->
@@ -389,6 +383,7 @@ import { i18n } from "../../js/localization";
 import { usePower } from "../../composables/usePower";
 import { useInterval } from "../../composables/useInterval";
 import { useSaving } from "../../composables/useSaving";
+import { registerTabSave } from "@/js/unsaved_changes";
 
 export default defineComponent({
     name: "PowerTab",
@@ -501,6 +496,7 @@ export default defineComponent({
                 await saveConfig();
                 await loadData();
             });
+        registerTabSave(() => handleSave());
 
         const openCalibrationManager = () => {
             sourceschanged.value = false;

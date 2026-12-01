@@ -19,8 +19,9 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { FLIGHT_LOG_FLIGHT_STATE_NAME } from "../flightlog_fielddefs.js";
-import { GPS_transform } from "../gps_transform.js";
+import { FLIGHT_LOG_FLIGHT_STATE_NAME } from "../flightlog_fielddefs";
+import { GpsTransform } from "../gps_transform";
+import type { FlightLog } from "../flightlog";
 
 /** Frame time index in a decoded main frame (FlightLogParser.FLIGHT_LOG_FIELD_INDEX_TIME). */
 export const FRAME_TIME_INDEX = 1;
@@ -48,13 +49,11 @@ const GROUND_RADIUS_M = 2;
 const GROUND_SPREAD_M = 2; // idle throttle while dropping more than this is not sitting on the ground
 const SAME_SPOT_RADIUS_M = 15;
 
-/** The subset of FlightLog (flightlog.js) this module reads. */
-export interface FlightLogSource {
-    getMainFieldIndexByName(name: string): number | undefined;
-    getChunksInTimeRange(startTime: number, endTime: number): { frames: ArrayLike<number>[] }[];
-    getMinTime(): number;
-    getMaxTime(): number;
-}
+/** The subset of FlightLog this module reads. */
+export type FlightLogSource = Pick<
+    FlightLog,
+    "getMainFieldIndexByName" | "getChunksInTimeRange" | "getMinTime" | "getMaxTime"
+>;
 
 export interface GpsFix {
     tUs: number;
@@ -88,7 +87,11 @@ export interface TrackSample extends TrackPoint {
     tUs: number;
 }
 
+/** Where the path's height comes from: the barometer, shifted onto GPS, or GPS alone. */
+export type AltitudeSource = "baro" | "gps";
+
 export interface FlightTrack {
+    altitudeSource: AltitudeSource;
     origin: { lat: number; lon: number; altM: number };
     samples: TrackSample[];
     /** gapAfter[i] === 1 when GPS was lost between samples i and i + 1. */
@@ -102,14 +105,6 @@ export interface FlightTrack {
     toLocal(lat: number, lon: number, altM: number): TrackPoint;
     positionAt(tUs: number): TrackPoint | null;
 }
-
-type Transform = { WGS_BS(lat: number, lon: number, h: number): { x: number; y: number; z: number } };
-const LocalTransform = GPS_transform as unknown as new (
-    lat0: number,
-    lon0: number,
-    h0: number,
-    heading: number,
-) => Transform;
 
 /**
  * Read GPS fixes, baro altitude and idle-throttle spans from the main frames. The firmware logs GPS
@@ -149,13 +144,19 @@ export function extractSamples(flightLog: FlightLogSource): {
     };
 }
 
-type Frame = ArrayLike<number>;
+/** A frame as FlightLog serves it: the slow and GPS slots are null until their first frame. */
+type Frame = ArrayLike<number | null>;
+
+/** Number.isFinite(), which is already false for null, as a type guard. */
+function isFiniteNumber(value: number | null): value is number {
+    return Number.isFinite(value);
+}
 
 /** Valid fixes, one per new position; a position repeated under a valid fix is held (see holdPositions). */
 class GpsReader {
     private readonly found: GpsFix[] = [];
     private readonly heldUntil: number[] = [];
-    private current: { lat: number; lon: number; alt: number } | null = null;
+    private current: { lat: number; lon: number; alt: number | null } | null = null;
 
     constructor(
         private readonly iSat: number,
@@ -168,7 +169,7 @@ class GpsReader {
     add(tUs: number, frame: Frame): void {
         const lat = frame[this.iLat];
         const lon = frame[this.iLon];
-        if (!this.hasFix(frame) || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+        if (!this.hasFix(frame) || !isFiniteNumber(lat) || !isFiniteNumber(lon)) {
             this.current = null; // a hold never spans lost GPS, even if the same position comes back
             return;
         }
@@ -179,7 +180,8 @@ class GpsReader {
             return;
         }
         this.current = { lat, lon, alt };
-        this.found.push({ tUs, lat: lat / 1e7, lon: lon / 1e7, altM: alt / 10 });
+        // A null altitude counts as 0, as `/` made it.
+        this.found.push({ tUs, lat: lat / 1e7, lon: lon / 1e7, altM: Number(alt) / 10 });
         this.heldUntil.push(tUs);
     }
 
@@ -190,7 +192,7 @@ class GpsReader {
     /** Enough satellites and the GPS_FIX flag; stateFlags is null until the first slow frame. */
     private hasFix(frame: Frame): boolean {
         const state = this.iState === undefined ? null : frame[this.iState];
-        return frame[this.iSat] >= MIN_SATELLITES && (state == null || (state & GPS_FIX_FLAG) !== 0);
+        return Number(frame[this.iSat]) >= MIN_SATELLITES && (state == null || (state & GPS_FIX_FLAG) !== 0);
     }
 }
 
@@ -200,7 +202,7 @@ class BaroReader {
     constructor(private readonly index: number) {}
 
     add(tUs: number, frame: Frame): void {
-        const altM = frame[this.index] / 100;
+        const altM = Number(frame[this.index]) / 100;
         const lastUs = this.samples.at(-1)?.tUs ?? -Infinity;
         if (Number.isFinite(altM) && tUs - lastUs >= BARO_MIN_SPACING_US) {
             this.samples.push({ tUs, altM });
@@ -219,7 +221,7 @@ class ThrottleReader {
     add(tUs: number, frame: Frame): void {
         this.firstUs ??= tUs;
         this.lastUs = tUs;
-        if (frame[this.index] > IDLE_THROTTLE) {
+        if (Number(frame[this.index]) > IDLE_THROTTLE) {
             this.takeoffUs ??= tUs;
             this.lastUpUs = tUs;
         }
@@ -289,22 +291,27 @@ function holdPositions(fixes: GpsFix[], heldUntil: number[]): GpsFix[] {
     return held;
 }
 
-export function buildFlightTrack(flightLog: FlightLogSource): FlightTrack | null {
-    const { fixes, baro, idle } = extractSamples(flightLog);
-    return buildTrack(fixes, baro, idle);
+/** A barometer that never changes is missing or failed, not a flat flight. */
+export function hasUsableBaro(baro: BaroSample[] | null): baro is BaroSample[] {
+    return !!baro && baro.length >= 2 && baro.some((b) => b.altM !== baro[0].altM);
 }
 
-/** Build the display track. Returns null when fewer than two usable fixes exist. */
+/**
+ * Build the display track. Returns null when fewer than two usable fixes exist. The barometer gives
+ * the height when usable unless `altitude` asks for GPS: a hard punch-out can upset the barometer
+ * (prop wash, airspeed), and GPS cannot correct it mid-flight as it only sets the overall offset.
+ */
 export function buildTrack(
     allFixes: GpsFix[],
     baro: BaroSample[] | null,
     idle: IdleThrottle | null = null,
+    altitude: AltitudeSource = "baro",
 ): FlightTrack | null {
     if (allFixes.length < 2) {
         return null;
     }
     const origin = { lat: allFixes[0].lat, lon: allFixes[0].lon, altM: allFixes[0].altM };
-    const transform = new LocalTransform(origin.lat, origin.lon, origin.altM, 0);
+    const transform = new GpsTransform(origin.lat, origin.lon, origin.altM, 0);
     const toLocal = (lat: number, lon: number, altM: number): TrackPoint => {
         const p = transform.WGS_BS(lat, lon, altM);
         return { n: p.x, u: p.y, e: p.z };
@@ -315,13 +322,13 @@ export function buildTrack(
         return null;
     }
 
-    // A barometer that never changes is missing or failed, not a flat flight.
-    const hasBaro = !!baro && baro.length >= 2 && baro.some((b) => b.altM !== baro[0].altM);
-    const altitude = hasBaro ? baroAltitude(fixes, baro) : smoothGpsAltitude(fixes);
-    const { samples, gapAfter } = resample(fixes, altitude);
+    const useBaro = altitude === "baro" && hasUsableBaro(baro);
+    const heightAt = useBaro ? baroAltitude(fixes, baro) : smoothGpsAltitude(fixes);
+    const { samples, gapAfter } = resample(fixes, heightAt);
     const pinned = pinToGround(samples, fixes, idle);
 
     return {
+        altitudeSource: useBaro ? "baro" : "gps",
         origin,
         samples,
         gapAfter,
@@ -611,6 +618,51 @@ function interpolate(t: number[], v: number[], at: number): number {
     const i = upperBound(t, at) - 1;
     const f = (at - t[i]) / (t[i + 1] - t[i]);
     return v[i] + (v[i + 1] - v[i]) * f;
+}
+
+const SPEED_HALF_WINDOW_US = 250_000;
+const SPEED_SCALE_PERCENTILE = 0.98;
+const MIN_SPEED_SCALE = 1; // m/s; a hover is not stretched over the whole gradient
+
+/**
+ * Horizontal speed at each sample, in m/s: the distance across a centred half-second window, the
+ * same measure as the receiver's ground speed. A window never spans a GPS gap.
+ */
+export function groundSpeeds(samples: TrackSample[], gapAfter: Uint8Array): Float32Array {
+    const speeds = new Float32Array(samples.length);
+    let runStart = 0;
+    for (let runEnd = 0; runEnd < samples.length; runEnd++) {
+        if (runEnd === samples.length - 1 || gapAfter[runEnd]) {
+            runSpeeds(samples, runStart, runEnd, speeds);
+            runStart = runEnd + 1;
+        }
+    }
+    return speeds;
+}
+
+/** groundSpeeds over samples first..last, which have GPS throughout. */
+function runSpeeds(samples: TrackSample[], first: number, last: number, speeds: Float32Array): void {
+    let lo = first;
+    let hi = first;
+    for (let i = first; i <= last; i++) {
+        while (samples[i].tUs - samples[lo].tUs > SPEED_HALF_WINDOW_US) {
+            lo++;
+        }
+        while (hi < last && samples[hi + 1].tUs - samples[i].tUs <= SPEED_HALF_WINDOW_US) {
+            hi++;
+        }
+        const dtS = (samples[hi].tUs - samples[lo].tUs) / 1e6;
+        speeds[i] = dtS > 0 ? Math.hypot(samples[hi].n - samples[lo].n, samples[hi].e - samples[lo].e) / dtS : 0;
+    }
+}
+
+/** Top of a speed colour scale: the 98th percentile, so one glitch does not wash out the rest. */
+export function speedScaleMax(speeds: Float32Array): number {
+    if (speeds.length === 0) {
+        return MIN_SPEED_SCALE;
+    }
+    const sorted = Float32Array.from(speeds).sort();
+    return Math.max(MIN_SPEED_SCALE, sorted[Math.floor((sorted.length - 1) * SPEED_SCALE_PERCENTILE)]);
 }
 
 /** Index of the first element whose time is greater than `at`. */

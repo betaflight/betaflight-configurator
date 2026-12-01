@@ -31,6 +31,18 @@
     "search": {
         "message": "חיפוש"
     },
+    "settingsSearchTitle": {
+        "message": "חיפוש הגדרות",
+        "description": "Title and accessible label for the global settings search"
+    },
+    "settingsSearchPlaceholder": {
+        "message": "חפש הגדרות...",
+        "description": "Placeholder text for the global settings search input"
+    },
+    "settingsSearchNoResults": {
+        "message": "לא נמצאו הגדרות",
+        "description": "Message shown when the global settings search has no matching results"
+    },
     "dontShowAgain": {
         "message": "אל תציג שוב"
     },
@@ -349,17 +361,13 @@
     "tabOptions": {
         "message": "אפשרויות"
     },
-    "sidebarOpenOptions": {
-        "message": "אפשרויות",
-        "description": "Tooltip for the options icon button in the sidebar footer."
-    },
     "sidebarToggleDarkMode": {
         "message": "החלף בין מצב כהה/בהיר",
-        "description": "Tooltip for the dark mode toggle icon button in the sidebar footer."
+        "description": "Item in the sidebar footer settings menu that toggles dark mode."
     },
     "sidebarToggleExpertMode": {
         "message": "החלף למצב מומחה",
-        "description": "Tooltip for the expert mode toggle icon button in the sidebar footer."
+        "description": "Item in the sidebar footer settings menu that toggles expert mode."
     },
     "tabSetup": {
         "message": "הגדרות"
@@ -369,6 +377,9 @@
     },
     "sensorConfigHardware": {
         "message": "חומרת חיישנים"
+    },
+    "sensorConfigActiveGyros": {
+        "message": "ג'ירוסקופ פעיל"
     },
     "sensorConfigGyroLabel": {
         "message": "ג'ירוסקופ $1"
@@ -582,7 +593,7 @@
         "message": "ניתוח תדרי ג'ירוסקופ "
     },
     "tabReceiver": {
-        "message": "מקלט (RX)"
+        "message": "מקלט"
     },
     "tabServos": {
         "message": "מנועי סרוו"
@@ -591,7 +602,7 @@
         "message": "מנגנון חירום"
     },
     "tabOsd": {
-        "message": "OSD"
+        "message": "תצוגת מסך (OSD)"
     },
     "tabVtx": {
         "message": "משדר וידאו"
@@ -625,9 +636,6 @@
     },
     "tabAuxiliary": {
         "message": "מצבים"
-    },
-    "logActionShow": {
-        "message": "הצג לוג"
     },
     "tabLog": {
         "message": "יומן"
@@ -935,7 +943,7 @@
         "message": "תרומה"
     },
     "defaultContributingText": {
-        "message": "אם תרצה לעזור להפוך את Betaflight לטובה עוד יותר תוכל לעזור בדרכים רבות, כולל:<br /><ul><li>שימוש בידע שלך ב-Betaflight כדי ליצור או לעדכן תוכן ב<a href=\"https://betaflight.com/docs/wiki\" target=\"_blank\" rel=\"noopener noreferrer\">wiki שלנו</a>, או לענות על שאלות של משתמשים אחרים בפורומים מקוונים.</li><li><a href=\"https://betaflight.com/docs/development\" target=\"_blank\" rel=\"noopener noreferrer\">תרומת קוד</a> לקושחה ולאפליקציה - תכונות חדשות, תיקונים, שיפורים.</li><li>בדיקת <a href=\"https://github.com/Betaflight/betaflight/pulls\" target=\"_blank\" rel=\"noopener noreferrer\">תכונות ותיקונים חדשים</a> ומתן משוב.</li><li>עזרה למשתמשים אחרים לפתור את הבעיות שהם מדווחים עליהן ב<a href=\"https://github.com/betaflight/betaflight/issues\" target=\"_blank\" rel=\"noopener noreferrer\">מעקב הבעיות (Issue tracker) שלנו</a>, והשתתפות בדיונים על בקשות לתכונות.</li><li><a href=\"https://github.com/betaflight/betaflight/tree/master/README.md#Translators\" target=\"_blank\" rel=\"noopener noreferrer\">תרגום</a> אפליקציית Betaflight לשפה חדשה, או עזרה בתחזוקת התרגומים הקיימים.</li></ul>"
+        "message": "אם תרצה לעזור להפוך את Betaflight לטובה עוד יותר תוכל לעזור בדרכים רבות, כולל:<br /><ul><li>שימוש בידע שלך ב-Betaflight כדי ליצור או לעדכן תוכן ב<a href=\"https://betaflight.com/docs/wiki\" target=\"_blank\" rel=\"noopener noreferrer\">wiki שלנו</a>, או לענות על שאלות של משתמשים אחרים בפורומים מקוונים.</li><li><a href=\"https://betaflight.com/docs/development\" target=\"_blank\" rel=\"noopener noreferrer\">תרומת קוד</a> לקושחה ולאפליקציה - תכונות חדשות, תיקונים, שיפורים.</li><li>בדיקת <a href=\"https://github.com/Betaflight/betaflight/pulls\" target=\"_blank\" rel=\"noopener noreferrer\">תכונות ותיקונים חדשים</a> ומתן משוב.</li><li>עזרה למשתמשים אחרים לפתור את הבעיות שהם מדווחים עליהן ב<a href=\"https://github.com/betaflight/betaflight/issues\" target=\"_blank\" rel=\"noopener noreferrer\">מעקב הבעיות שלנו</a>, והשתתפות בדיונים על בקשות לתכונות.</li><li><a href=\"https://github.com/betaflight/betaflight/tree/master/README.md#Translators\" target=\"_blank\" rel=\"noopener noreferrer\">תרגום</a> אפליקציית Betaflight לשפה חדשה, או עזרה בתחזוקת התרגומים הקיימים.</li></ul>"
     },
     "defaultFacebookText": {
         "message": "יש לנו גם <a href=\"https://www.facebook.com/groups/betaflightgroup/\" target=\"_blank\" rel=\"noopener noreferrer\">קבוצת פייסבוק</a>.<br />הצטרף אלינו כדי לקבל מקום לדבר על Betaflight, לשאול שאלות תצורה, או פשוט לבלות עם טייסים אחרים."
@@ -1106,11 +1114,11 @@
         "description": "Message that pops up to describe the FAILSAFE arming disable flag"
     },
     "initialSetupArmingDisableFlagsTooltipRX_FAILSAFE": {
-        "message": "לא זוהה אות מקלט (RX) תקין",
+        "message": "לא זוהה אות מקלט תקין",
         "description": "Message that pops up to describe the RX_FAILSAFE arming disable flag"
     },
     "initialSetupArmingDisableFlagsTooltipNOT_DISARMED": {
-        "message": "המקלט (RX) שלך בדיוק התאושש ממצב מנגנון חירום אך מתג החימוש עדיין פועל",
+        "message": "המקלט שלך בדיוק התאושש ממצב מנגנון חירום אך מתג החימוש עדיין פועל",
         "description": "Message that pops up to describe the NOT_DISARMED arming disable flag"
     },
     "initialSetupArmingDisableFlagsTooltipBOXFAILSAFE": {
@@ -1310,6 +1318,12 @@
     "initialSetupAccelCalibEnded": {
         "message": "כיול מד התאוצה <span class=\"message-positive\">הסתיים</span>"
     },
+    "initialSetupMagCalibStarted": {
+        "message": "כיול מגנטומטר התחיל"
+    },
+    "initialSetupMagCalibEnded": {
+        "message": "כיול מגנטומטר<span class=\"message-positive\">הסתיים</span>"
+    },
     "initialSetupSettingsRestored": {
         "message": "ההגדרות שוחזרו ל<strong>ברירת מחדל</strong>"
     },
@@ -1360,7 +1374,7 @@
         "message": "פלט טלמטריה"
     },
     "featureTELEMETRYTip": {
-        "message": "הפעל פלט טלמטריה לשליחה לשלט (TX)"
+        "message": "הפעל פלט טלמטריה לשליחה לשלט"
     },
     "feature3D": {
         "message": "מצב 3D (לשימוש עם בקרי מהירות דו-כיווניים)"
@@ -1408,7 +1422,7 @@
         "message": "הפעל Airmode באופן קבוע"
     },
     "featureRX_SPI": {
-        "message": "מקלט SPI Rx (לדוגמה מקלט מובנה)"
+        "message": "מקלט SPI (לדוגמה מקלט מובנה)"
     },
     "escSensorSerialPort": {
         "message": "יציאה טורית של טלמטריית בקר המהירות"
@@ -1465,7 +1479,7 @@
         "message": "ה-UART שאליו מחוברת מצלמה בפרוטוקול RunCam. מוגדר במכשיר עצמו החל מ-API 1.49; לשונית היציאות רק מציגה אותו."
     },
     "configurationTelemetryHelp": {
-        "message": "פלט טלמטריה מהמקלט (RX)"
+        "message": "פלט טלמטריה מהמקלט"
     },
     "configurationRSSI": {
         "message": "RSSI (עוצמת אות)"
@@ -1756,10 +1770,10 @@
         "message": "מצפצף כאשר הג'ירוסקופ מכויל"
     },
     "beeperRX_LOST": {
-        "message": "מצפצף כאשר השלט (TX) כבוי או האות אבד (חוזר עד שה-TX תקין)"
+        "message": "מצפצף כאשר השלט כבוי או האות אבד (חוזר עד שהשלט תקין)"
     },
     "beeperRX_LOST_LANDING": {
-        "message": "מצפצף SOS כאשר חמוש והשלט (TX) כבוי או האות אבד (נחיתה אוטומטית/פרוק אוטומטי)"
+        "message": "מצפצף SOS כאשר חמוש והשלט כבוי או האות אבד (נחיתה אוטומטית/פרוק אוטומטי)"
     },
     "beeperDISARMING": {
         "message": "צפצוף בעת פרוק בקר הטיסה"
@@ -1951,9 +1965,6 @@
     "configurationSaveFailed": {
         "message": "שמירת התצורה נכשלה"
     },
-    "configurationButtonSave": {
-        "message": "שמור ואתחל"
-    },
     "dialogClose": {
         "message": "סגור"
     },
@@ -1973,7 +1984,7 @@
         "message": "מקלט טורי"
     },
     "portsSerialRxHelp": {
-        "message": "הפעל או השבת מקלט טורי של שלט רחוק (RX) על UART שצוין. מותר רק אחד."
+        "message": "הפעל או השבת מקלט טורי של שלט רחוק על UART שצוין. מותר רק אחד."
     },
     "portsSensorIn": {
         "message": "קלט חיישן"
@@ -2069,7 +2080,7 @@
         "message": "זרימה אופטית"
     },
     "portsClaimOsd": {
-        "message": "OSD"
+        "message": "תצוגת מסך (OSD)"
     },
     "portsClaimOsdCustomText": {
         "message": "טקסט OSD מותאם אישית"
@@ -2491,12 +2502,6 @@
     "throttle": {
         "message": "מצערת"
     },
-    "pidTuningButtonSave": {
-        "message": "שמור"
-    },
-    "pidTuningButtonRefresh": {
-        "message": "רענן"
-    },
     "pidTuningCopyProfile": {
         "message": "העתק פרופיל"
     },
@@ -2553,7 +2558,7 @@
         "message": "מזהה התאמת מודל"
     },
     "receiverHelp": {
-        "message": "&#8226;  <b><strong><a href=\"https://betaflight.com/docs/wiki/guides/current/Failsafe#testing-failsafe\" target=\"_blank\" rel=\"noopener noreferrer\">בדוק תמיד שמנגנון החירום עובד כראוי!</a></strong></b> ההגדרות נמצאות בלשונית מנגנון חירום, שדורשת מצב מומחה.<br> &#8226; <b>השתמש בקושחה העדכנית ביותר לשלט (TX)!</b><br> &#8226; <strong><a href=\"https://betaflight.com/docs/development/Rx#disabling-the-opentxedgetx-adc-filter\" target=\"_blank\" rel=\"noopener noreferrer\">השבת את מסנן ה-ADC החומרתי</a></strong> בשלט אם אתה משתמש ב-OpenTx או ב-EdgeTx.<br>הגדרה בסיסית: הגדר את תצורת 'המקלט' כראוי. בחר את ה-'מפת ערוצים' הנכון לשלט שלך. ודא שהעמודות של גלגול, עלרוד ושאר הערוצים זזות כראוי. התאם את ערכי הקצה של הערוצים בשלט לכ-1000 ועד כ-2000, ושים את נקודת האמצע על 1500. למידע נוסף, קרא את ה-<strong><a href=\"https://betaflight.com/docs/development/Rx\" target=\"_blank\" rel=\"noopener noreferrer\">תיעוד</a></strong>."
+        "message": "&#8226;  <b><strong><a href=\"https://betaflight.com/docs/wiki/guides/current/Failsafe#testing-failsafe\" target=\"_blank\" rel=\"noopener noreferrer\">בדוק תמיד שמנגנון החירום עובד כראוי!</a></strong></b> ההגדרות נמצאות בלשונית מנגנון חירום, שדורשת מצב מומחה.<br> &#8226; <b>השתמש בקושחה העדכנית ביותר לשלט!</b><br> &#8226; <strong><a href=\"https://betaflight.com/docs/development/Rx#disabling-the-opentxedgetx-adc-filter\" target=\"_blank\" rel=\"noopener noreferrer\">השבת את מסנן ה-ADC החומרתי</a></strong> בשלט אם אתה משתמש ב-OpenTx או ב-EdgeTx.<br>הגדרה בסיסית: הגדר את תצורת 'המקלט' כראוי. בחר את ה-'מפת ערוצים' הנכון לשלט שלך. ודא שהעמודות של גלגול, עלרוד ושאר הערוצים זזות כראוי. התאם את ערכי הקצה של הערוצים בשלט לכ-1000 ועד כ-2000, ושים את נקודת האמצע על 1500. למידע נוסף, קרא את ה-<strong><a href=\"https://betaflight.com/docs/development/Rx\" target=\"_blank\" rel=\"noopener noreferrer\">תיעוד</a></strong>."
     },
     "receiverFailsafeActiveTitle": {
         "message": "מנגנון חירום פעיל"
@@ -2592,7 +2597,7 @@
         "message": "הערך המינימלי (במיקרו-שניות) שיזוהה כ'סטיק למעלה / ימינה' לטובת קלט פקודה (MAX_CHECK)."
     },
     "receiverDeadband": {
-        "message": "שטח מת RC"
+        "message": "שטח מת שלט"
     },
     "receiverHelpDeadband": {
         "message": "אלו ערכים (במיקרו-שניות) המגדירים עד כמה פקודות הרדיו צריכות להיות שונות כדי להיחשב כתקינות. עבור שלטים עם קפיצות בפלט, ניתן להגדיל את הערך הזה אם יש קפיצות בערוצים בזמן מנוחה."
@@ -2604,7 +2609,7 @@
         "message": "אלו ערכים (במיקרו-שניות) המגדירים עד כמה פקודות הרדיו צריכות להיות שונות כדי להיחשב כתקינות. עבור שלטים עם קפיצות בפלט, ניתן להגדיל את הערך הזה אם יש קפיצות בערוצים בזמן מנוחה. <strong>הגדרה זו חלה על סבסוב בלבד.</strong>"
     },
     "recevier3dDeadbandThrottle": {
-        "message": "שטח מת מצערת(3D)"
+        "message": "שטח מת מצערת 3D"
     },
     "receiverHelp3dDeadbandThrottle": {
         "message": "אלו ערכים (במיקרו-שניות). כדי להרחיב את האזור הניטרלי יש להגדיל את הערך. <strong>הגדרה זו חלה על מצערת תלת-מימד (3D) בלבד.</strong>"
@@ -2640,12 +2645,6 @@
         "message": "מצערת[T]:",
         "description": "Throttle label in signal graph"
     },
-    "receiverButtonSave": {
-        "message": "שמור"
-    },
-    "receiverButtonRefresh": {
-        "message": "רענן"
-    },
     "receiverButtonBind": {
         "message": "שייך מקלט"
     },
@@ -2656,7 +2655,7 @@
         "message": "ביטוי שיוך (Binding Phrase)"
     },
     "receiverButtonSticks": {
-        "message": "מדמה שלט (Radio Emulator)",
+        "message": "מדמה שלט",
         "description": "Button that opens a window with a radio emulator on the receiver tab. Actually only enabled for MSP protocol"
     },
     "receiverDataRefreshed": {
@@ -2672,7 +2671,7 @@
         "message": "אפשר שליטה"
     },
     "auxiliaryHelp": {
-        "message": "הגדר כאן את מצבי הטיסה באמצעות שילוב של טווחים ו/או קישורים למצבים אחרים (קישורים נתמכים ב-BF 4.0 ומעלה). השתמש ב-<strong>טווחים (Ranges)</strong> כדי להגדיר את המתגים בשלט שלך ואת המצבים התואמים להם. ערוץ מקלט שייתן קריאה בין ה-Min ל-Max של הטווח יפעיל את המצב. השתמש ב-<strong>קישור (Link)</strong> כדי להפעיל מצב מסוים כאשר מצב אחר מופעל. <strong>חריגים:</strong> לא ניתן לקשר אל או מתוך מצב דריכה (ARM), ומצבים לא יכולים להיות מקושרים למצבים אחרים שבעצמם מוגדרים עם קישור (שרשור קישורים). ניתן להשתמש במספר טווחים/קישורים כדי להפעיל כל מצב. אם מוגדרים יותר מטווח/קישור אחד למצב, ניתן להגדיר כל אחד מהם ל-<strong>AND (וגם)</strong> או <strong>OR (או)</strong>. המצב יופעל כאשר:<br />- כל טווחי/קישורי ה-<strong>AND</strong> פעילים; או<br />- לפחות טווח/קישור <strong>OR</strong> אחד פעיל.<br /><br />זכור לשמור את ההגדרות שלך בעזרת כפתור השמירה."
+        "message": "הגדר כאן את מצבי הטיסה באמצעות שילוב של טווחים ו/או קישורים למצבים אחרים (קישורים נתמכים ב-BF 4.0 ומעלה). השתמש ב-<strong>טווחים</strong> כדי להגדיר את המתגים בשלט שלך ואת המצבים התואמים להם. ערוץ מקלט שייתן קריאה בין ה-Min ל-Max של הטווח יפעיל את המצב. השתמש ב-<strong>קישור</strong> כדי להפעיל מצב מסוים כאשר מצב אחר מופעל. <strong>חריגים:</strong> לא ניתן לקשר אל או מתוך מצב דריכה (ARM), ומצבים לא יכולים להיות מקושרים למצבים אחרים שבעצמם מוגדרים עם קישור (שרשור קישורים). ניתן להשתמש במספר טווחים/קישורים כדי להפעיל כל מצב. אם מוגדרים יותר מטווח/קישור אחד למצב, ניתן להגדיר כל אחד מהם ל-<strong> וגם</strong> או <strong> ל - או</strong>. המצב יופעל כאשר:<br />- כל טווחי/קישורי ה-<strong>AND</strong> פעילים; או<br />- לפחות טווח/קישור <strong>OR</strong> אחד פעיל.<br /><br />זכור לשמור את ההגדרות שלך בעזרת כפתור השמירה."
     },
     "auxiliaryToggleUnused": {
         "message": "הסתר מצבים שאינם בשימוש"
@@ -2685,10 +2684,10 @@
         "message": "אין מצבים התואמים למסננים הנוכחיים."
     },
     "auxiliaryMin": {
-        "message": "מינימום (Min)"
+        "message": "מינימום"
     },
     "auxiliaryMax": {
-        "message": "מקסימום (Max)"
+        "message": "מקסימום"
     },
     "auxiliaryDisabled": {
         "message": "(מושבת)",
@@ -2699,9 +2698,6 @@
     },
     "auxiliaryAddLink": {
         "message": "הוסף קישור"
-    },
-    "auxiliaryButtonSave": {
-        "message": "שמור"
     },
     "auxiliaryAutoChannelSelect": {
         "message": "אוטומטי"
@@ -2840,7 +2836,7 @@
         "description": "Help text to LEDLOW mode"
     },
     "auxiliaryHelpMode_MAG": {
-        "message": "נעילת כיוון לפי המגנומטר (שליטת מצפן)",
+        "message": "נעילת כיוון לפי המגנטומטר (שליטת מצפן)",
         "description": "Help text to MAG mode"
     },
     "auxiliaryHelpMode_MSPOVERRIDE": {
@@ -2915,13 +2911,13 @@
         "message": "השבתת השליטה בהגדרות משדר הוידאו דרך ה-OSD",
         "description": "Help text to VTX CONTROL DISABLE mode"
     },
-    "auxiliaryHelpMode_VTXPOWER": {
-        "message": "עבור בין רמות עוצמת השידור של ה-VTX (אם נתמך על ידי המשדר)",
-        "description": "Help text to VTX POWER mode"
-    },
     "auxiliaryHelpMode_VTXPITMODE": {
         "message": "העבר את משדר הוידאו למצב פיט (Pit Mode, עוצמת שידור חלשה, אם נתמך)",
         "description": "Help text to VTX PIT MODE mode"
+    },
+    "auxiliaryHelpMode_WPCAPTURE": {
+        "message": "דגימת נקודות ציון בטיסה: לחיצה קצרה מוסיפה את המיקום הנוכחי לתוכנית הטיסה כנקודת ציון, החזקת המפסק למשך 1.5 שניות מוחקת את נקודת הציון האחרונה",
+        "description": "Help text to WP CAPTURE mode"
     },
     "auxiliaryHelpMode_LAPTIMERRESET": {
         "message": "איפוס שעון ההקפות של המשיב",
@@ -3071,9 +3067,6 @@
         "message": "בחירת פרופיל סוללה",
         "description": "Allows switching battery profiles via RC channel"
     },
-    "adjustmentsSave": {
-        "message": "שמור"
-    },
     "adjustmentsShowAll": {
         "message": "הצג את כל המשבצות"
     },
@@ -3084,7 +3077,7 @@
         "message": "{{active}} מתוך {{total}} משבצות פעילות"
     },
     "servosChangeDirection": {
-        "message": "שנה כיוון בשלט (TX) כדי שיתאים"
+        "message": "שנה כיוון בשלט כדי שיתאים"
     },
     "servosForwardChannel": {
         "message": "העבר ערוץ {{channel}} למנוע סרוו {{servo}}"
@@ -3111,14 +3104,11 @@
     "servosLiveMode": {
         "message": "אפשר מצב חי"
     },
-    "servosButtonSave": {
-        "message": "שמור"
-    },
     "gpsHead": {
         "message": "GPS"
     },
     "gpsHeadHelp": {
-        "message": "מציג מידע שונה הקשור ל-GPS. כיוון מוצג רק כאשר משתמשים במגנומטר",
+        "message": "מציג מידע שונה הקשור ל-GPS. כיוון מוצג רק כאשר משתמשים במגנטומטר",
         "description": "Help text for gpsHead"
     },
     "gpsMapHead": {
@@ -3270,11 +3260,11 @@
     },
     "flightPlanSpeedWithUnit": {
         "message": "מהירות <span class=\"units\">{{unit}}</span>",
-        "description": "Waypoint editor label. {{unit}} is the selected speed unit: kts or km/h"
+        "description": "Waypoint editor label. {{unit}} is the selected speed unit: mph or km/h"
     },
     "flightPlanSpeedAria": {
         "message": "מהירות ב- {{unit}}",
-        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is kts or km/h"
+        "description": "Plain-text aria-label variant of flightPlanSpeedWithUnit for screen readers. {{unit}} is mph or km/h"
     },
     "flightPlanUnits": {
         "message": "יחידות מידה",
@@ -3627,10 +3617,10 @@
         "message": "שחרר כדי לעצור"
     },
     "escDshotDirectionDialog-Start": {
-        "message": "בנפרד (Individually)"
+        "message": "בנפרד"
     },
     "escDshotDirectionDialog-StartWizard": {
-        "message": "אשף (Wizard)"
+        "message": "אשף"
     },
     "escDshotDirectionDialog-SetDirectionHint": {
         "message": "שנה כיוון של מנוע(ים) נבחרים"
@@ -3678,7 +3668,7 @@
         "message": "מד תאוצה"
     },
     "sensorsMagSelect": {
-        "message": "מגנומטר"
+        "message": "מגנטומטר"
     },
     "sensorsAltitudeSelect": {
         "message": "גובה"
@@ -3699,7 +3689,7 @@
         "message": "מד תאוצה - g"
     },
     "sensorsMagTitle": {
-        "message": "מגנומטר"
+        "message": "מגנטומטר"
     },
     "sensorsAltitudeTitle": {
         "message": "גובה - מטרים"
@@ -3731,20 +3721,11 @@
     "cliReboot": {
         "message": "זוהה אתחול מחדש דרך ה-CLI"
     },
-    "cliSaveToFileBtn": {
-        "message": "שמור לקובץ"
-    },
     "cliClearOutputHistoryBtn": {
         "message": "נקה היסטוריית פלט"
     },
-    "cliCopyToClipboardBtn": {
-        "message": "העתק ללוח"
-    },
     "cliCopySuccessful": {
         "message": "הועתק!"
-    },
-    "cliLoadFromFileBtn": {
-        "message": "טען מקובץ"
     },
     "cliSupportRequestBtn": {
         "message": "שלח נתוני תמיכה"
@@ -3802,9 +3783,6 @@
     },
     "blackboxConfiguration": {
         "message": "הגדרות קופסה שחורה"
-    },
-    "blackboxButtonSave": {
-        "message": "שמור והפעל מחדש"
     },
     "blackboxLoggingNone": {
         "message": "ללא תיעוד"
@@ -3981,6 +3959,12 @@
     "firmwareFlasherNoReboot": {
         "message": "ללא תהליך אתחול"
     },
+    "firmwareFlasherBuildTypeLabel": {
+        "message": "סוג בנייה"
+    },
+    "firmwareFlasherBoardLabel": {
+        "message": "לוח"
+    },
     "firmwareFlasherOnlineSelectBuildType": {
         "message": "בחר סוג בנייה כדי לראות לוחות זמינים."
     },
@@ -4014,20 +3998,20 @@
     "firmwareFlasherManualBaudDescription": {
         "message": "בחירה ידנית של קצב השידור עבור לוחות שלא תומכים במהירות ברירת המחדל, או לצריבה דרך בלוטוס.<br /><span class=\"message-negative\">הערה:</span> לא בשימוש בזמן צריבה דרך USB DFU"
     },
-    "firmwareFlasherShowDevelopmentReleases": {
-        "message": "הצג מועמדים לשחרור"
+    "firmwareFlasherShowReleaseOptions": {
+        "message": "הצג אפשרויות גרסאות"
     },
-    "firmwareFlasherShowDevelopmentReleasesDescription": {
-        "message": "הצג גרסאות 'מועמדות לשחרור' (RC) בנוסף לגרסאות יציבות"
+    "firmwareFlasherShowReleaseOptionsDescription": {
+        "message": "בחר אילו גרסאות להציג"
     },
-    "firmwareFlasherOptionLabelBuildTypeRelease": {
-        "message": "שחרור רשמי"
+    "firmwareFlasherOptionLabelShowReleases": {
+        "message": "הצג גרסאות"
     },
-    "firmwareFlasherOptionLabelBuildTypeReleaseCandidate": {
-        "message": "שחרור ומועמד לשחרור"
+    "firmwareFlasherOptionLabelShowAllReleases": {
+        "message": "הצג את כל הגרסאות"
     },
-    "firmwareFlasherOptionLabelBuildTypeDevelopment": {
-        "message": "פיתוח"
+    "firmwareFlasherOptionLabelShowDevelopmentReleases": {
+        "message": "הצג גרסאות פיתוח"
     },
     "firmwareFlasherOptionLabelSelectFirmwareVersion": {
         "message": "בחר גרסת קושחה"
@@ -4189,8 +4173,8 @@
     "unstableFirmwareAcknowledgementDialog": {
         "message": "אתה עומד לצרוב <strong>גרסת מפתחים של הקושחה</strong>. אלו גרסאות שנמצאות בתהליכי עבודה, וכל אחד מהמקרים הבאים עלול לקרות:<strong><ul><li>הקושחה לא תעבוד בכלל;</li><li>לא יהיה ניתן להטיס את הרחפן עם הקושחה הזו;</li><li>ישנן בעיות בטיחות בקושחה, למשל בריחת כלי הטיס (Flyaways)</li><li>הקושחה עלולה לגרום לבקר הטיסה להפסיק להגיב, או להיהרס לחלוטין</li></ul></strong>אם תמשיך עם צריבת הקושחה הזו, <strong>אתה לוקח על עצמך אחריות מלאה לסיכון שכל אחד מהמקרים הנ\"ל יקרה</strong>. בנוסף אתה מאשר שחובה לבצע <strong>בדיקות שולחן (Bench tests) יסודיות ללא פרופלורים</strong> לפני כל ניסיון להטיס עם קושחה זו."
     },
-    "unstableFirmwareAcknowledgement": {
-        "message": "קראתי את האמור לעיל ואני <strong>לוקח אחריות מלאה<strong> לצריבת קושחה לא יציבה זו"
+    "developmentFirmwareAcknowledgement": {
+        "message": "קראתי את האמור לעיל ו <strong>אני לוקח אחריות מלאה</strong> על צריבת קושחת פיתוח"
     },
     "unstableFirmwareAcknowledgementFlash": {
         "message": "צרוב (Flash)"
@@ -4222,9 +4206,6 @@
     },
     "ledStripHelp": {
         "message": "בקר הטיסה יכול לשלוט בצבעים ובאפקטים של נוריות לד בודדות על פס תאורה.<br />הגדר את הלדים על הרשת, הגדר את סדר החיווט, ואז חבר את הלדים לרחפן שלך בהתאם למיקומים ברשת. לדים ללא מספר סדר חיווט לא יישמרו.<br />לחץ פעמיים על צבע כדי לערוך את ערכי ה-HSV."
-    },
-    "ledStripButtonSave": {
-        "message": "שמור"
     },
     "ledStripColorSetupTitle": {
         "message": "הגדרות צבע",
@@ -4577,7 +4558,7 @@
         "message": "ברומטר ו - Sonar /גובה"
     },
     "pidTuningMag": {
-        "message": "מגנומטר/כיוון (Heading)"
+        "message": "מגנטומטר/כיוון (Heading)"
     },
     "pidTuningGps": {
         "message": "ניווט GPS"
@@ -5182,9 +5163,6 @@
     "failsafeSwitchOptionKill": {
         "message": "השבתה"
     },
-    "powerButtonSave": {
-        "message": "שמור"
-    },
     "powerFirmwareUpgradeRequired": {
         "message": "<span class=\"message-negative\">נדרש</span> שדרוג קושחה. הגדרות סוללה/זרם/מתח באמצעות גרסת API &lt; 1.33.0 (שחרור Betaflight &lt;= 3.17) אינן נתמכות."
     },
@@ -5706,15 +5684,6 @@
     "osdSetupUploadFontWarningNeedStandardFont": {
         "message": "הגופן שנבחר הוא גופן קטן עבור OSDs מסוג framebuffer, אך OSD זה משתמש בגופנים בגודל סטנדרטי. הוא לא יוצג כהלכה. להעלות בכל זאת?",
         "description": "Confirmation shown before uploading a small font to an OSD that uses standard size fonts"
-    },
-    "osdSetupSaveReboot": {
-        "message": "שמור ואתחל"
-    },
-    "osdSetupSave": {
-        "message": "שמור"
-    },
-    "osdSetupRefresh": {
-        "message": "רענן"
     },
     "osdTextElementMainBattVoltage": {
         "message": "מתח סוללה",
@@ -6348,14 +6317,14 @@
         "description": "One of the elements of the OSD"
     },
     "osdDescElementStickOverlayLeft": {
-        "message": "שכבת על (Overlay) המציגה את מיקום הסטיק השמאלי בשלט."
+        "message": "שכבת על המציגה את מיקום הסטיק השמאלי בשלט."
     },
     "osdTextElementStickOverlayRight": {
         "message": "תצוגת סטיק ימני",
         "description": "One of the elements of the OSD"
     },
     "osdDescElementStickOverlayRight": {
-        "message": "שכבת על (Overlay) המציגה את מיקום הסטיק הימני בשלט."
+        "message": "שכבת על המציגה את מיקום הסטיק הימני בשלט."
     },
     "osdTextElementDisplayName": {
         "message": "שם תצוגה",
@@ -6439,7 +6408,7 @@
         "description": "One of the elements of the OSD"
     },
     "osdDescTxUplinkPower": {
-        "message": "מציג ערך של עוצמת שידור השלט (ב-mW או ב-W). שימושי כאשר <i>הספק דינמי (Dynamic Power)</i> מופעל בשלטים התומכים בכך"
+        "message": "מציג ערך של עוצמת שידור השלט (ב-mW או ב-W). שימושי כאשר <i>הספק דינמי</i> מופעל בשלטים התומכים בכך"
     },
     "osdTextElementReadyMode": {
         "message": "מצב מוכן",
@@ -6938,10 +6907,6 @@
     "osdPitotAirSpeed": {
         "message": "מהירות אוויר"
     },
-    "vtxHelp": {
-        "message": "כאן תוכל להגדיר את הערכים עבור משדר הוידאו שלך (VTX). תוכל לצפות ולשנות את ערכי השידור, כולל את טבלאות ה-VTX, במידה ובקר הטיסה ומשדר הוידאו תומכים בכך.<br>כדי להגדיר את משדר הוידאו בצע את השלבים הבאים:<br>1. עבור ל<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://betaflight.com/docs/wiki/guides/current/VTX-Tables\">דף הזה</a>;<br>2. מצא את קובץ הגדרות ה-VTX המתאים למדינה שלך ולדגם משדר הוידאו שלך והורד אותו;<br>3. לחץ על '$t(vtxButtonLoadFile.message)' למטה, בחר את קובץ הגדרות ה-VTX, וטען אותו;<br>4. ודא שההגדרות תקינות ונכונות;<br>5. לחץ על '$t(vtxButtonSave.message)' כדי לשמור את הגדרות משדר הוידאו בבקר הטיסה.<br>6. באפשרותך גם ללחוץ על '$t(vtxButtonSaveLua.message)' כדי לשמור קובץ הגדרות Lua שניתן להשתמש בו עם סקריפטי ה-Lua של Betaflight בשלט (קרא עוד <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://github.com/betaflight/betaflight-tx-lua-scripts/\">כאן</a>).",
-        "description": "Introduction message in the VTX tab"
-    },
     "vtxMessageNotSupported": {
         "message": "<span class=\"message-negative\">תשומת לב:</span> אף משדר וידאו אינו מגיב עדיין. בחר את הפרוטוקול שבו משתמש המשדר וידאו ואת יציאת ה-UART אליה הוא מחווט למטה, ואז שמור; שאר ההגדרות יופיעו ברגע שהמכשיר יגיב.",
         "description": "Message to show when the VTX is not supported in the VTX tab"
@@ -6949,14 +6914,6 @@
     "vtxMessageTableNotConfigured": {
         "message": "<span class=\"message-negative\">שים לב:</span> עליך קודם כל להגדיר ולשמור את טבלת משדר הוידאו בתחתית העמוד לפני שתוכל להשתמש בשדות ה-'$t(vtxSelectedMode.message)'.",
         "description": "Message to show when the VTX is not supported in the VTX tab"
-    },
-    "vtxMessageFactoryBandsNotSupported": {
-        "message": "<span class=\"message-negative\">שים לב:</span> סוג המשדר וידאו שבחרת אינו תומך בהגדרות 'יצרן' של התדרים, אבל בחלק מהתדרים שלך יש את ההגדרה הזו. לחץ על '$t(vtxButtonSave.message)' כדי לתקן זאת.",
-        "description": "Message to show when the configured VTX type does not support factory bands, but one or more of the configured bands are of this type"
-    },
-    "vtxMessageVerifyTable": {
-        "message": "<span class=\"message-negative\">שים לב:</span> ערכי טבלת משדר הוידאו נטענו, אך טרם נשמרו בבקר הטיסה. עליך לאמת ולשנות את הערכים במידת הצורך כדי להיות בטוח שהם חוקיים וחוקיים במדינה שלך, ולאחר מכן ללחוץ על הכפתור '$t(vtxButtonSave.message)' כדי לשמור אותם בבקר הטיסה.",
-        "description": "Message to show when the VTX Table has been loaded from a external source"
     },
     "vtxFrequencyChannel": {
         "message": "הזן תדר באופן ישיר",
@@ -7204,25 +7161,9 @@
         "message": "<span class=\"message-negative\">שגיאה</span> בעת טעינת הגדרות ה-VTX מהלוח (Clipboard). ייתכן והתוכן לא תקין",
         "description": "Message in the GUI log when the VTX Config file is pasted from clipboard"
     },
-    "vtxButtonSaveFile": {
-        "message": "שמור לקובץ",
-        "description": "Save to file button in the VTX tab"
-    },
     "vtxButtonSaveLua": {
         "message": "שמור סקריפט Lua",
         "description": "Save Lua script button in the VTX tab"
-    },
-    "vtxButtonLoadFile": {
-        "message": "טען מקובץ",
-        "description": "Load to file button in the VTX tab"
-    },
-    "vtxButtonLoadClipboard": {
-        "message": "טען מהלוח (Clipboard)",
-        "description": "Paste from clipboard button in the VTX tab"
-    },
-    "vtxButtonSave": {
-        "message": "שמור",
-        "description": "Save button in the VTX tab"
     },
     "buttonSaving": {
         "message": "שומר",
@@ -7284,7 +7225,7 @@
         "message": "Pitot"
     },
     "configurationMagHardware": {
-        "message": "מגנומטר (אם נתמך)"
+        "message": "מגנטומטר (אם נתמך)"
     },
     "configurationMagDeclinationSet": {
         "message": "הנטייה המגנטית הוגדרה ל - {{declination}}° מהמיקום שזוהה."
@@ -7369,6 +7310,15 @@
     },
     "magCalibrationUnguidedDone": {
         "message": "כיול הקושחה הושלם!"
+    },
+    "magCalibrationNotSent": {
+        "message": "הכיול לא יכול היה להתחיל: בקר הטיסה לא קיבל את הפקודה."
+    },
+    "magCalibrationLegacyStarting": {
+        "message": "מתחיל..."
+    },
+    "magCalibrationLegacyCountdown": {
+        "message": "מכייל... {{seconds}} שניות"
     },
     "magCalibrationCheck": {
         "message": "בדיקה"
@@ -7818,14 +7768,6 @@
         "message": "שגיאה בטעינת ה-Presets מהאינטרנט",
         "description": "Error report when failed to load presets index or a specific preset"
     },
-    "presetsButtonSave": {
-        "message": "שמור והפעל מחדש",
-        "description": "A button that saves all applied presets - analogous to 'save' command in CLI"
-    },
-    "presetsButtonCancel": {
-        "message": "ביטול",
-        "description": "A button that restarts FC without saving applied presets - analogous to 'exit' command in CLI"
-    },
     "presetsApplyingPresets": {
         "message": "מחיל הגדרות...",
         "description": "First label in the progress dialog when applying configuration (presets or user config)"
@@ -7849,10 +7791,6 @@
     "presetsWarningDialogYesButton": {
         "message": "מסכים",
         "description": "Agree button in the presets warning dialog"
-    },
-    "presetsWarningDialogNoButton": {
-        "message": "ביטול",
-        "description": "Cancel button in the presets warning dialog"
     },
     "presetsFavoriteAddAriaLabel": {
         "message": "הוספת הגדרה מוכנה למועדפים",
@@ -7955,7 +7893,7 @@
         "description": "Presets tab, sources dialog, button to delete selected source"
     },
     "presetsWarningNotOfficialSource": {
-        "message": "<span class=\"message-negative\">אזהרה!</span> נבחר מקור Preset צד שלישי.",
+        "message": "<span class=\"message-negative\">אזהרה!</span> נבחר מקור הגדרות מוכנות צד שלישי.",
         "description": "Warning message that shows up when a third party preset source is selected"
     },
     "presetsFailedToLoadRepositories": {
@@ -8832,6 +8770,30 @@
     "preflightFlightWindow": {
         "message": "חלון טיסה"
     },
+    "preflightTimelineDescription": {
+        "message": "ציר זמן המציג לילה, שעה כחולה, שעת הזהב ואור יום, עם סמני זריחה ושקיעה"
+    },
+    "preflightTimelineHelp": {
+        "message": "העבר את סמן העכבר, הקש או התמקד במקטע כדי לראות את הזמנים שלו. השתמש במקרא כדי להדגיש את כל פרקי הזמן מאותו סוג."
+    },
+    "preflightTimelineHint": {
+        "message": "העבר את סמן העכבר או הקש על מקטע לקבלת זמנים מדויקים."
+    },
+    "preflightTimelineNight": {
+        "message": "לילה ודמדומים אחרים"
+    },
+    "preflightBlueHour": {
+        "message": "שעה כחולה"
+    },
+    "preflightGoldenHour": {
+        "message": "שעת הזהב"
+    },
+    "preflightMorning": {
+        "message": "בוקר"
+    },
+    "preflightEvening": {
+        "message": "ערב"
+    },
     "preflightSunrise": {
         "message": "זריחה"
     },
@@ -8846,6 +8808,9 @@
     },
     "preflightTempRange": {
         "message": "טווח טמפרטורה"
+    },
+    "preflightNow": {
+        "message": "עכשיו"
     },
     "preflightCurrentlyDay": {
         "message": "כרגע"
