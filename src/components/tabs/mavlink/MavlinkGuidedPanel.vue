@@ -1,5 +1,5 @@
 <template>
-    <UiBox :title="$t('mavlinkGuidedTitle')" :help="$t('mavlinkGuidedHelp')" class="mavlink-guided">
+    <UiBox type="neutral" :title="$t('mavlinkGuidedTitle')" :help="$t('mavlinkGuidedHelp')" class="mavlink-guided">
         <div class="grid grid-cols-1 xl:grid-cols-[2fr_1fr] gap-4">
             <div ref="mapContainerRef" class="map-container">
                 <div ref="mapRef" class="map" data-testid="mavlink-guided-map"></div>
@@ -113,9 +113,9 @@
                     </UButton>
                 </div>
 
-                <p v-if="outcome" :class="['text-sm', outcome.ok ? 'text-muted' : 'text-error']" role="status">
+                <output v-if="outcome" :class="['block text-sm', outcome.ok ? 'text-muted' : 'text-error']">
                     {{ outcome.text }}
-                </p>
+                </output>
             </div>
         </div>
 
