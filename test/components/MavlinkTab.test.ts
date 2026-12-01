@@ -501,6 +501,20 @@ describe("MavlinkGuidedPanel", () => {
         expect(orbit.mock.calls[0][0]).toMatchObject({ lat: -33.85, lon: 151.21, alt: 10 });
     });
 
+    it("drops the target when a coordinate field is cleared", async () => {
+        const wrapper = shallowMount(MavlinkGuidedPanel, mountOptions);
+        const typeIn = (testid: string, value: number | undefined) =>
+            (wrapper.findComponent(`[data-testid="${testid}"]`) as VueWrapper).vm.$emit("update:modelValue", value);
+        typeIn("mavlink-guided-lat", 0);
+        typeIn("mavlink-guided-lon", 0);
+        await flushPromises();
+        expect(wrapper.find('[data-testid="mavlink-orbit"]').attributes("disabled")).toBe("false");
+
+        typeIn("mavlink-guided-lat", undefined);
+        await flushPromises();
+        expect(wrapper.find('[data-testid="mavlink-orbit"]').attributes("disabled")).toBe("true");
+    });
+
     it("withdraws a guided confirmation when another vehicle takes over the link", async () => {
         vi.useFakeTimers();
         const land = vi.fn().mockResolvedValue({ result: MAV_RESULT.ACCEPTED, resultParam2: 0 });
