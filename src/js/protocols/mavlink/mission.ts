@@ -98,6 +98,10 @@ export class MavlinkMissionClient {
             if (!count) {
                 return { items: null, missionId: 0 };
             }
+            // Disposed as the count arrived: an empty mission would otherwise skip the item loop's check.
+            if (this.disposed) {
+                return { items: null, missionId: count.missionId };
+            }
             const items: MissionItem[] = [];
             for (let seq = 0; seq < count.count; seq++) {
                 const received = await this.request(

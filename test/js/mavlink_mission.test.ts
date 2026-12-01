@@ -326,6 +326,21 @@ describe("MavlinkMissionClient", () => {
         expect((await pending).items).toBeNull();
     });
 
+    it("ends a download of an empty mission as unanswered when it is disposed as the count arrives", async () => {
+        vehicle.mission = [];
+        const parser = new MavlinkParser();
+        vehicle.deliver = (bytes) =>
+            parser.push(bytes).forEach((frame) => {
+                client.handleFrame(frame);
+                if (frame.name === "MISSION_COUNT") {
+                    client.dispose();
+                }
+            });
+        const pending = client.download();
+        await vi.advanceTimersByTimeAsync(0);
+        expect((await pending).items).toBeNull();
+    });
+
     it("gives up on a vehicle that stops answering", async () => {
         vehicle.ignore.MISSION_REQUEST_LIST = 10;
         const pending = client.download();
