@@ -109,6 +109,8 @@ export class FakeVehicle {
     saved = 0;
     /** Indices whose PARAM_VALUE is lost the first time the list streams. */
     dropOnList = new Set<number>();
+    /** Lose the PARAM_VALUE echo that follows a refused PARAM_SET. */
+    loseEchoAfterError = false;
     /** Requests the vehicle never answers, by message name, counted down per request. */
     ignore: Partial<Record<MavlinkMessageName, number>> = {};
     received: AnyMavlinkFrame[] = [];
@@ -139,7 +141,7 @@ export class FakeVehicle {
         }
     }
 
-    private reply<N extends MavlinkMessageName>(name: N, input: MavlinkMessageInput<N>): void {
+    reply<N extends MavlinkMessageName>(name: N, input: MavlinkMessageInput<N>): void {
         this.deliver(encodeFrame(name, input, { sysid: 1, compid: 1, seq: this.seq++ }));
     }
 
@@ -196,7 +198,9 @@ export class FakeVehicle {
                 } else {
                     p.value = value;
                 }
-                this.sendValue(index);
+                if (!(this.loseEchoAfterError && (value < p.min || value > p.max))) {
+                    this.sendValue(index);
+                }
                 return;
             }
             case "COMMAND_LONG":

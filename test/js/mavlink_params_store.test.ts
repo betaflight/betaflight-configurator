@@ -164,6 +164,39 @@ describe("useMavlinkParamsStore", () => {
             expect(store.params.find((p) => p.id === "SR_EXT_STAT")?.value).toBe(7);
         });
 
+        it("clears the list when another vehicle takes over, and refuses to save into it", async () => {
+            await store.load();
+            await store.set("SR_EXT_STAT", 4);
+            expect(store.unsaved).toBe(true);
+            await vi.advanceTimersByTimeAsync(3000);
+            transport.receive(vehicleHeartbeat({ sysid: 2 }));
+            await vi.advanceTimersByTimeAsync(0);
+            expect(store.loadedFrom).toBeNull();
+            expect(store.params).toEqual([]);
+            expect(store.unsaved).toBe(false);
+            expect(await store.save()).toEqual({ ok: false, reason: "unavailable" });
+            expect(vehicle.saved).toBe(0);
+        });
+
+        it("drops a load that finishes after its vehicle has gone", async () => {
+            vehicle.ignore.PARAM_REQUEST_LIST = 1;
+            const pending = store.load();
+            await vi.advanceTimersByTimeAsync(0);
+            await mavlink.disconnect();
+            await vi.advanceTimersByTimeAsync(5000);
+            await pending;
+            expect(store.loadedFrom).toBeNull();
+            expect(store.params).toEqual([]);
+        });
+
+        it("keeps unsaved changes marked across a reload", async () => {
+            await store.load();
+            await store.set("SR_EXT_STAT", 4);
+            await store.load();
+            expect(store.unsaved).toBe(true);
+            expect(store.params.find((p) => p.id === "SR_EXT_STAT")?.value).toBe(4);
+        });
+
         it("refuses writes once the backend has changed under the loaded list", async () => {
             await store.load();
             useConnectionStore().connectionValid = true;
@@ -228,6 +261,21 @@ describe("useMavlinkParamsStore", () => {
             expect(await store.save()).toEqual({ ok: true });
             expect(msp.promise).toHaveBeenCalledWith(250);
             expect(store.unsaved).toBe(false);
+        });
+
+        it("keeps a negative numeric setting", async () => {
+            msp.settings.set("ap_landing_descent_rate", { text: "-300", values: null, min: -1000, max: 0 });
+            await store.load();
+            expect(store.params.find((p) => p.id === "AP_LAND_RATE")?.value).toBe(-300);
+        });
+
+        it("refuses to save to EEPROM after the MSP connection has gone", async () => {
+            await store.load();
+            await store.set("SR_EXT_STAT", 5);
+            useConnectionStore().connectionValid = false;
+            await vi.advanceTimersByTimeAsync(0);
+            expect(await store.save()).toEqual({ ok: false, reason: "unavailable" });
+            expect(msp.promise).not.toHaveBeenCalled();
         });
 
         it("reports a value the firmware refuses, and a lookup index with no name", async () => {

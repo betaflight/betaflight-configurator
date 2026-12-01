@@ -159,6 +159,11 @@ export class MavlinkParamClient {
     private readonly timeoutMs: number;
     private readonly attempts: number;
     private readonly waiters = new Set<Waiter>();
+    /** Ends each pending operation as unanswered; run by dispose(). */
+    private readonly cancellers = new Set<() => void>();
+    /** The last write to each parameter: a PARAM_VALUE doesn't say which write it answers. */
+    private readonly writes = new Map<string, Promise<SetResult>>();
+    private disposed = false;
 
     constructor(
         private readonly sender: ParamSender,
@@ -194,6 +199,7 @@ export class MavlinkParamClient {
             const finish = () => {
                 clearTimeout(timer);
                 this.waiters.delete(waiter);
+                this.cancellers.delete(finish);
                 const params = [...received.values()].sort((a, b) => a.index - b.index);
                 resolve({ params, complete: count !== null && received.size === count, count });
             };
@@ -218,16 +224,20 @@ export class MavlinkParamClient {
                     return;
                 }
                 const param = paramFromFrame(frame);
+                const progress = !received.has(param.index);
                 count = frame.fields.param_count;
                 received.set(param.index, param);
                 if (missing().length === 0) {
                     finish();
-                } else {
+                } else if (progress) {
+                    // Only a new index extends the deadline: another ground station's updates to values
+                    // already received must not hold the list open.
                     arm();
                 }
             };
 
             this.waiters.add(waiter);
+            this.cancellers.add(finish);
             ask();
         });
     }
@@ -253,7 +263,24 @@ export class MavlinkParamClient {
      * Sets a parameter. The change is live but not saved; call save() for that.
      * @throws RangeError when the value does not fit the parameter's type.
      */
-    async set(id: string, value: number): Promise<SetResult> {
+    set(id: string, value: number): Promise<SetResult> {
+        const previous = this.writes.get(id) ?? Promise.resolve();
+        const write = previous.then(
+            () => this.write(id, value),
+            () => this.write(id, value),
+        );
+        this.writes.set(id, write);
+        const forget = () => {
+            if (this.writes.get(id) === write) {
+                this.writes.delete(id);
+            }
+        };
+        // Handled here; the caller still sees a rejection through `write`.
+        write.then(forget, forget);
+        return write;
+    }
+
+    private async write(id: string, value: number): Promise<SetResult> {
         const known = this.params.get(id) ?? (await this.read(id));
         if (!known) {
             return { ok: false, reason: "rejected", error: MAV_PARAM_ERROR.DOES_NOT_EXIST };
@@ -281,6 +308,8 @@ export class MavlinkParamClient {
             },
             { ok: false, reason: "timeout" },
             () => (error === null ? undefined : { ok: false, reason: "rejected", error }),
+            // A refusal is final: wait out its echo instead of writing again.
+            () => error !== null,
         );
     }
 
@@ -311,8 +340,12 @@ export class MavlinkParamClient {
         );
     }
 
-    /** Detaches pending requests; they resolve as timed out. */
+    /** Ends every pending request as unanswered and sends nothing more. */
     dispose(): void {
+        this.disposed = true;
+        for (const cancel of [...this.cancellers]) {
+            cancel();
+        }
         this.waiters.clear();
     }
 
@@ -320,19 +353,23 @@ export class MavlinkParamClient {
         name: N,
         input: Omit<MavlinkMessageInput<N>, "target_system" | "target_component">,
     ): Promise<boolean> {
+        if (this.disposed) {
+            return Promise.resolve(false);
+        }
         const targeted = { ...input, target_system: this.target.sysid, target_component: this.target.compid };
         return this.sender.send(name, targeted as unknown as MavlinkMessageInput<N>);
     }
 
     /**
      * Sends a request and resends it until `match` returns a result, up to `attempts` times.
-     * `match` returns undefined for a frame that is not the answer.
+     * `match` returns undefined for a frame that is not the answer; `stopResending` ends the resends early.
      */
     private request<T>(
         sendRequest: () => Promise<boolean>,
         match: (frame: AnyMavlinkFrame) => T | undefined,
         timedOut: T,
         partial: () => T | undefined = () => undefined,
+        stopResending: () => boolean = () => false,
     ): Promise<T> {
         return new Promise((resolve) => {
             let attempt = 0;
@@ -340,8 +377,10 @@ export class MavlinkParamClient {
             const finish = (result: T) => {
                 clearTimeout(timer);
                 this.waiters.delete(waiter);
+                this.cancellers.delete(cancel);
                 resolve(result);
             };
+            const cancel = () => finish(partial() ?? timedOut);
             const waiter: Waiter = (frame) => {
                 const result = match(frame);
                 if (result !== undefined) {
@@ -352,7 +391,7 @@ export class MavlinkParamClient {
                 attempt++;
                 void sendRequest();
                 timer = setTimeout(() => {
-                    if (attempt < this.attempts) {
+                    if (attempt < this.attempts && !stopResending()) {
                         attemptOnce();
                     } else {
                         finish(partial() ?? timedOut);
@@ -360,6 +399,7 @@ export class MavlinkParamClient {
                 }, this.timeoutMs);
             };
             this.waiters.add(waiter);
+            this.cancellers.add(cancel);
             attemptOnce();
         });
     }

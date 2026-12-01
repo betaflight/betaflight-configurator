@@ -69,6 +69,15 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
 
     let client: MavlinkParamClient | null = null;
     let clientOptions: ParamClientOptions = {};
+    /**
+     * The loaded list belongs to one session: one MAVLink vehicle, or one MSP connection. Ending it
+     * clears the list, so nothing can be written or saved to a vehicle it wasn't read from.
+     */
+    let session = 0;
+    /** The newest load; an older one that finishes later publishes nothing. */
+    let loadToken = 0;
+    /** The backend of the load in flight, whose session ends with that backend's connection too. */
+    let loadingFrom: MavlinkParamsBackend | null = null;
 
     const backend = computed<MavlinkParamsBackend | null>(() => {
         if (mavlink.supportsParams && mavlink.vehicleAlive) {
@@ -77,10 +86,22 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
         return connection.connectionValid ? "cli" : null;
     });
 
+    function endSession(): void {
+        session++;
+        params.value = [];
+        complete.value = true;
+        unsaved.value = false;
+        loadedFrom.value = null;
+        loading.value = false;
+    }
+
     // One client per vehicle; it caches values and answers by target.
     watch(
         () => (mavlink.vehicle ? `${mavlink.vehicle.sysid}:${mavlink.vehicle.compid}` : null),
         () => {
+            if (loadedFrom.value === "mavlink" || loadingFrom === "mavlink") {
+                endSession();
+            }
             client?.dispose();
             client = null;
             const vehicle = mavlink.vehicle;
@@ -90,6 +111,14 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
             }
         },
         { immediate: true },
+    );
+    watch(
+        () => connection.connectionValid,
+        () => {
+            if (loadedFrom.value === "cli" || loadingFrom === "cli") {
+                endSession();
+            }
+        },
     );
     mavlink.subscribe((frame) => {
         client?.handleFrame(frame);
@@ -107,18 +136,15 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
         return { id, value, type, cliName: CLI_NAME_BY_ID[id] ?? null, options: null, min: null, max: null };
     }
 
-    async function loadFromMavlink(): Promise<void> {
+    async function loadFromMavlink(): Promise<{ params: MavlinkParamEntry[]; complete: boolean }> {
         if (!client) {
-            params.value = [];
-            complete.value = false;
-            return;
+            return { params: [], complete: false };
         }
         const result = await client.fetchAll();
-        params.value = result.params.map((p) => entry(p.id, p.value, p.type));
-        complete.value = result.complete;
+        return { params: result.params.map((p) => entry(p.id, p.value, p.type)), complete: result.complete };
     }
 
-    async function loadFromCli(): Promise<void> {
+    async function loadFromCli(): Promise<{ params: MavlinkParamEntry[]; complete: boolean }> {
         const loaded: MavlinkParamEntry[] = [];
         for (const [id, cliName] of Object.entries(MAVLINK_PARAM_CLI_NAMES)) {
             // A setting this build lacks answers null, and is left out as the firmware's own list does.
@@ -128,30 +154,43 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
                 continue;
             }
             const value = info.values ? info.values.indexOf(text) : Number(text);
-            if (!Number.isFinite(value) || value < 0) {
+            // A lookup must name one of its values; a number may be negative.
+            if (!Number.isFinite(value) || (info.values && value < 0)) {
                 continue;
             }
             loaded.push({ ...entry(id, value, null), options: info.values, min: info.min, max: info.max });
         }
-        params.value = loaded;
-        complete.value = true;
+        return { params: loaded, complete: true };
     }
 
     async function load(): Promise<void> {
         const source = backend.value;
+        const started = session;
+        const token = ++loadToken;
+        loadingFrom = source;
         loading.value = true;
         try {
+            let result: { params: MavlinkParamEntry[]; complete: boolean } = { params: [], complete: true };
             if (source === "mavlink") {
-                await loadFromMavlink();
+                result = await loadFromMavlink();
             } else if (source === "cli") {
-                await loadFromCli();
-            } else {
-                params.value = [];
+                result = await loadFromCli();
             }
+            if (token !== loadToken || started !== session) {
+                return;
+            }
+            // Reloading the same session reads live values, which are still unsaved if they were.
+            if (loadedFrom.value !== source) {
+                unsaved.value = false;
+            }
+            params.value = result.params;
+            complete.value = result.complete;
             loadedFrom.value = source;
-            unsaved.value = false;
         } finally {
-            loading.value = false;
+            if (token === loadToken) {
+                loading.value = false;
+                loadingFrom = null;
+            }
         }
     }
 
@@ -161,6 +200,7 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
         if (!target || loadedFrom.value !== backend.value) {
             return { ok: false, reason: "unavailable" };
         }
+        const started = session;
 
         if (loadedFrom.value === "mavlink") {
             if (!client) {
@@ -185,12 +225,19 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
             }
             target.value = value;
         }
-        unsaved.value = true;
+        if (started === session) {
+            unsaved.value = true;
+        }
         return { ok: true };
     }
 
-    /** Writes the settings to flash. The firmware refuses while armed. */
+    /**
+     * Writes the settings to flash, through the backend that changed them: the session that made the edits
+     * must still be the current one, so a save never lands on another vehicle or board.
+     * The firmware refuses while armed.
+     */
     async function save(): Promise<ParamWriteResult> {
+        const started = session;
         if (loadedFrom.value === "mavlink") {
             if (!client) {
                 return { ok: false, reason: "unavailable" };
@@ -204,6 +251,9 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
                 };
             }
         } else if (loadedFrom.value === "cli") {
+            if (!connection.connectionValid) {
+                return { ok: false, reason: "unavailable" };
+            }
             const response = (await MSP.promise(MSPCodes.MSP_EEPROM_WRITE)) as { unsupported?: number } | undefined;
             if (!response || response.unsupported === 1) {
                 return { ok: false, reason: "rejected" };
@@ -211,7 +261,9 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
         } else {
             return { ok: false, reason: "unavailable" };
         }
-        unsaved.value = false;
+        if (started === session) {
+            unsaved.value = false;
+        }
         return { ok: true };
     }
 
