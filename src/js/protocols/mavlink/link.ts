@@ -206,7 +206,9 @@ export class MavlinkLink extends EventTarget {
         }
         this.teardown();
         await closeTransport(transport);
-        await release(transport);
+        // Not awaited: the link is done with the transport, and a release that never settles must not
+        // hold up the disconnect, or a connect waiting for it.
+        void release(transport);
     }
 
     private teardown(): void {

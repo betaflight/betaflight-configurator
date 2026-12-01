@@ -157,6 +157,16 @@ describe("MavlinkLink", () => {
         expect(transport.dispose).toHaveBeenCalledOnce();
     });
 
+    it("finishes a disconnect when releasing the transport never settles", async () => {
+        await link.connect("tcp://127.0.0.1:5762");
+        transport.dispose.mockImplementationOnce(() => new Promise<void>(() => undefined));
+        let done = false;
+        void link.disconnect().then(() => (done = true));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(transport.dispose).toHaveBeenCalledOnce();
+        expect(done).toBe(true);
+    });
+
     it("finishes a failed open and releases the transport when its close never settles", async () => {
         transport.failOpen = true;
         transport.disconnect.mockImplementation(() => new Promise<boolean>(() => undefined));
