@@ -34,6 +34,7 @@ import {
     MAV_MODE_PROPERTY,
     MAV_RESULT,
     MAV_STANDARD_MODE,
+    MISSION_STATE,
     SPEED_TYPE,
 } from "../../src/js/protocols/mavlink/definitions";
 import { useMavlinkStore } from "../../src/stores/mavlink";
@@ -247,6 +248,30 @@ describe("useMavlinkControlStore", () => {
         );
         await vi.advanceTimersByTimeAsync(0);
     }
+
+    it("knows a mission is paused from MISSION_CURRENT, and forgets it for another vehicle", async () => {
+        await heartbeat(0);
+        const current = (missionState: number) =>
+            transport.receive(
+                vehicleFrame("MISSION_CURRENT", {
+                    seq: 1,
+                    total: 3,
+                    mission_state: missionState,
+                    mission_mode: 0,
+                    mission_id: 0,
+                    fence_id: 0,
+                    rally_points_id: 0,
+                }),
+            );
+        expect(control.missionPaused).toBe(false);
+        current(MISSION_STATE.ACTIVE);
+        expect(control.missionPaused).toBe(false);
+        current(MISSION_STATE.PAUSED);
+        expect(control.missionPaused).toBe(true);
+
+        transport.receive(vehicleHeartbeat({ seq: 9 }, MAV_AUTOPILOT.ARDUPILOTMEGA));
+        expect(control.missionPaused).toBe(false);
+    });
 
     it("reads the vehicle's modes and names the current one", async () => {
         await heartbeat(1);
