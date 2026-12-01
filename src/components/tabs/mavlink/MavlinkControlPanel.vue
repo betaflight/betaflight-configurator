@@ -51,11 +51,11 @@
             </p>
         </template>
 
-        <Dialog :model-value="confirming !== null" :title="confirmTitle" @update:model-value="confirming = null">
+        <Dialog :model-value="confirming !== null" :title="confirmTitle" @update:model-value="cancel()">
             <p>{{ confirmBody }}</p>
             <template #footer>
                 <div class="flex gap-2 justify-end">
-                    <UButton variant="soft" color="neutral" @click="confirming = null">{{ $t("cancel") }}</UButton>
+                    <UButton variant="soft" color="neutral" @click="cancel()">{{ $t("cancel") }}</UButton>
                     <UButton color="error" data-testid="mavlink-confirm" @click="confirm">{{ confirmTitle }}</UButton>
                 </div>
             </template>
@@ -69,6 +69,7 @@ import { useTranslation } from "i18next-vue";
 import UiBox from "@/components/elements/UiBox.vue";
 import SettingRow from "@/components/elements/SettingRow.vue";
 import Dialog from "@/components/elements/Dialog.vue";
+import { useMavlinkConfirmation } from "@/composables/useMavlinkConfirmation";
 import type { CommandResult } from "@/js/protocols/mavlink/commands";
 import { MAV_RESULT } from "@/js/protocols/mavlink/definitions";
 import { useMavlinkStore } from "@/stores/mavlink";
@@ -81,7 +82,7 @@ const mavlink = useMavlinkStore();
 const control = useMavlinkControlStore();
 
 const busy = ref(false);
-const confirming = ref<Action | null>(null);
+const { confirming, ask, cancel, take } = useMavlinkConfirmation<Action>();
 const outcome = ref<{ ok: boolean; text: string } | null>(null);
 
 const modeItems = computed(() => control.selectableModes.map((m) => ({ label: m.name, value: m.customMode })));
@@ -126,13 +127,8 @@ function selectMode(customMode: number): void {
     }
 }
 
-function ask(action: Action): void {
-    confirming.value = action;
-}
-
 function confirm(): void {
-    const action = confirming.value;
-    confirming.value = null;
+    const action = take();
     if (action === "arm") {
         void run(control.arm, "mavlinkArmUnsupported");
     } else if (action === "disarm") {
