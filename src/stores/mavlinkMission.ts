@@ -91,8 +91,10 @@ export const useMavlinkMissionStore = defineStore("mavlinkMission", () => {
         }
     });
 
+    // One client per vehicle. vehicleId also changes when another aircraft reuses the old one's ids.
+    // Synchronous, so frames after the new vehicle's heartbeat, in the same chunk, reach the new client.
     watch(
-        () => (mavlink.vehicle ? `${mavlink.vehicle.sysid}:${mavlink.vehicle.compid}` : null),
+        () => (mavlink.vehicle ? mavlink.vehicleId : null),
         () => {
             client?.dispose();
             client = null;
@@ -112,7 +114,7 @@ export const useMavlinkMissionStore = defineStore("mavlinkMission", () => {
                 );
             }
         },
-        { immediate: true },
+        { immediate: true, flush: "sync" },
     );
 
     /** The firmware's orbit timing, from its settings when they have been read. */

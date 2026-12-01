@@ -435,6 +435,20 @@ describe("useMavlinkMissionStore", () => {
         expect(mission.stale).toBe(true);
     });
 
+    it("forgets the mission read when another aircraft returns on the same ids", async () => {
+        expect(await mission.download()).toBe(true);
+        expect(mission.items).not.toBeNull();
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+            vi.setSystemTime(Date.now() + 3000);
+            transport.receive(vehicleHeartbeat({ seq: 9 }));
+        } finally {
+            vi.useRealTimers();
+        }
+        expect(mission.items).toBeNull();
+        expect(mission.loadedMissionId).toBe(0);
+    });
+
     it("falls back to the item count for firmware without mission ids", async () => {
         vehicle.missionRoundTrip = false;
         vehicle.mission = planToMissionItems(plan, { speedItems: false }).items;
