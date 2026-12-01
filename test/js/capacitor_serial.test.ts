@@ -116,6 +116,22 @@ describe("CapacitorSerial", () => {
         expect(serial.ports.map((port) => port.path)).toEqual([PATH, "capacitor-1:2:3"]);
     });
 
+    it("fails an open the native side closed before it answered", async () => {
+        plugin.connect.mockImplementation(async () => {
+            // The reader fails after the port opens; the native connect still reports success.
+            emit("connectionClosed", { link: "main", reason: "error" });
+            return { success: true };
+        });
+        const connected = vi.fn();
+        serial.addEventListener("connect", connected);
+        expect(await serial.connect(PATH)).toBe(false);
+        expect(serial.connected).toBe(false);
+        expect(connected.mock.calls[0][0].detail).toBe(false);
+
+        plugin.connect.mockResolvedValue({ success: true });
+        expect(await serial.connect(PATH)).toBe(true);
+    });
+
     it("connects with the native device id and reports the USB ids", async () => {
         const connected = vi.fn();
         serial.addEventListener("connect", connected);
