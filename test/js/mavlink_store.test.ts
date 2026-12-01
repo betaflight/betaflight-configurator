@@ -175,6 +175,45 @@ describe("useMavlinkStore", () => {
         expect(listener).toHaveBeenCalledOnce();
     });
 
+    it("stays disconnected when disconnect runs during a pending connect", async () => {
+        await store.disconnect();
+        transport = new FakeTransport();
+        transport.openLater = true;
+        store.setLinkOptions({ heartbeatIntervalMs: 0, createTransport: () => transport as unknown as SerialProtocol });
+        const pending = store.connect("tcp://127.0.0.1:5762");
+        await vi.advanceTimersByTimeAsync(0);
+        expect(store.status).toBe("connecting");
+
+        await store.disconnect();
+        expect(store.status).toBe("disconnected");
+        transport.open();
+        expect(await pending).toBe(false);
+        expect(store.status).toBe("disconnected");
+        expect(store.getLink()).toBeNull();
+        expect(transport.disconnect).toHaveBeenCalled();
+    });
+
+    it("keeps only the newest of two overlapping connects", async () => {
+        await store.disconnect();
+        const first = new FakeTransport();
+        const second = new FakeTransport();
+        first.openLater = true;
+        const transports = [first, second];
+        store.setLinkOptions({
+            heartbeatIntervalMs: 0,
+            createTransport: () => transports.shift() as unknown as SerialProtocol,
+        });
+        const older = store.connect("tcp://127.0.0.1:5762");
+        await vi.advanceTimersByTimeAsync(0);
+        expect(await store.connect("tcp://127.0.0.1:5763")).toBe(true);
+
+        first.open();
+        expect(await older).toBe(false);
+        expect(first.disconnect).toHaveBeenCalled();
+        expect(store.path).toBe("tcp://127.0.0.1:5763");
+        expect(store.status).toBe("connected");
+    });
+
     it("reports a failed open", async () => {
         await store.disconnect();
         transport = new FakeTransport();
