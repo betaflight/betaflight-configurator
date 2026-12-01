@@ -15,12 +15,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted, type Ref } from "vue";
+import { ref, watch, type Ref } from "vue";
 import type { Coordinate } from "ol/coordinate";
 import MapBrowserEvent from "ol/MapBrowserEvent";
 import type { Layer } from "ol/layer";
 import UiBox from "@/components/elements/UiBox.vue";
-import { initMap } from "@/js/utils/map";
 import { fromLonLat, toLonLat } from "ol/proj";
 import { Feature } from "ol";
 import { Point, LineString } from "ol/geom";
@@ -29,8 +28,7 @@ import { Vector as SourceVector } from "ol/source";
 import { Style, Stroke, Circle, Fill, Text } from "ol/style";
 import { DragPan } from "ol/interaction";
 import { useFlightPlan } from "@/composables/useFlightPlan";
-import { useMapViewport } from "@/composables/useMapViewport";
-import { ipCoordinates } from "@/js/utils/ipGeolocation";
+import { useLocatedMap } from "@/composables/useLocatedMap";
 import { getCssVar } from "@/js/utils/cssVar";
 
 const { waypoints, positionalWaypoints, selectedWaypointUid, selectWaypoint, addWaypointAtLocation, updateWaypoint } =
@@ -40,95 +38,14 @@ const { waypoints, positionalWaypoints, selectedWaypointUid, selectWaypoint, add
 // have no horizontal position and would otherwise be plotted at (0, 0).
 const sortedWaypoints = positionalWaypoints;
 
-const mapRef = ref<HTMLElement | null>(null);
-const mapContainerRef = ref<HTMLElement | null>(null);
-// The OpenLayers objects below live in deep refs, so they are reached through reactive
-// proxies (consistently: the layers are added to the map through the same proxies). Ref<T>
-// rather than ref<T>()'s inferred type, which unwraps the classes into structural copies
-// that no longer match OpenLayers' own signatures.
-type MapInstance = ReturnType<typeof initMap>;
-const mapInstance = ref(null) as Ref<MapInstance | null>;
-const { observeContainer, teardown: teardownMapViewport } = useMapViewport(
-    mapContainerRef,
-    () => mapInstance.value?.map,
-);
+// The map's layers and handlers are added once it exists; see useLocatedMap for where it centres.
+const { mapRef, mapContainerRef, mapInstance, isLoading } = useLocatedMap({ onReady: () => setupMapLayers() });
 const waypointLayer = ref(null) as Ref<LayerVector<SourceVector<Feature<Point>>> | null>;
 const pathLayer = ref(null) as Ref<LayerVector<SourceVector> | null>;
 const draggingWaypointUid = ref<string | null>(null);
 const dragPanInteraction = ref(null) as Ref<DragPan | null>;
 const isDragging = ref(false);
 const dragStartCoordinate = ref<Coordinate | null>(null);
-const isLoading = ref(true);
-
-// Helper function to initialize map with given coordinates
-const initializeMapAtLocation = (latitude: number, longitude: number, logMessage: string) => {
-    // Location lookups resolve asynchronously; the tab may have been left by then.
-    if (!mapRef.value) {
-        return;
-    }
-    mapInstance.value = initMap({
-        target: mapRef.value,
-        defaultZoom: 15, // Zoom level 15 shows approximately 1 nautical mile (1852m) in view
-        defaultLat: latitude,
-        defaultLon: longitude,
-        defaultLayer: "satellite",
-    });
-
-    console.log(logMessage);
-    setupMapLayers();
-};
-
-// Final fallback coordinates (Sydney Harbour Bridge, Australia)
-const FALLBACK_LAT = -33.8523;
-const FALLBACK_LON = 151.2108;
-
-// Browser location was unavailable: try the consent-gated IP lookup, then the fixed fallback.
-const initializeWithoutBrowserLocation = async () => {
-    if (!mapRef.value) {
-        return;
-    }
-    const ipLocation = await ipCoordinates(true);
-    if (ipLocation) {
-        initializeMapAtLocation(ipLocation.lat, ipLocation.lon, "Map initialized at IP-based location");
-    } else {
-        initializeMapAtLocation(FALLBACK_LAT, FALLBACK_LON, "Map initialized at final fallback location");
-    }
-};
-
-// Initialize map and layers
-onMounted(() => {
-    if (!mapRef.value) {
-        console.error("Map ref not available");
-        return;
-    }
-
-    // Attach before the map exists: geolocation makes initialization async, and the
-    // observer only needs the container.
-    observeContainer();
-
-    if (!navigator.geolocation) {
-        console.warn("Browser geolocation not supported");
-        void initializeWithoutBrowserLocation();
-        return;
-    }
-
-    // prettier-ignore
-    navigator.geolocation.getCurrentPosition( // NOSONAR - user-initiated, required for map centering
-        (position) => {
-            const { latitude, longitude } = position.coords;
-            initializeMapAtLocation(latitude, longitude, "Map initialized at browser location");
-        },
-        (error) => {
-            console.warn("Browser geolocation failed:", error.message);
-            void initializeWithoutBrowserLocation();
-        },
-        {
-            enableHighAccuracy: true,
-            timeout: 5000,
-            maximumAge: 0,
-        },
-    );
-});
 
 // Setup map layers and event handlers
 const setupMapLayers = () => {
@@ -289,9 +206,6 @@ const setupMapLayers = () => {
 
     // Initial map update
     updateMapFeatures();
-
-    // Map is now ready
-    isLoading.value = false;
 };
 
 // Update path lines during drag in real-time
@@ -481,15 +395,6 @@ watch(
         }
     },
 );
-
-// Cleanup on unmount
-onUnmounted(() => {
-    console.log("Cleaning up map");
-    teardownMapViewport();
-    if (mapInstance.value?.destroy) {
-        mapInstance.value.destroy();
-    }
-});
 </script>
 
 <style lang="less">
