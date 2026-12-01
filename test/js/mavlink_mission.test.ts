@@ -24,7 +24,13 @@ import { createPinia, setActivePinia } from "pinia";
 
 import type { SerialProtocol } from "../../src/js/serial";
 import { MavlinkParser } from "../../src/js/protocols/mavlink/codec";
-import { MAV_CMD, MAV_FRAME, MAV_MISSION_RESULT, SPEED_TYPE } from "../../src/js/protocols/mavlink/definitions";
+import {
+    MAV_AUTOPILOT,
+    MAV_CMD,
+    MAV_FRAME,
+    MAV_MISSION_RESULT,
+    SPEED_TYPE,
+} from "../../src/js/protocols/mavlink/definitions";
 import { MavlinkMissionClient } from "../../src/js/protocols/mavlink/mission";
 import {
     compareMissions,
@@ -447,6 +453,32 @@ describe("useMavlinkMissionStore", () => {
         }
         expect(mission.items).toBeNull();
         expect(mission.loadedMissionId).toBe(0);
+    });
+
+    it("publishes nothing from a clear answered just before another aircraft takes over", async () => {
+        vehicle.ignore.MISSION_CLEAR_ALL = 1;
+        const pending = mission.clear();
+        await Promise.resolve();
+        const replacement = vehicleHeartbeat({ seq: 50 }, MAV_AUTOPILOT.ARDUPILOTMEGA);
+        const ack = vehicleFrame(
+            "MISSION_ACK",
+            {
+                target_system: 255,
+                target_component: 190,
+                type: MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED,
+                mission_type: 0,
+                opaque_id: 0,
+            },
+            { seq: 51 },
+        );
+        // The acknowledgement settles the clear; the replacement's heartbeat then resets the mission state
+        // before clear() resumes.
+        const chunk = new Uint8Array(ack.length + replacement.length);
+        chunk.set(ack);
+        chunk.set(replacement, ack.length);
+        transport.receive(chunk);
+        expect(await pending).toBeNull();
+        expect(mission.items).toBeNull();
     });
 
     it("falls back to the item count for firmware without mission ids", async () => {

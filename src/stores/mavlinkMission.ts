@@ -126,13 +126,19 @@ export const useMavlinkMissionStore = defineStore("mavlinkMission", () => {
         };
     }
 
+    /**
+     * Runs a transfer on the current vehicle's client. Resolves null when there is none, or when the vehicle
+     * changed while it ran: its result belongs to the old vehicle, and the new one's state was reset.
+     */
     async function run<T>(task: (c: MavlinkMissionClient) => Promise<T>): Promise<T | null> {
-        if (!client) {
+        const used = client;
+        if (!used) {
             return null;
         }
         busy.value = true;
         try {
-            return await task(client);
+            const result = await task(used);
+            return used === client ? result : null;
         } finally {
             busy.value = false;
         }
@@ -168,7 +174,7 @@ export const useMavlinkMissionStore = defineStore("mavlinkMission", () => {
             }
 
             const kept = await c.download();
-            if (kept.items) {
+            if (kept.items && c === client) {
                 items.value = kept.items;
                 loadedMissionId.value = kept.missionId;
             }
