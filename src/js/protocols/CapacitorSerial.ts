@@ -140,6 +140,8 @@ class CapacitorSerial extends EventTarget {
     readonly monitorDevices: boolean;
     connected: boolean;
     openRequested: boolean;
+    /** The native side closed this link while an open was in progress; that open must fail. */
+    closedWhileOpening: boolean;
     transmitting: boolean;
     connectionInfo: CapacitorSerialConnectionInfo | null;
     bitrate: number;
@@ -165,6 +167,7 @@ class CapacitorSerial extends EventTarget {
         // the plugin is missing and the constructor returns early.
         this.connected = false;
         this.openRequested = false;
+        this.closedWhileOpening = false;
         this.transmitting = false;
         this.connectionInfo = null;
 
@@ -238,7 +241,14 @@ class CapacitorSerial extends EventTarget {
     }
 
     handleConnectionClosed(event: NativeSerialClosedEvent): void {
-        if (!this._isOwnLink(event) || !this.connected) {
+        if (!this._isOwnLink(event)) {
+            return;
+        }
+        if (!this.connected) {
+            // The reader can fail before the native connect resolves; that open then reports success.
+            if (this.openRequested) {
+                this.closedWhileOpening = true;
+            }
             return;
         }
         console.warn(`${logHead} Connection on link ${this.link} closed natively (${event.reason})`);
@@ -358,6 +368,7 @@ class CapacitorSerial extends EventTarget {
         }
 
         this.openRequested = true;
+        this.closedWhileOpening = false;
 
         try {
             await this._listening;
@@ -386,6 +397,12 @@ class CapacitorSerial extends EventTarget {
                 link: this.link,
             });
 
+            if (result.success && this.closedWhileOpening) {
+                this.openRequested = false;
+                console.error(`${logHead} Connection on link ${this.link} closed while it opened`);
+                this.dispatchEvent(new CustomEvent("connect", { detail: false }));
+                return false;
+            }
             if (result.success) {
                 this.connected = true;
                 this.connectionId = path;

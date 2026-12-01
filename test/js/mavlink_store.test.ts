@@ -25,7 +25,8 @@ import { createPinia, setActivePinia } from "pinia";
 import type { SerialProtocol } from "../../src/js/serial";
 import { MavlinkParser, type AnyMavlinkFrame } from "../../src/js/protocols/mavlink/codec";
 import { MAV_AUTOPILOT, MAV_CMD, MAV_PROTOCOL_CAPABILITY, MAV_TYPE } from "../../src/js/protocols/mavlink/definitions";
-import { CLOSE_TIMEOUT_MS, useMavlinkStore } from "../../src/stores/mavlink";
+import { CLOSE_TIMEOUT_MS } from "../../src/js/protocols/mavlink/link";
+import { useMavlinkStore } from "../../src/stores/mavlink";
 import { FakeTransport, vehicleFrame, vehicleHeartbeat } from "./mavlinkFakes";
 
 function versionRequests(transport: FakeTransport): AnyMavlinkFrame[] {

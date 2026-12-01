@@ -48,16 +48,16 @@ export class FakeTransport extends EventTarget {
     openLater = false;
     sent: Uint8Array[] = [];
 
-    connect = vi.fn(async (_path: string, _options?: unknown): Promise<boolean | void> => {
+    connect = vi.fn((_path: string, _options?: unknown): Promise<boolean | void> => {
         if (this.openLater) {
-            return undefined;
+            return Promise.resolve(undefined);
         }
         if (this.failOpen) {
             this.dispatchEvent(new CustomEvent("connect", { detail: false }));
-            return false;
+            return Promise.resolve(false);
         }
         this.open();
-        return true;
+        return Promise.resolve(true);
     });
 
     open(): void {
@@ -65,21 +65,21 @@ export class FakeTransport extends EventTarget {
         this.dispatchEvent(new CustomEvent("connect", { detail: { connectionId: "fake" } }));
     }
 
-    disconnect = vi.fn(async (): Promise<boolean> => {
+    disconnect = vi.fn((): Promise<boolean> => {
         this.connected = false;
         // The real transports announce their own disconnect too.
         this.dispatchEvent(new CustomEvent("disconnect", { detail: true }));
-        return true;
+        return Promise.resolve(true);
     });
 
-    dispose = vi.fn(async (): Promise<void> => undefined);
+    dispose = vi.fn((): Promise<void> => Promise.resolve());
 
-    send = vi.fn(async (data: Uint8Array): Promise<{ bytesSent: number }> => {
+    send = vi.fn((data: Uint8Array): Promise<{ bytesSent: number }> => {
         this.sent.push(data);
-        return { bytesSent: data.length };
+        return Promise.resolve({ bytesSent: data.length });
     });
 
-    getDevices = vi.fn(async () => []);
+    getDevices = vi.fn((): Promise<unknown[]> => Promise.resolve([]));
 
     getConnectedDevice(): unknown {
         return null;
