@@ -71,7 +71,7 @@ export class MavlinkMissionClient {
         if (frame.sysid !== this.target.sysid || frame.compid !== this.target.compid) {
             return;
         }
-        for (const waiter of [...this.waiters]) {
+        for (const waiter of this.waiters) {
             waiter(frame);
         }
     }
@@ -79,7 +79,7 @@ export class MavlinkMissionClient {
     /** Ends the transfer in progress and any queued ones as unanswered, and sends nothing more. */
     dispose(): void {
         this.disposed = true;
-        for (const cancel of [...this.cancellers]) {
+        for (const cancel of this.cancellers) {
             cancel();
         }
         this.waiters.clear();
@@ -142,22 +142,10 @@ export class MavlinkMissionClient {
                 new Promise<MissionUpload>((resolve) => {
                     let attempt = 0;
                     let requested = false;
-                    let timer: ReturnType<typeof setTimeout>;
-                    const finish = (result: MissionUpload) => {
-                        clearTimeout(timer);
-                        this.waiters.delete(waiter);
-                        this.cancellers.delete(cancel);
-                        resolve(result);
-                    };
-                    const cancel = () => finish({ result: null, missionId: 0 });
-                    const arm = () => {
-                        clearTimeout(timer);
-                        timer = setTimeout(onTimeout, this.timeoutMs);
-                    };
                     const sendCount = () => {
                         attempt++;
                         void this.send("MISSION_COUNT", { count: items.length, mission_type: MISSION, opaque_id: 0 });
-                        arm();
+                        exchange.after(onTimeout);
                     };
                     const onTimeout = () => {
                         // Before the first request the count may have been lost; after it, the vehicle
@@ -165,10 +153,10 @@ export class MavlinkMissionClient {
                         if (!requested && attempt < this.attempts) {
                             sendCount();
                         } else {
-                            finish({ result: null, missionId: 0 });
+                            exchange.finish({ result: null, missionId: 0 });
                         }
                     };
-                    const waiter: Waiter = (frame) => {
+                    const exchange = this.exchange<MissionUpload>(resolve, { result: null, missionId: 0 }, (frame) => {
                         if (frame.name === "MISSION_REQUEST_INT" && frame.fields.mission_type === MISSION) {
                             const item = items[frame.fields.seq];
                             if (item) {
@@ -180,14 +168,12 @@ export class MavlinkMissionClient {
                                     autocontinue: 1,
                                     mission_type: MISSION,
                                 });
-                                arm();
+                                exchange.after(onTimeout);
                             }
                         } else if (frame.name === "MISSION_ACK" && frame.fields.mission_type === MISSION) {
-                            finish({ result: frame.fields.type, missionId: frame.fields.opaque_id });
+                            exchange.finish({ result: frame.fields.type, missionId: frame.fields.opaque_id });
                         }
-                    };
-                    this.waiters.add(waiter);
-                    this.cancellers.add(cancel);
+                    });
                     sendCount();
                 }),
         );
@@ -242,28 +228,43 @@ export class MavlinkMissionClient {
         }
         return new Promise((resolve) => {
             let attempt = 0;
-            let timer: ReturnType<typeof setTimeout>;
-            const finish = (result: T | null) => {
-                clearTimeout(timer);
-                this.waiters.delete(waiter);
-                this.cancellers.delete(cancel);
-                resolve(result);
-            };
-            const cancel = () => finish(null);
-            const waiter: Waiter = (frame) => {
+            const exchange = this.exchange<T | null>(resolve, null, (frame) => {
                 const result = match(frame);
                 if (result !== undefined) {
-                    finish(result);
+                    exchange.finish(result);
                 }
-            };
+            });
             const attemptOnce = () => {
                 attempt++;
                 void sendRequest();
-                timer = setTimeout(() => (attempt < this.attempts ? attemptOnce() : finish(null)), this.timeoutMs);
+                exchange.after(() => (attempt < this.attempts ? attemptOnce() : exchange.finish(null)));
             };
-            this.waiters.add(waiter);
-            this.cancellers.add(cancel);
             attemptOnce();
         });
+    }
+
+    /**
+     * One exchange with the vehicle: its frame handler, its timeout, and its end. finish() ends it, as
+     * dispose() does with `cancelled`.
+     */
+    private exchange<R>(resolve: (result: R) => void, cancelled: R, onFrame: Waiter) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const finish = (result: R) => {
+            clearTimeout(timer);
+            this.waiters.delete(onFrame);
+            this.cancellers.delete(cancel);
+            resolve(result);
+        };
+        const cancel = () => finish(cancelled);
+        this.waiters.add(onFrame);
+        this.cancellers.add(cancel);
+        return {
+            finish,
+            /** Runs `then` after the timeout, in place of any timeout set before. */
+            after: (then: () => void) => {
+                clearTimeout(timer);
+                timer = setTimeout(then, this.timeoutMs);
+            },
+        };
     }
 }

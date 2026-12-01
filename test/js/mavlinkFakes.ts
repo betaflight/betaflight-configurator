@@ -205,78 +205,74 @@ export class FakeVehicle {
         this.reply("MISSION_REQUEST_INT", { target_system: 255, target_component: 190, seq, mission_type: 0 });
     }
 
-    /** The mission protocol, as telemetry/mavlink_mission.c runs it. Returns false for other messages. */
-    private handleMission(frame: AnyMavlinkFrame): boolean {
-        switch (frame.name) {
-            case "MISSION_REQUEST_LIST":
-                this.reply("MISSION_COUNT", {
-                    target_system: 255,
-                    target_component: 190,
-                    count: this.mission.length,
-                    mission_type: 0,
-                    opaque_id: this.missionId(),
-                });
-                return true;
-            case "MISSION_REQUEST_INT": {
-                const seq = frame.fields.seq;
-                const it = this.mission[seq];
-                if (this.dropMissionItems.delete(seq) || !it) {
-                    return true;
-                }
-                this.reply("MISSION_ITEM_INT", {
-                    target_system: 255,
-                    target_component: 190,
-                    seq,
-                    current: 0,
-                    autocontinue: 1,
-                    mission_type: 0,
-                    ...it,
-                    param3: !this.missionRoundTrip && it.command === MAV_CMD.NAV_WAYPOINT ? 0 : it.param3,
-                });
-                return true;
-            }
-            case "MISSION_COUNT":
-                if (this.flyingMission) {
-                    this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_DENIED);
-                    return true;
-                }
-                this.incoming = [];
-                this.incomingCount = frame.fields.count;
-                if (this.incomingCount === 0) {
-                    this.mission = [];
-                    this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED, this.missionId());
-                } else {
-                    this.requestItem(0);
-                }
-                return true;
-            case "MISSION_ITEM_INT": {
-                const { seq, command, frame: itemFrame, param1, param2, param3, param4, x, y, z } = frame.fields;
-                if (seq !== this.incoming.length) {
-                    return true;
-                }
-                if (!this.missionRoundTrip && command === MAV_CMD.DO_CHANGE_SPEED) {
-                    this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_UNSUPPORTED);
-                    return true;
-                }
-                this.incoming.push({ command, frame: itemFrame, param1, param2, param3, param4, x, y, z });
-                if (this.incoming.length < this.incomingCount) {
-                    this.requestItem(this.incoming.length);
-                } else {
-                    this.mission = this.incoming;
-                    this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED, this.missionId());
-                }
-                return true;
-            }
-            case "MISSION_CLEAR_ALL":
-                if (this.flyingMission) {
-                    this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_DENIED);
-                } else {
-                    this.mission = [];
-                    this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED);
-                }
-                return true;
-            default:
-                return false;
+    // The mission protocol, as telemetry/mavlink_mission.c runs it.
+    private onMissionRequestList(): void {
+        this.reply("MISSION_COUNT", {
+            target_system: 255,
+            target_component: 190,
+            count: this.mission.length,
+            mission_type: 0,
+            opaque_id: this.missionId(),
+        });
+    }
+
+    private onMissionRequestInt(frame: MavlinkFrame<"MISSION_REQUEST_INT">): void {
+        const seq = frame.fields.seq;
+        const it = this.mission[seq];
+        if (this.dropMissionItems.delete(seq) || !it) {
+            return;
+        }
+        this.reply("MISSION_ITEM_INT", {
+            target_system: 255,
+            target_component: 190,
+            seq,
+            current: 0,
+            autocontinue: 1,
+            mission_type: 0,
+            ...it,
+            param3: !this.missionRoundTrip && it.command === MAV_CMD.NAV_WAYPOINT ? 0 : it.param3,
+        });
+    }
+
+    private onMissionCount(frame: MavlinkFrame<"MISSION_COUNT">): void {
+        if (this.flyingMission) {
+            this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_DENIED);
+            return;
+        }
+        this.incoming = [];
+        this.incomingCount = frame.fields.count;
+        if (this.incomingCount === 0) {
+            this.mission = [];
+            this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED, this.missionId());
+        } else {
+            this.requestItem(0);
+        }
+    }
+
+    private onMissionItemInt(frame: MavlinkFrame<"MISSION_ITEM_INT">): void {
+        const { seq, command, frame: itemFrame, param1, param2, param3, param4, x, y, z } = frame.fields;
+        if (seq !== this.incoming.length) {
+            return;
+        }
+        if (!this.missionRoundTrip && command === MAV_CMD.DO_CHANGE_SPEED) {
+            this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_UNSUPPORTED);
+            return;
+        }
+        this.incoming.push({ command, frame: itemFrame, param1, param2, param3, param4, x, y, z });
+        if (this.incoming.length < this.incomingCount) {
+            this.requestItem(this.incoming.length);
+        } else {
+            this.mission = this.incoming;
+            this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED, this.missionId());
+        }
+    }
+
+    private onMissionClearAll(): void {
+        if (this.flyingMission) {
+            this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_DENIED);
+        } else {
+            this.mission = [];
+            this.missionAck(MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED);
         }
     }
 
@@ -344,10 +340,17 @@ export class FakeVehicle {
     }
 
     private handle(frame: AnyMavlinkFrame): void {
-        if (this.handleMission(frame)) {
-            return;
-        }
         switch (frame.name) {
+            case "MISSION_REQUEST_LIST":
+                return this.onMissionRequestList();
+            case "MISSION_REQUEST_INT":
+                return this.onMissionRequestInt(frame);
+            case "MISSION_COUNT":
+                return this.onMissionCount(frame);
+            case "MISSION_ITEM_INT":
+                return this.onMissionItemInt(frame);
+            case "MISSION_CLEAR_ALL":
+                return this.onMissionClearAll();
             case "PARAM_REQUEST_LIST":
                 return this.onParamRequestList();
             case "PARAM_REQUEST_READ":

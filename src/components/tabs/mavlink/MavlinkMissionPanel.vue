@@ -1,10 +1,12 @@
 <template>
-    <UiBox :title="$t('mavlinkMissionTitle')" :help="$t('mavlinkMissionHelp')">
+    <UiBox type="neutral" :title="$t('mavlinkMissionTitle')" :help="$t('mavlinkMissionHelp')">
         <p v-if="!mavlink.vehicle" class="text-sm text-muted">{{ $t("mavlinkNotConnected") }}</p>
         <template v-else>
-            <p v-if="mission.stale" class="text-sm text-warning" role="alert" data-testid="mavlink-mission-stale">
-                {{ $t("mavlinkMissionStale") }}
-            </p>
+            <UiBox v-if="mission.stale" role="alert" data-testid="mavlink-mission-stale" highlight>
+                <p class="text-sm">
+                    {{ $t("mavlinkMissionStale") }}
+                </p>
+            </UiBox>
 
             <p v-if="mission.items === null" class="text-sm text-muted">{{ $t("mavlinkMissionNotRead") }}</p>
             <p v-else-if="mission.items.length === 0" class="text-sm text-muted">{{ $t("mavlinkMissionEmpty") }}</p>
@@ -30,14 +32,16 @@
                 </tbody>
             </table>
 
-            <div v-if="report" class="text-sm flex flex-col gap-1" role="status" data-testid="mavlink-mission-report">
-                <p :class="report.result === ACCEPTED ? 'text-muted' : 'text-error'">{{ resultText(report.result) }}</p>
-                <p v-if="report.result === ACCEPTED && !report.verified" class="text-warning">
-                    {{ $t("mavlinkMissionUnverified") }}
-                </p>
-                <ul v-if="notes.length" class="text-warning list-disc ps-5">
-                    <li v-for="note in notes" :key="note">{{ note }}</li>
-                </ul>
+            <div v-if="report" class="text-sm flex flex-col gap-1" data-testid="mavlink-mission-report">
+                <output :class="['block', report.result === ACCEPTED ? 'text-muted' : 'text-error']">
+                    {{ resultText(report.result) }}
+                </output>
+                <UiBox v-if="(report.result === ACCEPTED && !report.verified) || notes.length" highlight>
+                    <p v-if="report.result === ACCEPTED && !report.verified">{{ $t("mavlinkMissionUnverified") }}</p>
+                    <ul v-if="notes.length" class="list-disc ps-5">
+                        <li v-for="note in notes" :key="note">{{ note }}</li>
+                    </ul>
+                </UiBox>
             </div>
 
             <div class="flex flex-wrap gap-2 justify-end">

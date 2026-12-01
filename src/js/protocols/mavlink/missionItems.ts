@@ -221,7 +221,7 @@ export function compareMissions(
     const keptWaypoints = withSpeeds(kept);
     sentWaypoints.forEach((wanted, index) => {
         const got = keptWaypoints[index];
-        if (!got || got.item.command !== wanted.item.command) {
+        if (got?.item.command !== wanted.item.command) {
             differences.push({ waypoint: index, kind: "missing" });
             return;
         }
@@ -279,13 +279,21 @@ function durationDs(entry: { item: MissionItem; speed: number }, orbit: OrbitSet
     }
 }
 
+/** The speed in effect after a DO_CHANGE_SPEED: -2 returns to the default (0), -1 and other negatives keep it. */
+function speedAfterChange(param2: number, speed: number): number {
+    if (param2 === -2) {
+        return 0;
+    }
+    return param2 >= 0 ? param2 : speed;
+}
+
 /** The waypoint items of a mission, each with the ground speed in effect for it (0 for the default). */
 function withSpeeds(items: readonly MissionItem[]): { item: MissionItem; speed: number }[] {
     let speed = 0;
     const result: { item: MissionItem; speed: number }[] = [];
     for (const it of items) {
         if (it.command === MAV_CMD.DO_CHANGE_SPEED) {
-            speed = it.param2 === -2 ? 0 : it.param2 >= 0 ? it.param2 : speed;
+            speed = speedAfterChange(it.param2, speed);
             continue;
         }
         result.push({ item: it, speed });
