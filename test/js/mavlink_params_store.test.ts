@@ -26,11 +26,14 @@ const msp = vi.hoisted(() => ({
     settings: new Map<string, { text: string; values: string[] | null; min: number | null; max: number | null }>(),
     setSetting: vi.fn(),
     promise: vi.fn(),
+    /** Runs while the store waits on a setting's description. */
+    duringSettingInfo: null as null | (() => void),
 }));
 
 vi.mock("../../src/composables/useMspSetting", () => ({
     getSetting: vi.fn(async (name: string) => msp.settings.get(name)?.text ?? null),
     getSettingInfo: vi.fn(async (name: string) => {
+        msp.duringSettingInfo?.();
         const s = msp.settings.get(name);
         return s ? { type: "uint8", values: s.values, min: s.min, max: s.max } : null;
     }),
@@ -89,6 +92,7 @@ describe("useMavlinkParamsStore", () => {
         vi.useFakeTimers();
         setActivePinia(createPinia());
         msp.settings.clear();
+        msp.duringSettingInfo = null;
         msp.setSetting.mockReset().mockImplementation(async (_n: string, v: string) => v);
         msp.promise.mockReset().mockResolvedValue({ unsupported: 0 });
 
@@ -209,6 +213,34 @@ describe("useMavlinkParamsStore", () => {
                 ),
             );
             expect(store.params.find((p) => p.id === "SR_EXT_STAT")?.value).toBe(7);
+        });
+
+        it("keeps a value that changed while the CLI described the list", async () => {
+            useConnectionStore().connectionValid = true;
+            msp.duringSettingInfo = () => {
+                msp.duringSettingInfo = null;
+                // Another ground station sets AP_MAX_VEL.
+                vehicle.params[0].value = 700;
+                vehicle.reply("PARAM_VALUE", {
+                    param_id: "AP_MAX_VEL",
+                    param_value: encodeParamValue(MAV_PARAM_TYPE.UINT16, 700),
+                    param_type: MAV_PARAM_TYPE.UINT16,
+                    param_count: 3,
+                    param_index: 0,
+                });
+            };
+            await store.load();
+            expect(store.params.find((p) => p.id === "AP_MAX_VEL")?.value).toBe(700);
+        });
+
+        it("leaves the GCS failsafe unknown for another autopilot's list", async () => {
+            transport.receive(vehicleHeartbeat({ seq: 2 }, MAV_AUTOPILOT.ARDUPILOTMEGA, MAV_MODE_FLAG.SAFETY_ARMED));
+            expect(mavlink.isBetaflight).toBe(false);
+            const failsafe = useMavlinkGcsFailsafe();
+            await store.load();
+            expect(store.complete).toBe(true);
+            expect(failsafe.failsafeState.value).toBe("unknown");
+            expect(failsafe.disconnectNeedsConfirm.value).toBe(true);
         });
 
         it("takes value names and limits from the CLI when MSP is connected too", async () => {

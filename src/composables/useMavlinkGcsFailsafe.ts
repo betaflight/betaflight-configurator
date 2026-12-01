@@ -39,8 +39,9 @@ export function useMavlinkGcsFailsafe() {
 
     /**
      * Decided only by the MAVLink vehicle's own settings, read over this link: CLI settings come from the
-     * MSP board, which need not be this aircraft. "off" also when a complete list has no GCS failsafe,
-     * which this build then lacks; a list with gaps can't tell.
+     * MSP board, which need not be this aircraft. "off" also when a complete Betaflight list has no GCS
+     * failsafe, which this build then lacks; a list with gaps can't tell, nor can another autopilot's list,
+     * which names its failsafe settings otherwise.
      */
     const failsafeState = computed<GcsFailsafeState>(() => {
         if (params.loadedFrom !== "mavlink") {
@@ -48,7 +49,7 @@ export function useMavlinkGcsFailsafe() {
         }
         const action = params.params.find((p) => p.id === "GCS_FS_ACTION");
         if (!action) {
-            return params.complete ? "off" : "unknown";
+            return params.complete && mavlink.isBetaflight ? "off" : "unknown";
         }
         return action.value === GCS_FS_ACTION_OFF ? "off" : "on";
     });
