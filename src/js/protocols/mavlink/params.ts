@@ -190,6 +190,9 @@ export class MavlinkParamClient {
 
     /** Lists every parameter, asking again by index for any a lossy link dropped. */
     fetchAll(): Promise<FetchResult> {
+        if (this.disposed) {
+            return Promise.resolve({ params: [], complete: false, count: null });
+        }
         return new Promise((resolve) => {
             const received = new Map<number, MavlinkParam>();
             let count: number | null = null;
@@ -224,8 +227,12 @@ export class MavlinkParamClient {
                     return;
                 }
                 const param = paramFromFrame(frame);
-                const progress = !received.has(param.index);
                 count = frame.fields.param_count;
+                // An index past the list (65535: a value with no list position) is no part of it.
+                if (param.index >= count) {
+                    return;
+                }
+                const progress = !received.has(param.index);
                 received.set(param.index, param);
                 if (missing().length === 0) {
                     finish();
@@ -243,15 +250,21 @@ export class MavlinkParamClient {
     }
 
     /** Reads one parameter by id. Resolves null when the vehicle does not have it or never answers. */
-    read(id: string): Promise<MavlinkParam | null> {
-        return this.request(
+    async read(id: string): Promise<MavlinkParam | null> {
+        const found = await this.lookup(id);
+        return found === "missing" ? null : found;
+    }
+
+    /** Reads one parameter by id: "missing" when the vehicle says it has none, null when it never answers. */
+    private lookup(id: string): Promise<MavlinkParam | "missing" | null> {
+        return this.request<MavlinkParam | "missing" | null>(
             () => this.send("PARAM_REQUEST_READ", { param_id: id, param_index: -1 }),
             (frame) => {
                 if (frame.name === "PARAM_VALUE" && frame.fields.param_id === id) {
                     return paramFromFrame(frame);
                 }
                 if (frame.name === "PARAM_ERROR" && frame.fields.param_id === id) {
-                    return null;
+                    return "missing";
                 }
                 return undefined;
             },
@@ -281,9 +294,13 @@ export class MavlinkParamClient {
     }
 
     private async write(id: string, value: number): Promise<SetResult> {
-        const known = this.params.get(id) ?? (await this.read(id));
-        if (!known) {
+        const known = this.params.get(id) ?? (await this.lookup(id));
+        if (known === "missing") {
             return { ok: false, reason: "rejected", error: MAV_PARAM_ERROR.DOES_NOT_EXIST };
+        }
+        if (known === null) {
+            // No answer, or the client was disposed: nothing was written.
+            return { ok: false, reason: "timeout" };
         }
         const paramValue = encodeParamValue(known.type, value);
         // A REAL32 comes back as the nearest float32.
@@ -371,6 +388,10 @@ export class MavlinkParamClient {
         partial: () => T | undefined = () => undefined,
         stopResending: () => boolean = () => false,
     ): Promise<T> {
+        // A request made after dispose(), such as a write queued behind a cancelled one, is unanswered.
+        if (this.disposed) {
+            return Promise.resolve(timedOut);
+        }
         return new Promise((resolve) => {
             let attempt = 0;
             let timer: ReturnType<typeof setTimeout>;

@@ -1,3 +1,24 @@
+/*
+ * This file is part of Betaflight.
+ *
+ * Betaflight is free software. You can redistribute this software
+ * and/or modify this software under the terms of the GNU General
+ * Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * Betaflight is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public
+ * License along with this software.
+ *
+ * If not, see <http://www.gnu.org/licenses/>.
+ */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { encodeFrame, Float32Bits, MavlinkParser } from "../../src/js/protocols/mavlink/codec";
@@ -252,6 +273,50 @@ describe("MavlinkParamClient", () => {
         const pending = client.set("AP_MAX_VEL", 9000);
         await vi.advanceTimersByTimeAsync(3000);
         expect(await pending).toEqual({ ok: false, reason: "rejected", error: MAV_PARAM_ERROR.VALUE_OUT_OF_RANGE });
+        expect(vehicle.received.filter((f) => f.name === "PARAM_SET")).toHaveLength(1);
+    });
+
+    it("leaves a value without a list position out of the list", async () => {
+        vehicle.dropOnList = new Set([2]);
+        vehicle.ignore.PARAM_REQUEST_READ = 10;
+        const pending = client.fetchAll();
+        // A write's echo carries index 65535.
+        vehicle.reply("PARAM_VALUE", {
+            param_id: "AP_MAX_VEL",
+            param_value: encodeParamValue(MAV_PARAM_TYPE.UINT16, 600),
+            param_type: MAV_PARAM_TYPE.UINT16,
+            param_count: 5,
+            param_index: 65535,
+        });
+        await vi.advanceTimersByTimeAsync(5000);
+        const result = await pending;
+        expect(result.complete).toBe(false);
+        expect(result.params.map((p) => p.index)).toEqual([0, 1, 3, 4]);
+    });
+
+    it("reports a write as unanswered when the vehicle never says what the parameter is", async () => {
+        vehicle.ignore.PARAM_REQUEST_READ = 10;
+        const pending = client.set("AP_LAND_RATE", -500);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(await pending).toEqual({ ok: false, reason: "timeout" });
+        expect(vehicle.received.some((f) => f.name === "PARAM_SET")).toBe(false);
+    });
+
+    it("ends a write queued behind one that dispose() ended, without starting it", async () => {
+        await client.fetchAll();
+        vehicle.ignore.PARAM_SET = 10;
+        const first = client.set("SR_EXT_STAT", 2);
+        const second = client.set("SR_EXT_STAT", 3);
+        await vi.advanceTimersByTimeAsync(0);
+        client.dispose();
+        expect(await first).toEqual({ ok: false, reason: "timeout" });
+        // Settled at once, not after its own resends.
+        await vi.advanceTimersByTimeAsync(0);
+        let settled = false;
+        void second.then(() => (settled = true));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(settled).toBe(true);
+        expect(await second).toEqual({ ok: false, reason: "timeout" });
         expect(vehicle.received.filter((f) => f.name === "PARAM_SET")).toHaveLength(1);
     });
 
