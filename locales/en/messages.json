@@ -8668,6 +8668,10 @@
         "message": "Unknown",
         "description": "Launch status when every check that ran could not reach a result"
     },
+    "preflightLaunchCheckDetails": {
+        "message": "Launch check results",
+        "description": "Expandable list under the launch checks, showing each check's result as text"
+    },
     "preflightCheckWind": {
         "message": "Wind"
     },

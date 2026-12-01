@@ -209,6 +209,15 @@
                     <span class="sr-only">: {{ $t(chk.label) }}</span>
                 </span>
             </div>
+            <!-- Every result as visible text, reachable by keyboard with a single tab stop. -->
+            <details v-if="preflight.launchStatus.checks.length > 0" class="launch-check-details">
+                <summary>{{ $t("preflightLaunchCheckDetails") }}</summary>
+                <ul>
+                    <li v-for="(chk, idx) in preflight.launchStatus.checks" :key="idx">
+                        {{ $t(chk.nameKey) }}: <span :class="chk.cssClass">{{ $t(chk.label) }}</span>
+                    </li>
+                </ul>
+            </details>
 
             <!-- Main Content Grid -->
             <div v-if="preflight.location.latitude !== null" class="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -2483,6 +2492,25 @@ export default defineComponent({
             em {
                 font-size: 11px;
             }
+        }
+    }
+
+    .launch-check-details {
+        font-size: 12px;
+        text-align: center;
+        padding-bottom: 6px;
+
+        summary {
+            cursor: pointer;
+            color: var(--surface-600);
+        }
+
+        ul {
+            display: inline-flex;
+            flex-direction: column;
+            gap: 2px;
+            margin-top: 4px;
+            text-align: start;
         }
     }
 
