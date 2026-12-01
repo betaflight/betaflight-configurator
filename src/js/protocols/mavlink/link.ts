@@ -118,7 +118,8 @@ export class MavlinkLink extends EventTarget {
         }
 
         // Transports differ in what connect() resolves (a WebSocket resolves before it opens), but every
-        // one dispatches "connect" with the detail false on failure.
+        // one dispatches "connect" with the detail false on failure. One deadline bounds both, so an adapter
+        // call that never settles can't hold the link in "connecting".
         const opened = new Promise<boolean>((resolve) => {
             const timer = setTimeout(() => finish(false), CONNECT_TIMEOUT_MS);
             const onConnect = (event: Event) => finish((event as CustomEvent<unknown>).detail !== false);
@@ -129,16 +130,20 @@ export class MavlinkLink extends EventTarget {
             }
             transport.addEventListener("connect", onConnect);
         });
-        try {
-            if ((await transport.connect(path, options)) === false) {
+        const adapter = (async () => {
+            try {
+                return await transport.connect(path, options);
+            } catch (error) {
+                console.error(`${logHead} Failed to open ${path}:`, error);
                 return false;
             }
-        } catch (error) {
-            console.error(`${logHead} Failed to open ${path}:`, error);
-            return false;
-        }
-        if (!(await opened)) {
-            await Promise.resolve(transport.disconnect()).catch(() => undefined);
+        })();
+        const ok = await Promise.race([adapter.then((result) => (result === false ? false : opened)), opened]);
+        if (!ok) {
+            const close = () => Promise.resolve(transport.disconnect()).catch(() => undefined);
+            await close();
+            // An adapter that settles after the deadline may still open the port; close it then too.
+            void adapter.then((result) => result !== false && close());
             return false;
         }
 
