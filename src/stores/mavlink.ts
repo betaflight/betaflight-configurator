@@ -198,13 +198,16 @@ export const useMavlinkStore = defineStore("mavlink", () => {
      * @param target - a serial port path, tcp://host:port, or ws(s)://host:port
      */
     async function connect(target: string, options?: SerialConnectOptions): Promise<boolean> {
-        await disconnect();
+        // Taken first: a disconnect, or a newer connect, from here on supersedes this attempt.
         const attempt = ++attemptId;
-        const next = markRaw(new MavlinkLink(linkOptions));
+        await closeLink();
+        if (attempt !== attemptId) {
+            return false;
+        }
         status.value = "connecting";
         path.value = target;
+        const next = markRaw(new MavlinkLink(linkOptions));
         const opened = await next.connect(target, options);
-        // A disconnect, or a newer connect, during the open supersedes this attempt.
         if (attempt !== attemptId) {
             if (opened) {
                 await next.disconnect();
@@ -226,12 +229,17 @@ export const useMavlinkStore = defineStore("mavlink", () => {
 
     async function disconnect(): Promise<void> {
         attemptId++;
+        if (!link && status.value === "connecting") {
+            status.value = "disconnected";
+            path.value = null;
+        }
+        await closeLink();
+    }
+
+    /** Closes the open link, if any. Leaves pending attempts to their callers. */
+    async function closeLink(): Promise<void> {
         const current = link;
         if (!current) {
-            if (status.value === "connecting") {
-                status.value = "disconnected";
-                path.value = null;
-            }
             return;
         }
         current.removeEventListener("message", onMessage);

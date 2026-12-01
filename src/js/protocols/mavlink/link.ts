@@ -33,7 +33,7 @@ import { createMavlinkTransport, mavlinkTransportKind } from "./transport";
 
 const logHead = "[MAVLINK]";
 
-/** Outlasts the 15 s TCP handshake budget of the native backends. */
+/** Outlasts the 15 s TCP handshake budget of the native backends (tcp.rs, BetaflightTcpPlugin.java). */
 const CONNECT_TIMEOUT_MS = 20_000;
 
 export interface MavlinkLinkOptions {
