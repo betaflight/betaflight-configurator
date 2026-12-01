@@ -14,6 +14,32 @@
                             : $t("mavlinkGuidedPickTarget")
                     }}
                 </p>
+                <SettingRow :label="$t('mavlinkGuidedLatitude')">
+                    <UInputNumber
+                        v-model="targetLat"
+                        :min="-90"
+                        :max="90"
+                        :step="0.000001"
+                        :format-options="COORDINATE_FORMAT"
+                        size="xs"
+                        class="w-36"
+                        :aria-label="$t('mavlinkGuidedLatitude')"
+                        data-testid="mavlink-guided-lat"
+                    />
+                </SettingRow>
+                <SettingRow :label="$t('mavlinkGuidedLongitude')">
+                    <UInputNumber
+                        v-model="targetLon"
+                        :min="-180"
+                        :max="180"
+                        :step="0.000001"
+                        :format-options="COORDINATE_FORMAT"
+                        size="xs"
+                        class="w-36"
+                        :aria-label="$t('mavlinkGuidedLongitude')"
+                        data-testid="mavlink-guided-lon"
+                    />
+                </SettingRow>
                 <SettingRow :label="$t('mavlinkGuidedAltitude')" :help="$t('mavlinkGuidedAltitudeHelp')">
                     <UInputNumber
                         v-model="altitude"
@@ -144,7 +170,14 @@ const altitude = ref<number | null>(10);
 /** m/s; null uses the vehicle's default. */
 const speed = ref<number | null>(null);
 const radius = ref<number | null>(10);
-const target = ref<{ lat: number; lon: number } | null>(null);
+/** The target, picked on the map or typed in (degrees). */
+const targetLat = ref<number | null>(null);
+const targetLon = ref<number | null>(null);
+const target = computed(() =>
+    targetLat.value === null || targetLon.value === null ? null : { lat: targetLat.value, lon: targetLon.value },
+);
+/** Enough decimals for a position to about a centimetre. */
+const COORDINATE_FORMAT = { maximumFractionDigits: 7, useGrouping: false };
 // A confirmation belongs to the vehicle it was asked about; another vehicle taking over withdraws it.
 const { confirming, ask, cancel, take } = useMavlinkConfirmation<Action>();
 
@@ -212,7 +245,8 @@ function setupLayers(map: LocatedMapInstance): void {
     map.map.addLayer(new LayerVector({ source: markers }));
     map.map.on("click", (event: MapBrowserEvent) => {
         const [lon, lat] = toLonLat(event.coordinate);
-        target.value = { lat, lon };
+        targetLat.value = lat;
+        targetLon.value = lon;
     });
     updateVehicle();
     updateHome();

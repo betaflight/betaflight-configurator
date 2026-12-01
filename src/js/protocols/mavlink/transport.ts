@@ -28,8 +28,10 @@ import TauriTcp from "../TauriTcp";
 import WebSerial from "../WebSerial";
 import Websocket from "../WebSocket";
 
-/** The native connection id the MAVLink link uses, next to MSP's "main". */
+/** Prefix of the native connection ids MAVLink transports use, next to MSP's "main". */
 export const MAVLINK_LINK_ID = "mavlink";
+
+let linksCreated = 0;
 
 const WEBSOCKET_URL = /^wss?:\/\//i;
 const TCP_URL = /^tcp:\/\//i;
@@ -57,8 +59,11 @@ export function createMavlinkTransport(path: string): SerialProtocol {
     if (kind === "websocket") {
         return new Websocket();
     }
+    // Each transport gets a native link of its own: the backends close a link by name, so an attempt that
+    // is given up on and closed late must not reach the socket of the attempt that replaced it. The
+    // backends keep a small entry per name for the session.
     // The MSP transport already watches for devices; a second watcher would only duplicate it.
-    const options = { link: MAVLINK_LINK_ID, monitorDevices: false };
+    const options = { link: `${MAVLINK_LINK_ID}-${++linksCreated}`, monitorDevices: false };
     if (kind === "tcp") {
         if (isAndroid()) {
             return new CapacitorTcp(options);
@@ -72,5 +77,6 @@ export function createMavlinkTransport(path: string): SerialProtocol {
         return new CapacitorSerial(options);
     }
     // Web Serial and the Tauri serial plugin open ports by path, and each instance keeps its own port.
-    return isTauri() ? new TauriSerial() : new WebSerial();
+    const serialOptions = { monitorDevices: false };
+    return isTauri() ? new TauriSerial(serialOptions) : new WebSerial(serialOptions);
 }

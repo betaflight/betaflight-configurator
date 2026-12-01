@@ -66,8 +66,11 @@ export class MavlinkCommandClient {
     private readonly attempts: number;
     private readonly progressTimeoutMs: number;
     private readonly waiters = new Set<(frame: AnyMavlinkFrame) => void>();
-    /** Acknowledgements name only the command, so two of the same command must not overlap. */
-    private readonly pending = new Map<number, Promise<CommandResult>>();
+    /**
+     * Acknowledgements name only the command, so calls for one command run one after the other: each
+     * waits for the last one queued, quiet period included.
+     */
+    private readonly queues = new Map<number, Promise<CommandResult>>();
     /**
      * After a command was resent, an acknowledgement of a resend can still arrive once the call is over;
      * the next call for that command waits this long so it can't take that acknowledgement for its own.
@@ -151,11 +154,26 @@ export class MavlinkCommandClient {
         );
     }
 
-    private async queue(command: number, sendOnce: (confirmation: number) => Promise<boolean>): Promise<CommandResult> {
-        // Wait for an earlier send of the same command; its ack would otherwise answer this one.
-        while (this.pending.has(command)) {
-            await this.pending.get(command);
-        }
+    private queue(command: number, sendFrame: (confirmation: number) => Promise<boolean>): Promise<CommandResult> {
+        const previous = this.queues.get(command);
+        // With nothing queued, the command goes out now, before any acknowledgement can arrive.
+        const call = previous
+            ? previous.then(() => this.sendAfterQuiet(command, sendFrame))
+            : this.sendAfterQuiet(command, sendFrame);
+        this.queues.set(command, call);
+        const forget = () => {
+            if (this.queues.get(command) === call) {
+                this.queues.delete(command);
+            }
+        };
+        void call.then(forget, forget);
+        return call;
+    }
+
+    private async sendAfterQuiet(
+        command: number,
+        sendFrame: (confirmation: number) => Promise<boolean>,
+    ): Promise<CommandResult> {
         const quiet = (this.quietUntil.get(command) ?? 0) - Date.now();
         if (quiet > 0) {
             await new Promise((resolve) => setTimeout(resolve, quiet));
@@ -163,13 +181,7 @@ export class MavlinkCommandClient {
         if (this.disposed) {
             return { result: null, resultParam2: 0 };
         }
-        const run = this.run(command, sendOnce);
-        this.pending.set(command, run);
-        try {
-            return await run;
-        } finally {
-            this.pending.delete(command);
-        }
+        return this.run(command, sendFrame);
     }
 
     /** Ends pending commands as unanswered and sends nothing more, queued commands included. */

@@ -1,3 +1,24 @@
+/*
+ * This file is part of Betaflight.
+ *
+ * Betaflight is free software. You can redistribute this software
+ * and/or modify this software under the terms of the GNU General
+ * Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * Betaflight is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public
+ * License along with this software.
+ *
+ * If not, see <http://www.gnu.org/licenses/>.
+ */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
@@ -211,6 +232,51 @@ describe("useMavlinkStore", () => {
         expect(await older).toBe(false);
         expect(first.disconnect).toHaveBeenCalled();
         expect(store.path).toBe("tcp://127.0.0.1:5763");
+        expect(store.status).toBe("connected");
+    });
+
+    /** Holds the open link's close until the returned function runs. */
+    function holdClose(open: FakeTransport): () => void {
+        let release!: () => void;
+        open.disconnect.mockImplementationOnce(
+            () => new Promise<boolean>((resolve) => (release = () => resolve(true))),
+        );
+        return () => release();
+    }
+
+    it("keeps a disconnect made while a connect waits for the old link to close", async () => {
+        const release = holdClose(transport);
+        const created = vi.fn(() => new FakeTransport() as unknown as SerialProtocol);
+        store.setLinkOptions({ heartbeatIntervalMs: 0, createTransport: created });
+        const pending = store.connect("tcp://127.0.0.1:5763");
+        await vi.advanceTimersByTimeAsync(0);
+
+        await store.disconnect();
+        release();
+        expect(await pending).toBe(false);
+        expect(created).not.toHaveBeenCalled();
+        expect(store.status).toBe("disconnected");
+        expect(store.getLink()).toBeNull();
+    });
+
+    it("lets a newer connect win over one still waiting for the old link to close", async () => {
+        const release = holdClose(transport);
+        const older = new FakeTransport();
+        const newer = new FakeTransport();
+        const transports = [newer, older];
+        store.setLinkOptions({
+            heartbeatIntervalMs: 0,
+            createTransport: () => transports.shift() as unknown as SerialProtocol,
+        });
+        const waiting = store.connect("tcp://127.0.0.1:5763");
+        await vi.advanceTimersByTimeAsync(0);
+        expect(await store.connect("tcp://127.0.0.1:5764")).toBe(true);
+
+        release();
+        expect(await waiting).toBe(false);
+        expect(transports).toEqual([older]);
+        expect(newer.disconnect).not.toHaveBeenCalled();
+        expect(store.path).toBe("tcp://127.0.0.1:5764");
         expect(store.status).toBe("connected");
     });
 

@@ -9823,7 +9823,13 @@
         "message": "Click the map to pick a target, then send the vehicle there. Altitudes are above the home point, so the flight controller needs a home fix. It refuses what its arming and navigation checks don't allow."
     },
     "mavlinkGuidedPickTarget": {
-        "message": "Click the map to pick a target."
+        "message": "Click the map, or enter a latitude and longitude, to pick a target."
+    },
+    "mavlinkGuidedLatitude": {
+        "message": "Target latitude (°)"
+    },
+    "mavlinkGuidedLongitude": {
+        "message": "Target longitude (°)"
     },
     "mavlinkGuidedTarget": {
         "message": "Target: {{lat}}, {{lon}}"
