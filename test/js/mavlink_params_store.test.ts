@@ -222,6 +222,16 @@ describe("useMavlinkParamsStore", () => {
             expect(vehicle.saved).toBe(0);
         });
 
+        it("clears the list when another aircraft returns on the same ids", async () => {
+            await store.load();
+            expect(store.loadedFrom).toBe("mavlink");
+            await vi.advanceTimersByTimeAsync(3000);
+            transport.receive(vehicleHeartbeat({ seq: 1 }));
+            await vi.advanceTimersByTimeAsync(0);
+            expect(store.loadedFrom).toBeNull();
+            expect(store.params).toEqual([]);
+        });
+
         it("drops a load that finishes after its vehicle has gone", async () => {
             vehicle.ignore.PARAM_REQUEST_LIST = 1;
             const pending = store.load();

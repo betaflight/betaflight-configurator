@@ -163,7 +163,7 @@ export class FakeVehicle {
     }
 
     reply<N extends MavlinkMessageName>(name: N, input: MavlinkMessageInput<N>): void {
-        this.deliver(encodeFrame(name, input, { sysid: 1, compid: 1, seq: this.seq++ }));
+        this.deliver(encodeFrame(name, input, { sysid: 1, compid: 1, seq: this.seq++ & 0xff }));
     }
 
     private sendValue(index: number): void {
