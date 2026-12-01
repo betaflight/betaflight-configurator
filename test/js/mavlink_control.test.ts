@@ -1,3 +1,24 @@
+/*
+ * This file is part of Betaflight.
+ *
+ * Betaflight is free software. You can redistribute this software
+ * and/or modify this software under the terms of the GNU General
+ * Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * Betaflight is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public
+ * License along with this software.
+ *
+ * If not, see <http://www.gnu.org/licenses/>.
+ */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
@@ -129,6 +150,26 @@ describe("MavlinkCommandClient", () => {
         vehicle.ack(MAV_CMD.DO_SET_MODE, MAV_RESULT.ACCEPTED);
         await vi.advanceTimersByTimeAsync(1000);
         expect((await second).result).toBe(MAV_RESULT.DENIED);
+    });
+
+    it("sends calls queued behind a resent one one at a time", async () => {
+        vehicle.commandResults.set(MAV_CMD.DO_SET_MODE, MAV_RESULT.ACCEPTED);
+        vehicle.ignore.COMMAND_LONG = 1;
+        const first = client.send(MAV_CMD.DO_SET_MODE, [1, 3]);
+        const second = client.send(MAV_CMD.DO_SET_MODE, [1, 4]);
+        const third = client.send(MAV_CMD.DO_SET_MODE, [1, 5]);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect((await first).result).toBe(MAV_RESULT.ACCEPTED);
+
+        // After the quiet period only the second goes out; its first send is lost too.
+        vehicle.ignore.COMMAND_LONG = 1;
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(commandsOf(vehicle).map((c) => c.param2)).toEqual([3, 3, 4]);
+
+        await vi.advanceTimersByTimeAsync(3000);
+        expect((await second).result).toBe(MAV_RESULT.ACCEPTED);
+        expect((await third).result).toBe(MAV_RESULT.ACCEPTED);
+        expect(commandsOf(vehicle).map((c) => c.param2)).toEqual([3, 3, 4, 4, 5]);
     });
 
     it("ignores an acknowledgement addressed to another ground station", async () => {

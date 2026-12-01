@@ -78,6 +78,8 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
     let loadToken = 0;
     /** The backend of the load in flight, whose session ends with that backend's connection too. */
     let loadingFrom: MavlinkParamsBackend | null = null;
+    /** Writes not yet answered. A load waits for them, so it never reads a value a write is about to change. */
+    const writing = new Set<Promise<unknown>>();
 
     const backend = computed<MavlinkParamsBackend | null>(() => {
         if (mavlink.supportsParams && mavlink.vehicleAlive) {
@@ -189,6 +191,7 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
         loadingFrom = source;
         loading.value = true;
         try {
+            await Promise.allSettled([...writing]);
             let result: { params: MavlinkParamEntry[]; complete: boolean } = { params: [], complete: true };
             if (source === "mavlink") {
                 result = await loadFromMavlink();
@@ -197,6 +200,13 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
             }
             if (token !== loadToken || started !== session) {
                 return;
+            }
+            // A value that changed after it was read (another ground station, the firmware) is in the
+            // client's cache, which every PARAM_VALUE updates.
+            if (source === "mavlink" && client) {
+                for (const item of result.params) {
+                    item.value = client.params.get(item.id)?.value ?? item.value;
+                }
             }
             // Reloading the same session reads live values, which are still unsaved if they were.
             if (loadedFrom.value !== source) {
@@ -213,8 +223,20 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
         }
     }
 
-    /** Sets a value live. It is lost on reboot until save(). */
-    async function set(id: string, value: number): Promise<ParamWriteResult> {
+    /** Sets a value live. It is lost on reboot until save(). Refused while a load runs. */
+    function set(id: string, value: number): Promise<ParamWriteResult> {
+        // A write during a load could be overwritten by the list the load publishes.
+        if (loading.value) {
+            return Promise.resolve({ ok: false, reason: "unavailable" });
+        }
+        const write = writeValue(id, value);
+        writing.add(write);
+        const done = () => writing.delete(write);
+        write.then(done, done);
+        return write;
+    }
+
+    async function writeValue(id: string, value: number): Promise<ParamWriteResult> {
         const target = params.value.find((p) => p.id === id);
         if (!target || loadedFrom.value !== backend.value) {
             return { ok: false, reason: "unavailable" };
@@ -225,7 +247,16 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
             if (!client) {
                 return { ok: false, reason: "unavailable" };
             }
-            const result = await client.set(id, value);
+            let result: Awaited<ReturnType<MavlinkParamClient["set"]>>;
+            try {
+                result = await client.set(id, value);
+            } catch (error) {
+                // A value the parameter's type can't hold.
+                if (error instanceof RangeError) {
+                    return { ok: false, reason: "rejected" };
+                }
+                throw error;
+            }
             if ("param" in result && result.param) {
                 target.value = result.param.value;
             }
