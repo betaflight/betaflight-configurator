@@ -55,6 +55,14 @@ export type ParamWriteResult =
 const CLI_NAME_BY_ID: Record<string, string> = MAVLINK_PARAM_CLI_NAMES;
 
 /** The MAVLink settings as one list, whichever backend serves them. */
+/**
+ * Runs a task on each item in turn. CLI settings are read one at a time: MSP matches a reply to its request
+ * by code, and every setting read uses the same one.
+ */
+function oneAtATime<T>(items: readonly T[], task: (item: T) => Promise<void>): Promise<void> {
+    return items.reduce<Promise<void>>((previous, item) => previous.then(() => task(item)), Promise.resolve());
+}
+
 export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
     const mavlink = useMavlinkStore();
     const connection = useConnectionStore();
@@ -156,15 +164,15 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
      * Fills in value names and limits from the CLI over MSP. MAVLink carries neither, so without an MSP
      * connection a lookup setting shows as its index.
      */
-    async function describeFromCli(entries: MavlinkParamEntry[]): Promise<void> {
-        for (const item of entries) {
+    function describeFromCli(entries: MavlinkParamEntry[]): Promise<void> {
+        return oneAtATime(entries, async (item) => {
             const info = item.cliName ? await getSettingInfo(item.cliName) : null;
             if (info) {
                 item.options = info.values;
                 item.min = info.min;
                 item.max = info.max;
             }
-        }
+        });
     }
 
     /** One setting read over the CLI, or null when this build lacks it or its value is unusable. */
@@ -185,17 +193,12 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
 
     async function loadFromCli(): Promise<{ params: MavlinkParamEntry[]; complete: boolean }> {
         const loaded: MavlinkParamEntry[] = [];
-        // One setting at a time: MSP matches a reply to its request by code, and every read uses the same one.
-        await Object.entries(MAVLINK_PARAM_CLI_NAMES).reduce(
-            (previous, [id, cliName]) =>
-                previous.then(async () => {
-                    const read = await readCliEntry(id, cliName);
-                    if (read) {
-                        loaded.push(read);
-                    }
-                }),
-            Promise.resolve(),
-        );
+        await oneAtATime(Object.entries(MAVLINK_PARAM_CLI_NAMES), async ([id, cliName]) => {
+            const read = await readCliEntry(id, cliName);
+            if (read) {
+                loaded.push(read);
+            }
+        });
         return { params: loaded, complete: true };
     }
 
