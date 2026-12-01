@@ -460,6 +460,22 @@ describe("MavlinkGuidedPanel", () => {
         expect(speed).toBeNull();
     });
 
+    it("withdraws a guided confirmation when another vehicle takes over the link", async () => {
+        vi.useFakeTimers();
+        const land = vi.fn().mockResolvedValue({ result: MAV_RESULT.ACCEPTED, resultParam2: 0 });
+        control.land = land;
+        const wrapper = shallowMount(MavlinkGuidedPanel, mountOptions);
+        await click(wrapper, "mavlink-land");
+        expect(wrapper.find('[data-testid="mavlink-guided-confirm"]').exists()).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(3000);
+        transport.receive(vehicleHeartbeat({ sysid: 2 }));
+        await flushPromises();
+        expect(wrapper.find('[data-testid="mavlink-guided-confirm"]').exists()).toBe(false);
+        expect(land).not.toHaveBeenCalled();
+        vi.useRealTimers();
+    });
+
     it("explains a takeoff refused on a build without remote arming", async () => {
         control.takeoff = vi.fn().mockResolvedValue({ result: MAV_RESULT.UNSUPPORTED, resultParam2: 0 });
         const wrapper = shallowMount(MavlinkGuidedPanel, mountOptions);
