@@ -83,10 +83,11 @@ export function vehicleFrame<N extends MavlinkMessageName>(
 export function vehicleHeartbeat(
     header: { sysid?: number; compid?: number; seq?: number } = {},
     autopilot: number = MAV_AUTOPILOT.BETAFLIGHT,
+    baseMode = 0x51,
 ): Uint8Array {
     return vehicleFrame(
         "HEARTBEAT",
-        { type: MAV_TYPE.QUADROTOR, autopilot, base_mode: 0x51, custom_mode: 7, system_status: MAV_STATE.STANDBY },
+        { type: MAV_TYPE.QUADROTOR, autopilot, base_mode: baseMode, custom_mode: 7, system_status: MAV_STATE.STANDBY },
         header,
     );
 }

@@ -22,6 +22,8 @@ vi.mock("../../src/js/device_handler", () => ({ default: { devicePicker: { selec
 import type { SerialProtocol } from "../../src/js/serial";
 import { encodeFrame } from "../../src/js/protocols/mavlink/codec";
 import {
+    MAV_AUTOPILOT,
+    MAV_MODE_FLAG,
     MAV_PARAM_ERROR,
     MAV_PARAM_TYPE,
     MAV_PROTOCOL_CAPABILITY,
@@ -31,6 +33,7 @@ import { encodeParamValue } from "../../src/js/protocols/mavlink/params";
 import { useConnectionStore } from "../../src/stores/connection";
 import { useMavlinkStore } from "../../src/stores/mavlink";
 import { useMavlinkParamsStore } from "../../src/stores/mavlinkParams";
+import { useMavlinkGcsFailsafe } from "../../src/composables/useMavlinkGcsFailsafe";
 import { FakeTransport, FakeVehicle, vehicleFrame, vehicleHeartbeat } from "./mavlinkFakes";
 
 const VEHICLE_PARAMS = [
@@ -162,6 +165,38 @@ describe("useMavlinkParamsStore", () => {
                 ),
             );
             expect(store.params.find((p) => p.id === "SR_EXT_STAT")?.value).toBe(7);
+        });
+
+        it("takes value names and limits from the CLI when MSP is connected too", async () => {
+            useConnectionStore().connectionValid = true;
+            msp.settings.set("ap_max_velocity", { text: "500", values: null, min: 1, max: 3000 });
+            await store.load();
+            expect(store.loadedFrom).toBe("mavlink");
+            expect(store.params[0]).toMatchObject({ id: "AP_MAX_VEL", value: 500, min: 1, max: 3000, options: null });
+            expect(store.params[1]).toMatchObject({ id: "AP_LAND_RATE", min: null, max: null });
+        });
+
+        it("reports the GCS failsafe as on, off or unknown, and asks before disconnecting armed", async () => {
+            const failsafe = useMavlinkGcsFailsafe();
+            expect(failsafe.failsafeState.value).toBe("unknown");
+
+            // Armed, failsafe state not yet known: confirm.
+            transport.receive(vehicleHeartbeat({ seq: 2 }, MAV_AUTOPILOT.BETAFLIGHT, MAV_MODE_FLAG.SAFETY_ARMED));
+            expect(failsafe.vehicleArmed.value).toBe(true);
+            expect(failsafe.disconnectNeedsConfirm.value).toBe(true);
+
+            // This build has no GCS_FS_ACTION: off.
+            await store.load();
+            expect(failsafe.failsafeState.value).toBe("off");
+            expect(failsafe.disconnectNeedsConfirm.value).toBe(false);
+
+            vehicle.params.push({ id: "GCS_FS_ACTION", type: MAV_PARAM_TYPE.UINT8, value: 1, min: 0, max: 2 });
+            await store.load();
+            expect(failsafe.failsafeState.value).toBe("on");
+            expect(failsafe.disconnectNeedsConfirm.value).toBe(true);
+
+            transport.receive(vehicleHeartbeat({ seq: 3 }));
+            expect(failsafe.disconnectNeedsConfirm.value).toBe(false);
         });
 
         it("refuses writes once the backend has changed under the loaded list", async () => {

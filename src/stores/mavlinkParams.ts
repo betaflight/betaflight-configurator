@@ -116,6 +116,24 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
         const result = await client.fetchAll();
         params.value = result.params.map((p) => entry(p.id, p.value, p.type));
         complete.value = result.complete;
+        if (connection.connectionValid) {
+            await describeFromCli(params.value);
+        }
+    }
+
+    /**
+     * Fills in value names and limits from the CLI over MSP. MAVLink carries neither, so without an MSP
+     * connection a lookup setting shows as its index.
+     */
+    async function describeFromCli(entries: MavlinkParamEntry[]): Promise<void> {
+        for (const item of entries) {
+            const info = item.cliName ? await getSettingInfo(item.cliName) : null;
+            if (info) {
+                item.options = info.values;
+                item.min = info.min;
+                item.max = info.max;
+            }
+        }
     }
 
     async function loadFromCli(): Promise<void> {

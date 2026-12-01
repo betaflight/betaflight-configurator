@@ -1,0 +1,120 @@
+<template>
+    <UiBox :title="$t('mavlinkLinkTitle')" :help="$t('mavlinkLinkHelp')">
+        <SettingRow :label="$t('mavlinkTarget')" :help="$t('mavlinkTargetHelp')">
+            <div class="flex gap-2 items-center">
+                <UInput
+                    v-model="target"
+                    :placeholder="$t('mavlinkTargetPlaceholder')"
+                    :disabled="connected || connecting"
+                    size="xs"
+                    class="min-w-56"
+                    list="mavlink-ports"
+                    data-testid="mavlink-target"
+                />
+                <datalist id="mavlink-ports">
+                    <option v-for="port in ports" :key="port.path" :value="port.path">{{ port.displayName }}</option>
+                </datalist>
+                <UButton
+                    size="xs"
+                    variant="soft"
+                    icon="i-lucide-plus"
+                    :disabled="connected || connecting"
+                    :title="$t('mavlinkAddPort')"
+                    :aria-label="$t('mavlinkAddPort')"
+                    @click="requestPort"
+                />
+            </div>
+        </SettingRow>
+
+        <SettingRow v-if="isSerialTarget" :label="$t('mavlinkBaudRate')">
+            <USelect
+                v-model="baudRate"
+                :items="baudItems"
+                :disabled="connected || connecting"
+                size="xs"
+                class="min-w-32"
+            />
+        </SettingRow>
+
+        <p v-if="!targetSupported && target.trim() !== ''" class="text-sm text-warning">
+            {{ $t("mavlinkTcpUnsupported") }}
+        </p>
+        <p v-if="error" class="text-sm text-error" role="alert">{{ $t("mavlinkConnectFailed", { target: error }) }}</p>
+        <p v-if="connected && failsafeState === 'on'" class="text-sm text-warning" role="note">
+            {{ $t("mavlinkGcsFailsafeWarning") }}
+        </p>
+
+        <div class="flex justify-end">
+            <UButton
+                v-if="!connected"
+                :loading="connecting"
+                :disabled="!targetSupported"
+                data-testid="mavlink-connect"
+                @click="connect"
+            >
+                {{ connecting ? $t("mavlinkConnecting") : $t("mavlinkConnect") }}
+            </UButton>
+            <UButton v-else color="neutral" variant="soft" data-testid="mavlink-disconnect" @click="requestDisconnect">
+                {{ $t("mavlinkDisconnect") }}
+            </UButton>
+        </div>
+
+        <Dialog v-model="confirmOpen" :title="$t('mavlinkDisconnectArmedTitle')">
+            <p>{{ $t("mavlinkDisconnectArmedBody") }}</p>
+            <template #footer>
+                <div class="flex gap-2 justify-end">
+                    <UButton variant="soft" color="neutral" @click="confirmOpen = false">{{ $t("cancel") }}</UButton>
+                    <UButton color="error" data-testid="mavlink-disconnect-confirm" @click="confirmDisconnect">
+                        {{ $t("mavlinkDisconnect") }}
+                    </UButton>
+                </div>
+            </template>
+        </Dialog>
+    </UiBox>
+</template>
+
+<script setup lang="ts">
+import { onMounted, ref } from "vue";
+import UiBox from "@/components/elements/UiBox.vue";
+import SettingRow from "@/components/elements/SettingRow.vue";
+import Dialog from "@/components/elements/Dialog.vue";
+import { MAVLINK_BAUD_RATES, useMavlinkConnection } from "@/composables/useMavlinkConnection";
+import { useMavlinkGcsFailsafe } from "@/composables/useMavlinkGcsFailsafe";
+
+const {
+    target,
+    baudRate,
+    ports,
+    error,
+    isSerialTarget,
+    targetSupported,
+    connected,
+    connecting,
+    refreshPorts,
+    requestPort,
+    connect,
+    disconnect,
+} = useMavlinkConnection();
+const { failsafeState, disconnectNeedsConfirm } = useMavlinkGcsFailsafe();
+
+const baudItems = MAVLINK_BAUD_RATES.map((rate) => ({ label: String(rate), value: rate }));
+const confirmOpen = ref(false);
+
+function requestDisconnect(): void {
+    // Closing the link in flight is what the GCS-loss failsafe acts on, so ask first.
+    if (disconnectNeedsConfirm.value) {
+        confirmOpen.value = true;
+    } else {
+        void disconnect();
+    }
+}
+
+function confirmDisconnect(): void {
+    confirmOpen.value = false;
+    void disconnect();
+}
+
+onMounted(() => {
+    void refreshPorts();
+});
+</script>

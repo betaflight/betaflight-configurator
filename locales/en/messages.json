@@ -9497,5 +9497,275 @@
     },
     "speedCurvesCurveMaxHelp": {
         "message": "The hyperbolic curves max value limit, *0.01"
+    },
+    "tabMavlink": {
+        "message": "MAVLink"
+    },
+    "mavlinkIntro": {
+        "message": "A MAVLink connection of its own, next to the MSP connection: check telemetry from a MAVLink port or radio, and change the MAVLink and ground station settings."
+    },
+    "mavlinkLinkTitle": {
+        "message": "Link"
+    },
+    "mavlinkLinkHelp": {
+        "message": "Connect to a port that runs MAVLink telemetry (set one in the Ports tab), a telemetry radio, or SITL's UART2. The MSP connection stays as it is."
+    },
+    "mavlinkTarget": {
+        "message": "Port or address"
+    },
+    "mavlinkTargetHelp": {
+        "message": "A serial port, tcp://host:port (desktop and Android app only), or ws://host:port."
+    },
+    "mavlinkTargetPlaceholder": {
+        "message": "tcp://127.0.0.1:5762"
+    },
+    "mavlinkAddPort": {
+        "message": "Add a serial port"
+    },
+    "mavlinkBaudRate": {
+        "message": "Baud rate"
+    },
+    "mavlinkConnect": {
+        "message": "Connect"
+    },
+    "mavlinkConnecting": {
+        "message": "Connecting…"
+    },
+    "mavlinkDisconnect": {
+        "message": "Disconnect"
+    },
+    "mavlinkTcpUnsupported": {
+        "message": "A browser can't open a raw TCP connection. Use a ws:// bridge, or the desktop or Android app."
+    },
+    "mavlinkConnectFailed": {
+        "message": "Could not open {{target}}."
+    },
+    "mavlinkGcsFailsafeWarning": {
+        "message": "GCS-loss failsafe is on. If this link drops or you disconnect while flying, the flight controller runs its GCS-loss action."
+    },
+    "mavlinkDisconnectArmedTitle": {
+        "message": "Disconnect while armed?"
+    },
+    "mavlinkDisconnectArmedBody": {
+        "message": "The flight controller is armed and treats this link as its ground station. Disconnecting can start its GCS-loss failsafe."
+    },
+    "mavlinkStatusTitle": {
+        "message": "Vehicle"
+    },
+    "mavlinkNotConnected": {
+        "message": "Not connected."
+    },
+    "mavlinkNoVehicle": {
+        "message": "Connected. Waiting for a heartbeat from a flight controller…"
+    },
+    "mavlinkVehicleLost": {
+        "message": "No heartbeat for more than 3 seconds."
+    },
+    "mavlinkAutopilot": {
+        "message": "Autopilot"
+    },
+    "mavlinkAutopilotBetaflight": {
+        "message": "Betaflight"
+    },
+    "mavlinkAutopilotOther": {
+        "message": "Other ({{id}})"
+    },
+    "mavlinkFirmwareVersion": {
+        "message": "Firmware version"
+    },
+    "mavlinkSystemId": {
+        "message": "System / component ID"
+    },
+    "mavlinkSystemStatus": {
+        "message": "State"
+    },
+    "mavlinkArmState": {
+        "message": "Arming"
+    },
+    "mavlinkArmed": {
+        "message": "Armed"
+    },
+    "mavlinkDisarmed": {
+        "message": "Disarmed"
+    },
+    "mavlinkParamsProtocol": {
+        "message": "Parameter protocol"
+    },
+    "mavlinkYes": {
+        "message": "Yes"
+    },
+    "mavlinkNo": {
+        "message": "No"
+    },
+    "mavlinkLinkStats": {
+        "message": "{{frames}} frames, {{crcErrors}} checksum errors, {{bytesReceived}} bytes received"
+    },
+    "mavlinkNoData": {
+        "message": "—"
+    },
+    "mavlinkTelemetryTitle": {
+        "message": "Telemetry"
+    },
+    "mavlinkAttitude": {
+        "message": "Roll / pitch / yaw"
+    },
+    "mavlinkBattery": {
+        "message": "Battery"
+    },
+    "mavlinkBatteryValues": {
+        "message": "{{voltage}} V, {{current}} A, {{remaining}} %"
+    },
+    "mavlinkGps": {
+        "message": "GPS"
+    },
+    "mavlinkGpsFix": {
+        "message": "{{fix}}, {{sats}} satellites"
+    },
+    "mavlinkHud": {
+        "message": "Altitude / speed / heading / throttle"
+    },
+    "mavlinkHudValues": {
+        "message": "{{alt}} m, {{speed}} m/s, {{heading}}°, {{throttle}} %"
+    },
+    "mavlinkRatesTitle": {
+        "message": "Message rates"
+    },
+    "mavlinkRatesHelp": {
+        "message": "How often each message arrives from the flight controller, measured over the last second."
+    },
+    "mavlinkRateHz": {
+        "message": "{{rate}} Hz"
+    },
+    "mavlinkStatusTextTitle": {
+        "message": "Messages from the flight controller"
+    },
+    "mavlinkParamsTitle": {
+        "message": "Settings"
+    },
+    "mavlinkParamsHelp": {
+        "message": "The flight controller's MAVLink and ground station settings. A change applies at once, and is lost on reboot until you save."
+    },
+    "mavlinkParamsViaMavlink": {
+        "message": "over MAVLink"
+    },
+    "mavlinkParamsViaCli": {
+        "message": "over MSP"
+    },
+    "mavlinkParamsUnavailable": {
+        "message": "Connect the MAVLink link to a flight controller that offers the parameter protocol, or connect over MSP, to read the settings."
+    },
+    "mavlinkParamsBackendChanged": {
+        "message": "The connection changed since the settings were read. Reload them."
+    },
+    "mavlinkParamsIncomplete": {
+        "message": "Some settings did not arrive. Reload to try again."
+    },
+    "mavlinkParamsNone": {
+        "message": "This firmware has none of these settings."
+    },
+    "mavlinkParamsLoad": {
+        "message": "Read"
+    },
+    "mavlinkParamsReload": {
+        "message": "Reload"
+    },
+    "mavlinkParamsUnsaved": {
+        "message": "Unsaved changes"
+    },
+    "mavlinkParamsSaved": {
+        "message": "MAVLink settings saved."
+    },
+    "mavlinkParamsSaveFailed": {
+        "message": "The flight controller did not save the MAVLink settings. It refuses while armed."
+    },
+    "mavlinkParamRejected": {
+        "message": "The flight controller refused this value for {{id}}."
+    },
+    "mavlinkParamTimeout": {
+        "message": "No answer for {{id}}."
+    },
+    "mavlinkParamCliName": {
+        "message": "CLI setting: {{name}}"
+    },
+    "mavlinkParamGroupGcs": {
+        "message": "Ground station"
+    },
+    "mavlinkParamGroupAutopilot": {
+        "message": "Autopilot"
+    },
+    "mavlinkParamGroupWaypoint": {
+        "message": "Waypoints"
+    },
+    "mavlinkParamGroupStreamRate": {
+        "message": "Telemetry stream rates (Hz)"
+    },
+    "mavlinkParamGroupOther": {
+        "message": "Other"
+    },
+    "mavlinkParam_GCS_SYSID": {
+        "message": "Ground station system ID (0: the first one seen)"
+    },
+    "mavlinkParam_GCS_FS_TIMEOUT": {
+        "message": "GCS-loss timeout (s)"
+    },
+    "mavlinkParam_GCS_FS_ACTION": {
+        "message": "GCS-loss action"
+    },
+    "mavlinkParam_AP_MAX_VEL": {
+        "message": "Maximum velocity (cm/s)"
+    },
+    "mavlinkParam_AP_MAX_ANGLE": {
+        "message": "Maximum angle (°)"
+    },
+    "mavlinkParam_AP_HOVER_THR": {
+        "message": "Hover throttle"
+    },
+    "mavlinkParam_AP_LAND_ALT": {
+        "message": "Landing altitude (m)"
+    },
+    "mavlinkParam_AP_LAND_RATE": {
+        "message": "Landing descent rate (cm/s)"
+    },
+    "mavlinkParam_AP_MIN_NAV_ALT": {
+        "message": "Minimum navigation altitude (m)"
+    },
+    "mavlinkParam_AP_YAW_MODE": {
+        "message": "Yaw mode"
+    },
+    "mavlinkParam_AP_RX_LOSS": {
+        "message": "Receiver-loss policy"
+    },
+    "mavlinkParam_AP_MAX_DIST": {
+        "message": "Maximum distance from home (m)"
+    },
+    "mavlinkParam_AP_FENCE_ACTION": {
+        "message": "Geofence action"
+    },
+    "mavlinkParam_WP_RADIUS": {
+        "message": "Waypoint arrival radius (cm)"
+    },
+    "mavlinkParam_WP_HOLD_RADIUS": {
+        "message": "Waypoint hold radius (cm)"
+    },
+    "mavlinkParam_WP_ORBIT_RADIUS": {
+        "message": "Hold orbit radius (cm)"
+    },
+    "mavlinkParam_SR_EXT_STAT": {
+        "message": "Extended status"
+    },
+    "mavlinkParam_SR_RC_CHAN": {
+        "message": "RC channels"
+    },
+    "mavlinkParam_SR_POS": {
+        "message": "Position"
+    },
+    "mavlinkParam_SR_EXTRA1": {
+        "message": "Attitude"
+    },
+    "mavlinkParam_SR_EXTRA2": {
+        "message": "HUD"
+    },
+    "mavlinkParam_SR_EXTRA3": {
+        "message": "Battery and system"
     }
 }
