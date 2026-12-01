@@ -26,12 +26,15 @@ import type { PluginListenerHandle } from "@capacitor/core";
  * rejects, the ones that did register are removed again, so a transport that cannot hear
  * all of its events hears none of them, and the first failure is rethrown.
  * @param registrations - the promises `addListener` returned.
+ * @returns the handles, for the transport to remove when it is discarded.
  */
-export async function registerListeners(registrations: Promise<PluginListenerHandle>[]): Promise<void> {
+export async function registerListeners(
+    registrations: Promise<PluginListenerHandle>[],
+): Promise<PluginListenerHandle[]> {
     const results = await Promise.allSettled(registrations);
     const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
     if (!failure) {
-        return;
+        return results.map((result) => (result as PromiseFulfilledResult<PluginListenerHandle>).value);
     }
 
     await Promise.all(
@@ -47,4 +50,21 @@ export async function registerListeners(registrations: Promise<PluginListenerHan
         }),
     );
     throw failure.reason;
+}
+
+/**
+ * Removes the native listeners a transport registered. A registration that failed has none left.
+ * @param listening - what registerListeners returned.
+ */
+export async function removeListeners(listening: Promise<PluginListenerHandle[]>): Promise<void> {
+    const handles = await listening.catch(() => []);
+    await Promise.all(
+        handles.map(async (handle) => {
+            try {
+                await handle.remove();
+            } catch (error) {
+                console.warn("[CAPACITOR] Failed to remove a native listener:", error);
+            }
+        }),
+    );
 }

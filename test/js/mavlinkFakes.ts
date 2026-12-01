@@ -74,6 +74,8 @@ export class FakeTransport extends EventTarget {
         return true;
     });
 
+    dispose = vi.fn(async (): Promise<void> => undefined);
+
     send = vi.fn(async (data: Uint8Array): Promise<{ bytesSent: number }> => {
         this.sent.push(data);
         return { bytesSent: data.length };

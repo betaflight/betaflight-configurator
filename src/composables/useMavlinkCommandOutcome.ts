@@ -19,10 +19,11 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { useTranslation } from "i18next-vue";
 import type { CommandResult } from "../js/protocols/mavlink/commands";
 import { MAV_RESULT } from "../js/protocols/mavlink/definitions";
+import { useMavlinkStore } from "../stores/mavlink";
 
 export interface CommandOutcome {
     ok: boolean;
@@ -32,8 +33,15 @@ export interface CommandOutcome {
 /** Runs vehicle commands one at a time and words the flight controller's answer for the user. */
 export function useMavlinkCommandOutcome() {
     const { t } = useTranslation();
+    const mavlink = useMavlinkStore();
     const busy = ref(false);
     const outcome = ref<CommandOutcome | null>(null);
+
+    // An outcome belongs to the vehicle the command went to; another vehicle taking over clears it.
+    watch(
+        () => mavlink.vehicleId,
+        () => (outcome.value = null),
+    );
 
     function describe(result: CommandResult, unsupportedKey: string): CommandOutcome {
         switch (result.result) {
@@ -56,8 +64,13 @@ export function useMavlinkCommandOutcome() {
     async function run(task: () => Promise<CommandResult>, unsupportedKey = "mavlinkResultUnsupported"): Promise<void> {
         busy.value = true;
         outcome.value = null;
+        const vehicleId = mavlink.vehicleId;
         try {
-            outcome.value = describe(await task(), unsupportedKey);
+            const result = await task();
+            // A command cancelled by a vehicle change says nothing about the vehicle now shown.
+            if (mavlink.vehicleId === vehicleId) {
+                outcome.value = describe(result, unsupportedKey);
+            }
         } finally {
             busy.value = false;
         }
