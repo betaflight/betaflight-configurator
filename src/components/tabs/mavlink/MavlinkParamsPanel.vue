@@ -1,5 +1,5 @@
 <template>
-    <UiBox :title="$t('mavlinkParamsTitle')" :help="$t('mavlinkParamsHelp')">
+    <UiBox type="neutral" :title="$t('mavlinkParamsTitle')" :help="$t('mavlinkParamsHelp')">
         <template #title>
             <UBadge v-if="params.loadedFrom" variant="soft" size="sm" color="neutral">
                 {{ params.loadedFrom === "mavlink" ? $t("mavlinkParamsViaMavlink") : $t("mavlinkParamsViaCli") }}
@@ -7,12 +7,16 @@
         </template>
 
         <p v-if="!params.backend" class="text-sm text-muted">{{ $t("mavlinkParamsUnavailable") }}</p>
-        <p v-else-if="params.loadedFrom && params.loadedFrom !== params.backend" class="text-sm text-warning">
-            {{ $t("mavlinkParamsBackendChanged") }}
-        </p>
-        <p v-if="params.loadedFrom === 'mavlink' && !params.complete" class="text-sm text-warning" role="alert">
-            {{ $t("mavlinkParamsIncomplete") }}
-        </p>
+        <UiBox v-else-if="params.loadedFrom && params.loadedFrom !== params.backend" highlight>
+            <p class="text-sm">
+                {{ $t("mavlinkParamsBackendChanged") }}
+            </p>
+        </UiBox>
+        <UiBox v-if="params.loadedFrom === 'mavlink' && !params.complete" role="alert" highlight>
+            <p class="text-sm">
+                {{ $t("mavlinkParamsIncomplete") }}
+            </p>
+        </UiBox>
         <p v-if="params.loadedFrom && params.params.length === 0" class="text-sm text-muted">
             {{ $t("mavlinkParamsNone") }}
         </p>
@@ -56,7 +60,7 @@
         </div>
 
         <div class="flex gap-2 justify-end items-center">
-            <span v-if="params.unsaved" class="text-sm text-warning">{{ $t("mavlinkParamsUnsaved") }}</span>
+            <span v-if="params.unsaved" class="text-sm text-muted">{{ $t("mavlinkParamsUnsaved") }}</span>
             <UButton
                 variant="soft"
                 :disabled="!params.backend"
