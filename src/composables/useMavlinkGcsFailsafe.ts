@@ -37,13 +37,20 @@ export function useMavlinkGcsFailsafe() {
     const mavlink = useMavlinkStore();
     const params = useMavlinkParamsStore();
 
-    /** "unknown" until the settings are loaded; "off" when this build has no GCS failsafe at all. */
+    /**
+     * Decided only by the MAVLink vehicle's own settings, read over this link: CLI settings come from the
+     * MSP board, which need not be this aircraft. "off" also when a complete list has no GCS failsafe,
+     * which this build then lacks; a list with gaps can't tell.
+     */
     const failsafeState = computed<GcsFailsafeState>(() => {
-        if (params.loadedFrom === null) {
+        if (params.loadedFrom !== "mavlink") {
             return "unknown";
         }
         const action = params.params.find((p) => p.id === "GCS_FS_ACTION");
-        return action && action.value !== GCS_FS_ACTION_OFF ? "on" : "off";
+        if (!action) {
+            return params.complete ? "off" : "unknown";
+        }
+        return action.value === GCS_FS_ACTION_OFF ? "off" : "on";
     });
     const vehicleArmed = computed(
         () => mavlink.vehicle !== null && (mavlink.vehicle.baseMode & MAV_MODE_FLAG.SAFETY_ARMED) !== 0,

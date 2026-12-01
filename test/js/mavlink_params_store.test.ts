@@ -199,6 +199,18 @@ describe("useMavlinkParamsStore", () => {
             expect(failsafe.disconnectNeedsConfirm.value).toBe(false);
         });
 
+        it("leaves the GCS failsafe unknown when a list with gaps lacks its setting", async () => {
+            vehicle.params.push({ id: "GCS_FS_ACTION", type: MAV_PARAM_TYPE.UINT8, value: 1, min: 0, max: 2 });
+            vehicle.dropOnList = new Set([3]);
+            vehicle.ignore.PARAM_REQUEST_READ = 10;
+            const failsafe = useMavlinkGcsFailsafe();
+            const pending = store.load();
+            await vi.advanceTimersByTimeAsync(5000);
+            await pending;
+            expect(store.complete).toBe(false);
+            expect(failsafe.failsafeState.value).toBe("unknown");
+        });
+
         it("clears the list when another vehicle takes over, and refuses to save into it", async () => {
             await store.load();
             await store.set("SR_EXT_STAT", 4);
@@ -296,6 +308,18 @@ describe("useMavlinkParamsStore", () => {
             expect(await store.save()).toEqual({ ok: true });
             expect(msp.promise).toHaveBeenCalledWith(250);
             expect(store.unsaved).toBe(false);
+        });
+
+        it("doesn't take the GCS failsafe state from the MSP board's settings", async () => {
+            msp.settings.set("mavlink_gcs_fs_action", {
+                text: "OFF",
+                values: ["OFF", "AUTO_LAND", "GPS_RESCUE"],
+                min: null,
+                max: null,
+            });
+            await store.load();
+            expect(store.params.find((p) => p.id === "GCS_FS_ACTION")?.value).toBe(0);
+            expect(useMavlinkGcsFailsafe().failsafeState.value).toBe("unknown");
         });
 
         it("keeps a negative numeric setting", async () => {
