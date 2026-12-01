@@ -95,6 +95,9 @@ describe("usePreflight airspace", () => {
         preflight.location.elevation = null;
         preflight.notamSettings.maxHeight = 120;
         preflight.notamSettings.provider = "openaip";
+        preflight.notamSettings.openAipApiKey = "key";
+        preflight.location.latitude = 52;
+        preflight.location.longitude = 5;
         preflight.notams.lastFetched = new Date();
         preflight.notams.items = [];
         preflight.notams.error = null;
@@ -105,6 +108,9 @@ describe("usePreflight airspace", () => {
         preflight.notams.items = [];
         preflight.notams.lastFetched = null;
         preflight.notamSettings.provider = null;
+        preflight.notamSettings.openAipApiKey = "";
+        preflight.location.latitude = null;
+        preflight.location.longitude = null;
     });
 
     it("ignores airspace the location is not inside, or that has no position check", () => {
@@ -234,15 +240,34 @@ describe("usePreflight airspace", () => {
         });
     });
 
-    it("skips the check for other providers, while loading, or after an error", () => {
+    it("skips the check for other providers and without a location", () => {
         preflight.notamSettings.provider = "faa";
         preflight.notams.items = [airspace({ containsPoint: undefined, source: "faa" })];
         expect(preflight.launchStatus.value.checks).toEqual([]);
 
         preflight.notamSettings.provider = "openaip";
+        preflight.notamSettings.openAipApiKey = "";
+        preflight.location.latitude = null;
+        preflight.location.longitude = null;
+        expect(preflight.launchStatus.value).toMatchObject({ checks: [], label: "preflightStatusNoData" });
+    });
+
+    it("reports airspace as unchecked without a key, while loading, or after an error", () => {
+        const label = () =>
+            preflight.launchStatus.value.checks.find((c) => c.nameKey === "preflightCheckAirspace")?.label;
+        preflight.notamSettings.openAipApiKey = "";
+        expect(label()).toBe("preflightAirspaceNoKey");
+
+        preflight.notamSettings.openAipApiKey = "key";
         preflight.notams.items = [airspace()];
         preflight.notams.loading = true;
-        expect(preflight.launchStatus.value.checks).toEqual([]);
+        expect(label()).toBe("preflightAirspacePending");
+
+        preflight.notams.loading = false;
+        preflight.notams.lastFetched = null;
+        expect(label()).toBe("preflightAirspacePending");
+
+        preflight.notams.lastFetched = new Date();
 
         preflight.notams.loading = false;
         preflight.notams.error = "OpenAIP API error: 500";
@@ -256,13 +281,17 @@ describe("usePreflight airspace", () => {
         ]);
     });
 
-    it("doesn't report go with good weather while airspace is unchecked or failed", () => {
+    it("doesn't report go with good weather while airspace is unchecked, loading or failed", () => {
         preflight.weather.current = calmWeather();
         preflight.notams.items = [airspace({ id: "x", containsPoint: null })];
         expect(preflight.launchStatus.value).toMatchObject({ level: "unknown", label: "preflightStatusUnknown" });
 
         preflight.notams.items = [];
         preflight.notams.error = "OpenAIP API error: 403";
+        expect(preflight.launchStatus.value).toMatchObject({ level: "unknown", label: "preflightStatusUnknown" });
+
+        preflight.notams.error = null;
+        preflight.notams.loading = true;
         expect(preflight.launchStatus.value).toMatchObject({ level: "unknown", label: "preflightStatusUnknown" });
     });
 
@@ -466,7 +495,10 @@ describe("usePreflight NOTAM provider change", () => {
         expect(preflight.notams.items).toEqual([]);
         expect(preflight.notams.lastFetched).toBeNull();
         expect(preflight.notams.loading).toBe(false);
-        expect(preflight.launchStatus.value.checks).toEqual([]);
+        // OpenAIP without a key: no result, so the check says why instead of reading clear.
+        expect(preflight.launchStatus.value.checks.map((c) => [c.nameKey, c.label])).toEqual([
+            ["preflightCheckAirspace", "preflightAirspaceNoKey"],
+        ]);
     }
 
     it("drops an FAA request still in flight when switching to OpenAIP without a key", async () => {

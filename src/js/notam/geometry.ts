@@ -116,8 +116,9 @@ function segmentDistance(ax: number, ay: number, bx: number, by: number): number
 
 /**
  * Distance in metres from the point to the nearest edge of the geometry, or 0 when the point is
- * inside it. Uses an equirectangular projection around the point, accurate to a few percent within
- * a few hundred kilometres.
+ * inside it. Uses an equirectangular projection around the point: accurate to a few percent within
+ * a few hundred kilometres at mid latitudes, less so near the poles, where east-west distances to
+ * far vertices are overestimated.
  * @returns null when the geometry is missing, malformed or not an area.
  */
 export function geometryDistance(geometry: unknown, lat: number, lon: number): number | null {

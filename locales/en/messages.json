@@ -8884,6 +8884,12 @@
     "preflightAirspaceNotChecked": {
         "message": "Could not check whether your location is inside this airspace"
     },
+    "preflightAirspaceNoKey": {
+        "message": "Airspace not checked: add an OpenAIP API key"
+    },
+    "preflightAirspacePending": {
+        "message": "Airspace not checked yet"
+    },
     "preflightAirspaceIncomplete": {
         "message": "Some nearby airspace could not be checked"
     },

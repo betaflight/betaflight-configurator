@@ -2,10 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Record the boxes queried, so the box geometry can be checked without real border data.
 const boxes: number[][] = [];
+// A made-up country "XX" at longitude 180°, near the north pole: found only by a box covering 180°.
 vi.mock("@rapideditor/country-coder", () => ({
     featuresContaining: (box: number[]) => {
         boxes.push(box);
-        return [];
+        const [west, south, east, north] = box;
+        const covers = west <= 180 && east >= 180 && south <= 89.98 && north >= 89.98;
+        return covers ? [{ properties: { level: "country", iso1A2: "XX" } }] : [];
     },
 }));
 
@@ -16,9 +19,17 @@ describe("countriesNear search boxes", () => {
         boxes.length = 0;
     });
 
-    it("uses every longitude when the circle reaches a pole", async () => {
-        await countriesNear(89.95, 0, 50_000);
+    it("uses every longitude when the circle reaches a pole, and keeps what it finds there", async () => {
+        expect(await countriesNear(89.95, 0, 50_000)).toEqual(["XX"]);
         expect(boxes).toEqual([[-180, expect.any(Number), 180, 90]]);
+    });
+
+    it("is wide enough just short of a pole", async () => {
+        // (89.99, 1) is only ~19 m from (89.99, 0), so the box must span far more than ±1°.
+        await countriesNear(89.99, 0, 500);
+        const [west, , east] = boxes[0];
+        expect(west).toBeLessThanOrEqual(-45);
+        expect(east).toBeGreaterThanOrEqual(45);
     });
 
     it("sizes the box at the circle's poleward edge", async () => {

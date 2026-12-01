@@ -929,18 +929,23 @@ async function fetchSolarActivity() {
 /**
  * The airspace launch check: the worst status of the airspaces the planned flight may reach.
  * Airspace that couldn't be checked never reads as clear, but doesn't hide a known problem.
- * @returns null unless OpenAIP is the provider and its lookup has finished; unknown when it failed.
+ * @returns null unless OpenAIP is the provider and a location is set; unknown while the airspace
+ *          isn't checked yet, has no API key, or the lookup failed.
  */
 const airspaceCheck = computed((): StatusResult | null => {
-    if (notamSettings.provider !== "openaip" || notams.loading) {
+    if (notamSettings.provider !== "openaip" || location.latitude === null || location.longitude === null) {
         return null;
     }
-    // A failed lookup must not drop the check, which would let the rest read as go.
+    // Once OpenAIP is chosen for a location, airspace that isn't checked yet, or can't be, must not
+    // drop out of the launch status, which would let the rest read as go.
+    if (!notamSettings.openAipApiKey?.trim()) {
+        return { level: "unknown", label: "preflightAirspaceNoKey", cssClass: "status-unknown" };
+    }
     if (notams.error) {
         return { level: "unknown", label: "preflightAirspaceNotChecked", cssClass: "status-unknown" };
     }
-    if (!notams.lastFetched) {
-        return null;
+    if (notams.loading || !notams.lastFetched) {
+        return { level: "unknown", label: "preflightAirspacePending", cssClass: "status-unknown" };
     }
     const LEVELS: Record<StatusLevel, number> = { unknown: -1, good: 0, moderate: 1, warning: 2, danger: 3 };
     let worst: StatusResult = { level: "good", label: "preflightAirspaceClear", cssClass: STATUS_CSS.good };

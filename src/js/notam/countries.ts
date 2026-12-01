@@ -42,14 +42,17 @@ export async function countriesNear(lat: number, lon: number, radiusM: number): 
     const dLat = radiusM / METERS_PER_DEGREE;
     const south = Math.max(-90, lat - dLat);
     const north = Math.min(90, lat + dLat);
-    // The circle is widest in longitude at its poleward edge, so size the box there.
+    // The circle is widest in longitude at its poleward edge, so size the box there. This over-
+    // estimates the true half-width, and is only used when the circle doesn't reach a pole, so the
+    // cosine is positive.
+    const reachesPole = lat + dLat >= 90 || lat - dLat <= -90;
     const poleward = Math.max(Math.abs(lat - dLat), Math.abs(lat + dLat));
-    const dLon = dLat / Math.max(Math.cos((Math.min(poleward, 90) * Math.PI) / 180), 0.01);
+    const dLon = reachesPole ? Infinity : dLat / Math.cos((poleward * Math.PI) / 180);
     const west = lon - dLon;
     const east = lon + dLon;
     // The library returns nothing for a box whose west edge is east of its east edge.
     let boxes: [number, number, number, number][];
-    if (lat + dLat >= 90 || lat - dLat <= -90 || east - west >= 360) {
+    if (!Number.isFinite(dLon) || east - west >= 360) {
         // The circle reaches a pole, or is wider than the world: every longitude.
         boxes = [[-180, south, 180, north]];
     } else if (west < -180) {
