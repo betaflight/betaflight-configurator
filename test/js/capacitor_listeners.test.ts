@@ -29,10 +29,10 @@ afterEach(() => {
 });
 
 describe("registerListeners", () => {
-    it("resolves and removes nothing when every registration succeeds", async () => {
+    it("resolves with the handles and removes nothing when every registration succeeds", async () => {
         const handles = [handle(), handle()];
 
-        await expect(registerListeners(handles.map((h) => Promise.resolve(h)))).resolves.toBeUndefined();
+        await expect(registerListeners(handles.map((h) => Promise.resolve(h)))).resolves.toEqual(handles);
 
         for (const h of handles) {
             expect(h.remove).not.toHaveBeenCalled();

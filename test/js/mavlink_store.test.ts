@@ -25,7 +25,7 @@ import { createPinia, setActivePinia } from "pinia";
 import type { SerialProtocol } from "../../src/js/serial";
 import { MavlinkParser, type AnyMavlinkFrame } from "../../src/js/protocols/mavlink/codec";
 import { MAV_AUTOPILOT, MAV_CMD, MAV_PROTOCOL_CAPABILITY, MAV_TYPE } from "../../src/js/protocols/mavlink/definitions";
-import { useMavlinkStore } from "../../src/stores/mavlink";
+import { CLOSE_TIMEOUT_MS, useMavlinkStore } from "../../src/stores/mavlink";
 import { FakeTransport, vehicleFrame, vehicleHeartbeat } from "./mavlinkFakes";
 
 function versionRequests(transport: FakeTransport): AnyMavlinkFrame[] {
@@ -166,6 +166,14 @@ describe("useMavlinkStore", () => {
         transport.receive(autopilotVersion(0n));
         await vi.advanceTimersByTimeAsync(5000);
         expect(versionRequests(transport)).toHaveLength(2);
+    });
+
+    it("stops the old vehicle's version requests when another autopilot takes its ids", async () => {
+        transport.receive(vehicleHeartbeat({}, MAV_AUTOPILOT.ARDUPILOTMEGA));
+        transport.receive(vehicleHeartbeat({ seq: 1 }));
+        await vi.advanceTimersByTimeAsync(5000);
+        // One for the first vehicle, three for the second.
+        expect(versionRequests(transport)).toHaveLength(4);
     });
 
     it("stops asking after three attempts", async () => {
@@ -349,6 +357,40 @@ describe("useMavlinkStore", () => {
         expect(await older).toBe(false);
         expect(await newer).toBe(true);
         expect(created).toHaveBeenCalledTimes(2);
+    });
+
+    it("opens a target only once a superseded open of that target has closed", async () => {
+        await store.disconnect();
+        const first = new FakeTransport();
+        const second = new FakeTransport();
+        first.openLater = true;
+        const transports = [first, second];
+        const created = vi.fn(() => transports.shift() as unknown as SerialProtocol);
+        store.setLinkOptions({ heartbeatIntervalMs: 0, createTransport: created });
+        const older = store.connect("/dev/ttyUSB0");
+        await vi.advanceTimersByTimeAsync(0);
+        const newer = store.connect("/dev/ttyUSB0");
+        await vi.advanceTimersByTimeAsync(0);
+        expect(created).toHaveBeenCalledOnce();
+
+        first.open();
+        expect(await older).toBe(false);
+        expect(await newer).toBe(true);
+        expect(created).toHaveBeenCalledTimes(2);
+        expect(first.disconnect.mock.invocationCallOrder[0]).toBeLessThan(second.connect.mock.invocationCallOrder[0]);
+    });
+
+    it("opens a new link after a close that never finishes, once the close deadline passes", async () => {
+        transport.disconnect.mockImplementationOnce(() => new Promise<boolean>(() => undefined));
+        const created = vi.fn(() => new FakeTransport() as unknown as SerialProtocol);
+        store.setLinkOptions({ heartbeatIntervalMs: 0, createTransport: created });
+        void store.disconnect();
+        const pending = store.connect("/dev/ttyUSB0");
+        await vi.advanceTimersByTimeAsync(CLOSE_TIMEOUT_MS - 1);
+        expect(created).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(await pending).toBe(true);
     });
 
     it("reports a failed open", async () => {

@@ -30,7 +30,11 @@ const { plugin, listeners } = vi.hoisted(() => {
         plugin: {
             addListener: vi.fn(async (name: string, listener: Listener) => {
                 (listeners[name] ??= []).push(listener);
-                return { remove: vi.fn() };
+                return {
+                    remove: vi.fn(async () => {
+                        listeners[name] = listeners[name].filter((l) => l !== listener);
+                    }),
+                };
             }),
             getDevices: vi.fn(),
             requestPermission: vi.fn(),
@@ -254,6 +258,19 @@ describe("CapacitorSerial", () => {
         expect(mavlink.monitorDevices).toBe(false);
         expect(plugin.addListener.mock.calls.map(([name]) => name)).toEqual(["dataReceived", "connectionClosed"]);
         expect(plugin.getDevices).not.toHaveBeenCalled();
+    });
+
+    it("removes its native listeners when disposed", async () => {
+        const count = () => Object.values(listeners).reduce((sum, list) => sum + list.length, 0);
+        await serial._listening;
+        const baseline = count();
+        for (let i = 0; i < 3; i++) {
+            const mavlink = new CapacitorSerial({ link: `mavlink-${i}`, monitorDevices: false });
+            await mavlink._listening;
+            expect(count()).toBe(baseline + 2);
+            await mavlink.dispose();
+        }
+        expect(count()).toBe(baseline);
     });
 
     it("reports one disconnect when the connected device detaches", async () => {
