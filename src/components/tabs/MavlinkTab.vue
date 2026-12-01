@@ -8,6 +8,7 @@
                 <div class="flex flex-col gap-4">
                     <MavlinkLinkPanel />
                     <MavlinkStatusPanel />
+                    <MavlinkControlPanel />
                 </div>
                 <MavlinkTelemetryPanel />
             </div>
@@ -22,6 +23,7 @@ import { watch } from "vue";
 import BaseTab from "./BaseTab.vue";
 import MavlinkLinkPanel from "./mavlink/MavlinkLinkPanel.vue";
 import MavlinkStatusPanel from "./mavlink/MavlinkStatusPanel.vue";
+import MavlinkControlPanel from "./mavlink/MavlinkControlPanel.vue";
 import MavlinkTelemetryPanel from "./mavlink/MavlinkTelemetryPanel.vue";
 import MavlinkParamsPanel from "./mavlink/MavlinkParamsPanel.vue";
 import { useMavlinkStore } from "@/stores/mavlink";

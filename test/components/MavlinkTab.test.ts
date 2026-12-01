@@ -61,8 +61,15 @@ vi.mock("../../src/composables/useMavlinkGcsFailsafe", () => ({
 import type { SerialProtocol } from "../../src/js/serial";
 import MavlinkLinkPanel from "../../src/components/tabs/mavlink/MavlinkLinkPanel.vue";
 import MavlinkParamsPanel from "../../src/components/tabs/mavlink/MavlinkParamsPanel.vue";
+import MavlinkControlPanel from "../../src/components/tabs/mavlink/MavlinkControlPanel.vue";
+import { useMavlinkControlStore } from "../../src/stores/mavlinkControl";
 import MavlinkTab from "../../src/components/tabs/MavlinkTab.vue";
-import { MAV_PARAM_TYPE, MAV_PROTOCOL_CAPABILITY } from "../../src/js/protocols/mavlink/definitions";
+import {
+    MAV_MODE_FLAG,
+    MAV_PARAM_TYPE,
+    MAV_PROTOCOL_CAPABILITY,
+    MAV_RESULT,
+} from "../../src/js/protocols/mavlink/definitions";
 import { useMavlinkStore } from "../../src/stores/mavlink";
 import { useMavlinkParamsStore } from "../../src/stores/mavlinkParams";
 import { FakeTransport, vehicleFrame, vehicleHeartbeat } from "../js/mavlinkFakes";
@@ -224,5 +231,86 @@ describe("MavlinkTab", () => {
         await flushPromises();
         expect(load).toHaveBeenCalledOnce();
         await mavlink.disconnect();
+    });
+});
+
+describe("MavlinkControlPanel", () => {
+    let mavlink: ReturnType<typeof useMavlinkStore>;
+    let control: ReturnType<typeof useMavlinkControlStore>;
+    let transport: FakeTransport;
+
+    beforeEach(async () => {
+        setActivePinia(createPinia());
+        transport = new FakeTransport();
+        mavlink = useMavlinkStore();
+        mavlink.setLinkOptions({
+            heartbeatIntervalMs: 0,
+            createTransport: () => transport as unknown as SerialProtocol,
+        });
+        control = useMavlinkControlStore();
+        await mavlink.connect("tcp://127.0.0.1:5762");
+    });
+
+    afterEach(async () => {
+        await mavlink.disconnect();
+    });
+
+    function heartbeat(armed: boolean) {
+        const baseMode = MAV_MODE_FLAG.CUSTOM_MODE_ENABLED | (armed ? MAV_MODE_FLAG.SAFETY_ARMED : 0);
+        transport.receive(
+            vehicleFrame("HEARTBEAT", {
+                type: 2,
+                autopilot: 22,
+                base_mode: baseMode,
+                custom_mode: 0,
+                system_status: 3,
+            }),
+        );
+    }
+
+    it.each([
+        ["mavlink-arm", false, "arm"],
+        ["mavlink-disarm", true, "disarm"],
+        ["mavlink-rtl", true, "returnToLaunch"],
+    ] as const)("sends nothing from %s until confirmed", async (button, armed, action) => {
+        heartbeat(armed);
+        const spy = vi.fn().mockResolvedValue({ result: MAV_RESULT.ACCEPTED, resultParam2: 0 });
+        control[action] = spy;
+        const wrapper = shallowMount(MavlinkControlPanel, mountOptions);
+        await flushPromises();
+
+        await click(wrapper, button);
+        expect(spy).not.toHaveBeenCalled();
+        await click(wrapper, "mavlink-confirm");
+        expect(spy).toHaveBeenCalledOnce();
+        expect(wrapper.text()).toContain("mavlinkResultAccepted");
+    });
+
+    it("explains a refused arm on a build without remote arming", async () => {
+        heartbeat(false);
+        control.arm = vi.fn().mockResolvedValue({ result: MAV_RESULT.UNSUPPORTED, resultParam2: 0 });
+        const wrapper = shallowMount(MavlinkControlPanel, mountOptions);
+        await flushPromises();
+        await click(wrapper, "mavlink-arm");
+        await click(wrapper, "mavlink-confirm");
+        expect(wrapper.text()).toContain("mavlinkArmUnsupported");
+    });
+
+    it("changes mode from the list", async () => {
+        heartbeat(false);
+        // A new vehicle resets the mode list; let that run before filling it.
+        await flushPromises();
+        control.modes = [
+            { index: 1, name: "Acro", standardMode: 0, customMode: 0, properties: 0 },
+            { index: 2, name: "Angle", standardMode: 0, customMode: 1, properties: 0 },
+        ];
+        const setMode = vi.fn().mockResolvedValue({ result: MAV_RESULT.ACCEPTED, resultParam2: 0 });
+        control.setMode = setMode;
+        const wrapper = shallowMount(MavlinkControlPanel, mountOptions);
+        await flushPromises();
+
+        (wrapper.findComponent('[data-testid="mavlink-mode"]') as VueWrapper).vm.$emit("update:model-value", 1);
+        await flushPromises();
+        expect(setMode).toHaveBeenCalledWith(expect.objectContaining({ name: "Angle", customMode: 1 }));
     });
 });

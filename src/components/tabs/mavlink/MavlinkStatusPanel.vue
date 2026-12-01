@@ -25,8 +25,8 @@
                 <dd>{{ systemStatus }}</dd>
                 <dt>{{ $t("mavlinkArmState") }}</dt>
                 <dd>
-                    <UBadge :color="vehicleArmed ? 'error' : 'neutral'" variant="soft" size="sm">
-                        {{ vehicleArmed ? $t("mavlinkArmed") : $t("mavlinkDisarmed") }}
+                    <UBadge :color="mavlink.armed ? 'error' : 'neutral'" variant="soft" size="sm">
+                        {{ mavlink.armed ? $t("mavlinkArmed") : $t("mavlinkDisarmed") }}
                     </UBadge>
                 </dd>
                 <dt>{{ $t("mavlinkParamsProtocol") }}</dt>
@@ -45,10 +45,8 @@ import UiBox from "@/components/elements/UiBox.vue";
 import { MAV_AUTOPILOT, MAV_STATE } from "@/js/protocols/mavlink/definitions";
 import { mavlinkEnumName } from "@/js/protocols/mavlink/enumName";
 import { useMavlinkStore } from "@/stores/mavlink";
-import { useMavlinkGcsFailsafe } from "@/composables/useMavlinkGcsFailsafe";
 
 const mavlink = useMavlinkStore();
-const { vehicleArmed } = useMavlinkGcsFailsafe();
 
 const vehicle = computed(() => mavlink.vehicle);
 const autopilotName = computed(() => mavlinkEnumName(MAV_AUTOPILOT, vehicle.value?.autopilot ?? -1));

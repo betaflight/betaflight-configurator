@@ -20,7 +20,6 @@
  */
 
 import { computed } from "vue";
-import { MAV_MODE_FLAG } from "../js/protocols/mavlink/definitions";
 import { useMavlinkStore } from "../stores/mavlink";
 import { useMavlinkParamsStore } from "../stores/mavlinkParams";
 
@@ -45,9 +44,7 @@ export function useMavlinkGcsFailsafe() {
         const action = params.params.find((p) => p.id === "GCS_FS_ACTION");
         return action && action.value !== GCS_FS_ACTION_OFF ? "on" : "off";
     });
-    const vehicleArmed = computed(
-        () => mavlink.vehicle !== null && (mavlink.vehicle.baseMode & MAV_MODE_FLAG.SAFETY_ARMED) !== 0,
-    );
+    const vehicleArmed = computed(() => mavlink.armed);
     /** Disconnecting now could start the failsafe, or might: confirm first. */
     const disconnectNeedsConfirm = computed(() => vehicleArmed.value && failsafeState.value !== "off");
 

@@ -23,7 +23,13 @@ import { defineStore } from "pinia";
 import { computed, markRaw, ref, shallowRef } from "vue";
 import type { SerialConnectOptions } from "../js/serial";
 import type { AnyMavlinkFrame, MavlinkFrame } from "../js/protocols/mavlink/codec";
-import { MAV_AUTOPILOT, MAV_CMD, MAVLINK_MESSAGES, MAV_PROTOCOL_CAPABILITY } from "../js/protocols/mavlink/definitions";
+import {
+    MAV_AUTOPILOT,
+    MAV_CMD,
+    MAV_MODE_FLAG,
+    MAVLINK_MESSAGES,
+    MAV_PROTOCOL_CAPABILITY,
+} from "../js/protocols/mavlink/definitions";
 import { MavlinkLink, type MavlinkLinkOptions } from "../js/protocols/mavlink/link";
 
 /** A vehicle counts as lost after this long without a heartbeat (the firmware sends 1 Hz). */
@@ -75,6 +81,8 @@ export const useMavlinkStore = defineStore("mavlink", () => {
         () => vehicle.value !== null && now.value - lastHeartbeatAt.value < HEARTBEAT_TIMEOUT_MS,
     );
     const isBetaflight = computed(() => vehicle.value?.autopilot === MAV_AUTOPILOT.BETAFLIGHT);
+    /** The vehicle's heartbeat says it is armed. */
+    const armed = computed(() => vehicle.value !== null && (vehicle.value.baseMode & MAV_MODE_FLAG.SAFETY_ARMED) !== 0);
     /** The firmware offers the parameter protocol, with integers packed bytewise into param_value. */
     const supportsParams = computed(
         () =>
@@ -247,6 +255,7 @@ export const useMavlinkStore = defineStore("mavlink", () => {
         autopilotVersion,
         vehicleAlive,
         isBetaflight,
+        armed,
         supportsParams,
         connect,
         disconnect,

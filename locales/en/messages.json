@@ -9767,5 +9767,53 @@
     },
     "mavlinkParam_SR_EXTRA3": {
         "message": "Battery and system"
+    },
+    "mavlinkControlTitle": {
+        "message": "Control"
+    },
+    "mavlinkControlHelp": {
+        "message": "Commands sent over the MAVLink link. The flight controller decides whether to act on them, and refuses what its arming and safety checks don't allow."
+    },
+    "mavlinkFlightMode": {
+        "message": "Flight mode"
+    },
+    "mavlinkModeUnknown": {
+        "message": "Unknown"
+    },
+    "mavlinkArm": {
+        "message": "Arm"
+    },
+    "mavlinkDisarm": {
+        "message": "Disarm"
+    },
+    "mavlinkReturnToLaunch": {
+        "message": "Return to launch"
+    },
+    "mavlinkArmConfirm": {
+        "message": "Arm the flight controller from here? Remove the propellers on the bench. The motors can spin once it is armed."
+    },
+    "mavlinkDisarmConfirm": {
+        "message": "Disarm now? The motors stop at once. In the air, the craft falls."
+    },
+    "mavlinkReturnToLaunchConfirm": {
+        "message": "Start GPS Rescue and fly back to the home point?"
+    },
+    "mavlinkResultAccepted": {
+        "message": "Done."
+    },
+    "mavlinkResultTemporarilyRejected": {
+        "message": "The flight controller refused this for now. Check its arming state and flight mode."
+    },
+    "mavlinkResultRefused": {
+        "message": "The flight controller refused this."
+    },
+    "mavlinkResultUnsupported": {
+        "message": "This firmware does not support this command."
+    },
+    "mavlinkArmUnsupported": {
+        "message": "This firmware was built without remote arming."
+    },
+    "mavlinkResultNoAnswer": {
+        "message": "No answer from the flight controller."
     }
 }

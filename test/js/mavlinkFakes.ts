@@ -4,6 +4,7 @@ import {
     encodeFrame,
     MavlinkParser,
     type AnyMavlinkFrame,
+    type MavlinkFrame,
     type MavlinkMessageInput,
     type MavlinkMessageName,
 } from "../../src/js/protocols/mavlink/codec";
@@ -14,6 +15,7 @@ import {
     MAV_RESULT,
     MAV_STATE,
     MAV_TYPE,
+    MAVLINK_MESSAGES,
 } from "../../src/js/protocols/mavlink/definitions";
 import { decodeParamValue, encodeParamValue } from "../../src/js/protocols/mavlink/params";
 
@@ -128,6 +130,51 @@ export class FakeVehicle {
         },
     };
 
+    /** Flight modes served as AVAILABLE_MODES, as the firmware's bfMavModeDescriptors. */
+    modes: { name: string; standardMode: number; properties: number }[] = [];
+    modesSeq = 2;
+    /** Mode indices (1-based) lost the first time the whole list is sent. */
+    dropModes = new Set<number>();
+    /** Answers to COMMAND_LONG by command id: one MAV_RESULT, or several sent in turn (IN_PROGRESS first). */
+    commandResults = new Map<number, number | number[]>();
+
+    /** Handles REQUEST_MESSAGE for AVAILABLE_MODES and the commands in commandResults. */
+    private handleCommand(frame: MavlinkFrame<"COMMAND_LONG">): boolean {
+        const { command, param1, param2 } = frame.fields;
+        if (command === MAV_CMD.REQUEST_MESSAGE && param1 === MAVLINK_MESSAGES.AVAILABLE_MODES.id) {
+            this.ack(command, MAV_RESULT.ACCEPTED);
+            const indices = param2 === 0 ? this.modes.map((_, i) => i + 1) : [param2];
+            for (const index of indices) {
+                if (param2 === 0 && this.dropModes.delete(index)) {
+                    continue;
+                }
+                const mode = this.modes[index - 1];
+                this.reply("AVAILABLE_MODES", {
+                    number_modes: this.modes.length,
+                    mode_index: index,
+                    standard_mode: mode.standardMode,
+                    custom_mode: index - 1,
+                    properties: mode.properties,
+                    mode_name: mode.name,
+                    seq: this.modesSeq,
+                });
+            }
+            return true;
+        }
+        const results = this.commandResults.get(command);
+        if (results === undefined) {
+            return false;
+        }
+        for (const result of Array.isArray(results) ? results : [results]) {
+            this.ack(command, result);
+        }
+        return true;
+    }
+
+    ack(command: number, result: number): void {
+        this.reply("COMMAND_ACK", { command, result, target_system: 255, target_component: 190 });
+    }
+
     /** Takes bytes the ground station sent. */
     accept(bytes: Uint8Array): void {
         for (const frame of this.fromGcs.push(bytes)) {
@@ -140,7 +187,7 @@ export class FakeVehicle {
         }
     }
 
-    private reply<N extends MavlinkMessageName>(name: N, input: MavlinkMessageInput<N>): void {
+    reply<N extends MavlinkMessageName>(name: N, input: MavlinkMessageInput<N>): void {
         this.deliver(encodeFrame(name, input, { sysid: 1, compid: 1, seq: this.seq++ }));
     }
 
@@ -201,6 +248,9 @@ export class FakeVehicle {
                 return;
             }
             case "COMMAND_LONG":
+                if (this.handleCommand(frame)) {
+                    return;
+                }
                 if (frame.fields.command === MAV_CMD.PREFLIGHT_STORAGE) {
                     if (!this.armed && frame.fields.param1 === 1) {
                         this.saved++;
