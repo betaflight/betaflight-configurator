@@ -162,8 +162,9 @@ export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
         }
     });
 
+    // vehicleId also changes when another aircraft reuses the old one's ids.
     watch(
-        () => (mavlink.vehicle ? `${mavlink.vehicle.sysid}:${mavlink.vehicle.compid}` : null),
+        () => (mavlink.vehicle ? mavlink.vehicleId : null),
         () => {
             client?.dispose();
             client = null;

@@ -319,6 +319,29 @@ describe("MavlinkControlPanel", () => {
         vi.useRealTimers();
     });
 
+    it("withdraws a confirmation when another aircraft returns on the same ids", async () => {
+        vi.useFakeTimers();
+        heartbeat(true);
+        const disarm = vi.fn().mockResolvedValue({ result: MAV_RESULT.ACCEPTED, resultParam2: 0 });
+        control.disarm = disarm;
+        const wrapper = shallowMount(MavlinkControlPanel, mountOptions);
+        await flushPromises();
+        await click(wrapper, "mavlink-disarm");
+
+        await vi.advanceTimersByTimeAsync(3000);
+        transport.receive(
+            vehicleFrame(
+                "HEARTBEAT",
+                { type: 2, autopilot: 22, base_mode: MAV_MODE_FLAG.SAFETY_ARMED, custom_mode: 0, system_status: 4 },
+                { seq: 1 },
+            ),
+        );
+        await flushPromises();
+        expect(wrapper.find('[data-testid="mavlink-confirm"]').exists()).toBe(false);
+        expect(disarm).not.toHaveBeenCalled();
+        vi.useRealTimers();
+    });
+
     it("explains a refused arm on a build without remote arming", async () => {
         heartbeat(false);
         control.arm = vi.fn().mockResolvedValue({ result: MAV_RESULT.UNSUPPORTED, resultParam2: 0 });
