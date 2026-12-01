@@ -126,6 +126,28 @@ describe("useMavlinkStore", () => {
         expect(store.vehicle?.sysid).toBe(2);
     });
 
+    it("counts a vehicle that comes back with the same ids after a silence as a new one", async () => {
+        transport.receive(vehicleHeartbeat());
+        transport.receive(autopilotVersion(BigInt(MAV_PROTOCOL_CAPABILITY.PARAM_ENCODE_BYTEWISE)));
+        const first = store.vehicleId;
+        transport.receive(vehicleHeartbeat({ seq: 1 }));
+        expect(store.vehicleId).toBe(first);
+
+        await vi.advanceTimersByTimeAsync(3000);
+        transport.receive(vehicleHeartbeat({ seq: 2 }));
+        expect(store.vehicleId).toBe(first + 1);
+        // Asked again: the aircraft may be another one.
+        expect(store.autopilotVersion).toBeNull();
+    });
+
+    it("counts another autopilot on the same ids as a new vehicle", () => {
+        transport.receive(vehicleHeartbeat({}, MAV_AUTOPILOT.ARDUPILOTMEGA));
+        const first = store.vehicleId;
+        transport.receive(vehicleHeartbeat({ seq: 1 }));
+        expect(store.vehicleId).toBe(first + 1);
+        expect(store.isBetaflight).toBe(true);
+    });
+
     it("asks the vehicle for AUTOPILOT_VERSION and retries until it answers", async () => {
         transport.receive(vehicleHeartbeat());
         let requests = versionRequests(transport);

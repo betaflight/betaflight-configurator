@@ -100,6 +100,23 @@ describe("MavlinkParamClient", () => {
 
     const values = (params: MavlinkParam[]) => params.map((p) => [p.index, p.id, p.value]);
 
+    it("lists more parameters than one sequence number cycle", async () => {
+        const many = Array.from({ length: 300 }, (_, i) => ({
+            id: `P${i}`,
+            type: MAV_PARAM_TYPE.UINT16,
+            value: i,
+            min: 0,
+            max: 1000,
+        }));
+        vehicle = new FakeVehicle(many);
+        client = new MavlinkParamClient(vehicle.sender, { sysid: 1, compid: 1 });
+        const parser = new MavlinkParser();
+        vehicle.deliver = (bytes) => parser.push(bytes).forEach((frame) => client.handleFrame(frame));
+        const result = await client.fetchAll();
+        expect(result.complete).toBe(true);
+        expect(result.params).toHaveLength(300);
+    });
+
     it("lists every parameter with its decoded value", async () => {
         const result = await client.fetchAll();
         expect(result.complete).toBe(true);
