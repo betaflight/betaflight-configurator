@@ -30,8 +30,6 @@ import { MavlinkLink, type MavlinkLinkOptions } from "../js/protocols/mavlink/li
 export const HEARTBEAT_TIMEOUT_MS = 3000;
 const AUTOPILOT_VERSION_RETRY_MS = 1000;
 const AUTOPILOT_VERSION_ATTEMPTS = 3;
-/** How long a new connect waits for a released link to close; a close that never settles must not block it. */
-export const CLOSE_TIMEOUT_MS = 5000;
 
 export type MavlinkLinkStatus = "disconnected" | "connecting" | "connected";
 
@@ -181,7 +179,7 @@ export const useMavlinkStore = defineStore("mavlink", () => {
 
     function onAutopilotVersion(frame: MavlinkFrame<"AUTOPILOT_VERSION">): void {
         // Another component of the vehicle (a companion computer, a gimbal) may answer or broadcast its own.
-        if (!vehicle.value || frame.sysid !== vehicle.value.sysid || frame.compid !== vehicle.value.compid) {
+        if (frame.sysid !== vehicle.value?.sysid || frame.compid !== vehicle.value?.compid) {
             return;
         }
         const { fields } = frame;
@@ -289,24 +287,14 @@ export const useMavlinkStore = defineStore("mavlink", () => {
     }
 
     /**
-     * Disconnects a link the store has let go of; connect() waits for it before opening another, up to
-     * CLOSE_TIMEOUT_MS.
+     * Disconnects a link the store has let go of; connect() waits for it before opening another. The link
+     * bounds its own close (CLOSE_TIMEOUT_MS in link.ts).
      */
     function trackClose(released: MavlinkLink): Promise<void> {
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const deadline = new Promise<void>((resolve) => {
-            timer = setTimeout(() => {
-                console.warn("[MAVLINK] A link did not close in time; opening the next one anyway.");
-                resolve();
-            }, CLOSE_TIMEOUT_MS);
-        });
-        const closed = Promise.race([
-            released.disconnect().then(
-                () => undefined,
-                () => undefined,
-            ),
-            deadline,
-        ]).finally(() => clearTimeout(timer));
+        const closed = released.disconnect().then(
+            () => undefined,
+            () => undefined,
+        );
         closing = Promise.all([closing, closed]).then(() => undefined);
         return closed;
     }

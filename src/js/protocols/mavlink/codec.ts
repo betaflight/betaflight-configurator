@@ -237,6 +237,34 @@ function decodeFull<N extends MavlinkMessageName>(name: N, full: Uint8Array): Ma
     return fields as MavlinkMessagePayloads[N];
 }
 
+/** A field's input value; a missing MAVLink 2 extension field is 0, a missing base field an error. */
+function inputValue(name: string, field: MavlinkFieldDef, values: Record<string, unknown>): unknown {
+    const value = values[field.name];
+    if (value !== undefined) {
+        return value;
+    }
+    if (!field.extension) {
+        throw new TypeError(`${name}.${field.name} is required`);
+    }
+    return 0;
+}
+
+/** Writes one field's value at its offset in the payload. */
+function writeField(payload: Uint8Array, view: DataView, field: MavlinkFieldDef, value: unknown): void {
+    if (field.type === "char" && field.arrayLength) {
+        // A string that fills the field has no terminator, as in the C library. A longer one is cut
+        // after its last whole character.
+        textEncoder.encodeInto(String(value), payload.subarray(field.offset, field.offset + field.arrayLength));
+    } else if (field.arrayLength) {
+        const items = value as ArrayLike<unknown>;
+        for (let i = 0; i < Math.min(items.length, field.arrayLength); i++) {
+            writeScalar(view, field.type, field.offset + i * SIZE[field.type], items[i]);
+        }
+    } else {
+        writeScalar(view, field.type, field.offset, value);
+    }
+}
+
 /** Encodes fields into a full-length payload, before MAVLink 2 truncation. */
 function encodePayload<N extends MavlinkMessageName>(name: N, input: MavlinkMessageInput<N>): Uint8Array {
     const def: MavlinkMessageDef = MAVLINK_MESSAGES[name];
@@ -247,26 +275,8 @@ function encodePayload<N extends MavlinkMessageName>(name: N, input: MavlinkMess
         // The protocol's own field, as the C packer writes it whatever the caller passes.
         if (name === "HEARTBEAT" && field.name === "mavlink_version") {
             payload[field.offset] = MAVLINK_VERSION;
-            continue;
-        }
-        let value = values[field.name];
-        if (value === undefined) {
-            if (!field.extension) {
-                throw new TypeError(`${name}.${field.name} is required`);
-            }
-            value = 0;
-        }
-        if (field.type === "char" && field.arrayLength) {
-            // A string that fills the field has no terminator, as in the C library. A longer one is cut
-            // after its last whole character.
-            textEncoder.encodeInto(String(value), payload.subarray(field.offset, field.offset + field.arrayLength));
-        } else if (field.arrayLength) {
-            const items = value as ArrayLike<unknown>;
-            for (let i = 0; i < Math.min(items.length, field.arrayLength); i++) {
-                writeScalar(view, field.type, field.offset + i * SIZE[field.type], items[i]);
-            }
         } else {
-            writeScalar(view, field.type, field.offset, value);
+            writeField(payload, view, field, inputValue(name, field, values));
         }
     }
     return payload;
