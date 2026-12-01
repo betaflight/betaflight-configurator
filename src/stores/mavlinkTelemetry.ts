@@ -167,6 +167,23 @@ export const useMavlinkTelemetryStore = defineStore("mavlinkTelemetry", () => {
 
     mavlink.subscribe(onFrame);
 
+    // Another vehicle's telemetry starts afresh; what the last one reported says nothing about it. Adopting
+    // a vehicle passes through null, so compare with the last vehicle there was.
+    let lastVehicle: string | null = null;
+    watch(
+        () => (mavlink.vehicle ? `${mavlink.vehicle.sysid}:${mavlink.vehicle.compid}` : null),
+        (vehicle) => {
+            if (vehicle === null) {
+                return;
+            }
+            if (lastVehicle !== null && vehicle !== lastVehicle) {
+                reset();
+            }
+            lastVehicle = vehicle;
+        },
+        { flush: "sync" },
+    );
+
     watch(
         () => mavlink.status,
         (status) => {
@@ -175,6 +192,7 @@ export const useMavlinkTelemetryStore = defineStore("mavlinkTelemetry", () => {
                 windowStart = Date.now();
                 rateTimer = setInterval(updateRates, RATE_WINDOW_MS);
             } else if (status === "disconnected") {
+                lastVehicle = null;
                 if (rateTimer) {
                     clearInterval(rateTimer);
                     rateTimer = null;

@@ -190,6 +190,22 @@ describe("MavlinkParamsPanel", () => {
     });
 });
 
+function autopilotVersionFields() {
+    return {
+        capabilities: BigInt(MAV_PROTOCOL_CAPABILITY.PARAM_ENCODE_BYTEWISE),
+        uid: 0n,
+        flight_sw_version: 0,
+        middleware_sw_version: 0,
+        os_sw_version: 0,
+        board_version: 0,
+        vendor_id: 0,
+        product_id: 0,
+        flight_custom_version: [],
+        middleware_custom_version: [],
+        os_custom_version: [],
+    };
+}
+
 describe("MavlinkTab", () => {
     afterEach(() => {
         vi.useRealTimers();
@@ -213,23 +229,17 @@ describe("MavlinkTab", () => {
         transport.receive(vehicleHeartbeat());
         expect(load).not.toHaveBeenCalled();
 
-        transport.receive(
-            vehicleFrame("AUTOPILOT_VERSION", {
-                capabilities: BigInt(MAV_PROTOCOL_CAPABILITY.PARAM_ENCODE_BYTEWISE),
-                uid: 0n,
-                flight_sw_version: 0,
-                middleware_sw_version: 0,
-                os_sw_version: 0,
-                board_version: 0,
-                vendor_id: 0,
-                product_id: 0,
-                flight_custom_version: [],
-                middleware_custom_version: [],
-                os_custom_version: [],
-            }),
-        );
+        transport.receive(vehicleFrame("AUTOPILOT_VERSION", autopilotVersionFields()));
         await flushPromises();
         expect(load).toHaveBeenCalledOnce();
+
+        // Another vehicle takes over; it serves its own settings, which are read too.
+        params.loadedFrom = null;
+        await vi.advanceTimersByTimeAsync(3000);
+        transport.receive(vehicleHeartbeat({ sysid: 2 }));
+        transport.receive(vehicleFrame("AUTOPILOT_VERSION", autopilotVersionFields(), { sysid: 2 }));
+        await flushPromises();
+        expect(load).toHaveBeenCalledTimes(2);
         await mavlink.disconnect();
     });
 });

@@ -71,6 +71,8 @@ export const useMavlinkStore = defineStore("mavlink", () => {
     const now = ref(Date.now());
 
     let link: MavlinkLink | null = null;
+    /** Identifies the newest connect; a connect that finishes after being superseded gives up its link. */
+    let attemptId = 0;
     let clock: ReturnType<typeof setInterval> | null = null;
     let versionTimer: ReturnType<typeof setTimeout> | null = null;
     // Lets tests and later slices swap the link's transport factory or timing.
@@ -205,10 +207,19 @@ export const useMavlinkStore = defineStore("mavlink", () => {
      */
     async function connect(target: string, options?: SerialConnectOptions): Promise<boolean> {
         await disconnect();
+        const attempt = ++attemptId;
         const next = markRaw(new MavlinkLink(linkOptions));
         status.value = "connecting";
         path.value = target;
-        if (!(await next.connect(target, options))) {
+        const opened = await next.connect(target, options);
+        // A disconnect, or a newer connect, during the open supersedes this attempt.
+        if (attempt !== attemptId) {
+            if (opened) {
+                await next.disconnect();
+            }
+            return false;
+        }
+        if (!opened) {
             status.value = "disconnected";
             path.value = null;
             return false;
@@ -222,8 +233,13 @@ export const useMavlinkStore = defineStore("mavlink", () => {
     }
 
     async function disconnect(): Promise<void> {
+        attemptId++;
         const current = link;
         if (!current) {
+            if (status.value === "connecting") {
+                status.value = "disconnected";
+                path.value = null;
+            }
             return;
         }
         current.removeEventListener("message", onMessage);

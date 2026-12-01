@@ -205,6 +205,56 @@ describe("MavlinkParamClient", () => {
         expect(vehicle.saved).toBe(0);
     });
 
+    it("does not let repeated updates of a received value hold the list open", async () => {
+        vehicle.dropOnList = new Set([1]);
+        vehicle.ignore.PARAM_REQUEST_READ = 10;
+        const pending = client.fetchAll();
+        // Another ground station keeps index 0 changing every half second.
+        const chatter = setInterval(
+            () =>
+                vehicle.reply("PARAM_VALUE", {
+                    param_id: "GCS_SYSID",
+                    param_value: encodeParamValue(MAV_PARAM_TYPE.UINT8, 0),
+                    param_type: MAV_PARAM_TYPE.UINT8,
+                    param_count: 5,
+                    param_index: 0,
+                }),
+            500,
+        );
+        await vi.advanceTimersByTimeAsync(4000);
+        clearInterval(chatter);
+        const result = await pending;
+        expect(result.complete).toBe(false);
+        expect(result.params.map((p) => p.index)).toEqual([0, 2, 3, 4]);
+    });
+
+    it("sends nothing more once disposed, and ends pending requests as unanswered", async () => {
+        await client.fetchAll();
+        vehicle.ignore.PARAM_SET = 10;
+        const pending = client.set("SR_EXT_STAT", 3);
+        await vi.advanceTimersByTimeAsync(0);
+        client.dispose();
+        expect(await pending).toEqual({ ok: false, reason: "timeout" });
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(vehicle.received.filter((f) => f.name === "PARAM_SET")).toHaveLength(1);
+    });
+
+    it("runs two writes of one parameter one after the other", async () => {
+        await client.fetchAll();
+        const [first, second] = await Promise.all([client.set("SR_EXT_STAT", 2), client.set("SR_EXT_STAT", 3)]);
+        expect(first).toMatchObject({ ok: true, param: { value: 2 } });
+        expect(second).toMatchObject({ ok: true, param: { value: 3 } });
+    });
+
+    it("does not write again after a refusal whose echo was lost", async () => {
+        await client.fetchAll();
+        vehicle.loseEchoAfterError = true;
+        const pending = client.set("AP_MAX_VEL", 9000);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(await pending).toEqual({ ok: false, reason: "rejected", error: MAV_PARAM_ERROR.VALUE_OUT_OF_RANGE });
+        expect(vehicle.received.filter((f) => f.name === "PARAM_SET")).toHaveLength(1);
+    });
+
     it("ignores parameter frames from other systems", () => {
         const [frame] = new MavlinkParser().push(
             encodeFrame(
