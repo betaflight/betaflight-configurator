@@ -203,17 +203,7 @@
                     :class="chk.cssClass"
                     :title="$t(chk.label)"
                 >
-                    <UIcon
-                        class="size-4"
-                        aria-hidden="true"
-                        :name="
-                            chk.level === 'good'
-                                ? 'i-lucide-circle-check'
-                                : chk.level === 'danger'
-                                  ? 'i-lucide-circle-x'
-                                  : 'i-lucide-circle-alert'
-                        "
-                    />
+                    <UIcon class="size-4" aria-hidden="true" :name="LAUNCH_CHECK_ICONS[chk.level]" />
                     {{ $t(chk.nameKey) }}
                     <!-- The result, for screen readers; sighted users get the colour, icon and tooltip. -->
                     <span class="sr-only">: {{ $t(chk.label) }}</span>
@@ -785,7 +775,7 @@
                                         <label class="notam-setting-label">{{ $t("preflightNotamRadius") }}</label>
                                         <div class="notam-radius-group">
                                             <input
-                                                v-model.number="displayNotamRadius"
+                                                :value="displayNotamRadius"
                                                 type="number"
                                                 :min="notamRadiusInDisplayUnits(1)"
                                                 :max="notamRadiusInDisplayUnits(500)"
@@ -801,7 +791,7 @@
                                         <label class="notam-setting-label">{{ $t("preflightMaxFlightHeight") }}</label>
                                         <div class="notam-radius-group">
                                             <input
-                                                v-model.number="displayMaxFlightHeight"
+                                                :value="displayMaxFlightHeight"
                                                 type="number"
                                                 min="1"
                                                 step="1"
@@ -990,7 +980,7 @@
                                 <label for="terrain-flight-height">{{ $t("preflightMaxFlightHeight") }}</label>
                                 <input
                                     id="terrain-flight-height"
-                                    v-model.number="displayMaxFlightHeight"
+                                    :value="displayMaxFlightHeight"
                                     type="number"
                                     min="1"
                                     step="1"
@@ -1160,7 +1150,13 @@ import BaseTab from "./BaseTab.vue";
 import WikiButton from "../elements/WikiButton.vue";
 import UiBox from "../elements/UiBox.vue";
 import { i18n } from "@/js/localization";
-import { OBSTACLE_CLOSE_M, usePreflight, type ForecastDay, type Reading } from "@/composables/usePreflight";
+import {
+    OBSTACLE_CLOSE_M,
+    usePreflight,
+    type ForecastDay,
+    type Reading,
+    type StatusLevel,
+} from "@/composables/usePreflight";
 import { useDisplayUnits } from "@/composables/useDisplayUnits";
 import { useFlightWindow } from "@/composables/useFlightWindow";
 import type { LightWindow } from "@/js/utils/flightWindow";
@@ -1299,6 +1295,15 @@ function sectorPath(bearing: number, r0: number, r1: number): string {
 
 /** Metres to chart units; the chart edge (100) is the end of the rays. */
 const toChart = (meters: number): number => (meters / TERRAIN_RADIUS_M) * 100;
+
+/** One icon per level, so the level doesn't depend on colour alone. */
+const LAUNCH_CHECK_ICONS: Record<StatusLevel, string> = {
+    good: "i-lucide-circle-check",
+    moderate: "i-lucide-circle-alert",
+    warning: "i-lucide-triangle-alert",
+    danger: "i-lucide-circle-x",
+    unknown: "i-lucide-circle-help",
+};
 
 /** Colour an obstacle's distance the way the obstacle launch check rates it. */
 function obstacleDistanceClass(obstacle: Obstacle): string {
@@ -1935,28 +1940,33 @@ export default defineComponent({
         });
 
         /**
-         * Put the value in use back into a number input when what was typed isn't a positive number.
-         * The setter ignores such input, so Vue would otherwise leave it on screen.
-         * @returns whether the typed value is valid
+         * Read a number input on change. Inputs are not bound with v-model, so nothing is applied while
+         * typing and the value in use always matches the saved one.
+         * @returns the typed value when it is a positive number; otherwise null, with the input reset
+         *          to `current`
          */
-        function keepValidNumber(event: Event, current: number): boolean {
+        function readPositiveNumber(event: Event, current: number): number | null {
             const input = event.target as HTMLInputElement;
             const value = Number(input.value);
             if (input.value.trim() !== "" && Number.isFinite(value) && value > 0) {
-                return true;
+                return value;
             }
             input.value = String(current);
-            return false;
+            return null;
         }
 
         function onNotamRadiusChange(event: Event) {
-            if (keepValidNumber(event, displayNotamRadius.value)) {
+            const value = readPositiveNumber(event, displayNotamRadius.value);
+            if (value !== null && value !== displayNotamRadius.value) {
+                displayNotamRadius.value = value;
                 onNotamSettingChange();
             }
         }
 
         function onMaxFlightHeightChange(event: Event) {
-            if (keepValidNumber(event, displayMaxFlightHeight.value)) {
+            const value = readPositiveNumber(event, displayMaxFlightHeight.value);
+            if (value !== null && value !== displayMaxFlightHeight.value) {
+                displayMaxFlightHeight.value = value;
                 preflight.persistNotamSettings();
             }
         }
@@ -2238,6 +2248,7 @@ export default defineComponent({
             displayMaxFlightHeight,
             onNotamRadiusChange,
             onMaxFlightHeightChange,
+            LAUNCH_CHECK_ICONS,
             airspaceStatusFor,
             OBSTACLE_KIND_LABELS,
             obstacleRadius: OBSTACLE_RADIUS_M,

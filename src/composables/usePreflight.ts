@@ -929,10 +929,17 @@ async function fetchSolarActivity() {
 /**
  * The airspace launch check: the worst status of the airspaces the planned flight may reach.
  * Airspace that couldn't be checked never reads as clear, but doesn't hide a known problem.
- * @returns null unless OpenAIP airspace has been fetched for the location.
+ * @returns null unless OpenAIP is the provider and its lookup has finished; unknown when it failed.
  */
 const airspaceCheck = computed((): StatusResult | null => {
-    if (notamSettings.provider !== "openaip" || notams.loading || notams.error || !notams.lastFetched) {
+    if (notamSettings.provider !== "openaip" || notams.loading) {
+        return null;
+    }
+    // A failed lookup must not drop the check, which would let the rest read as go.
+    if (notams.error) {
+        return { level: "unknown", label: "preflightAirspaceNotChecked", cssClass: "status-unknown" };
+    }
+    if (!notams.lastFetched) {
         return null;
     }
     const LEVELS: Record<StatusLevel, number> = { unknown: -1, good: 0, moderate: 1, warning: 2, danger: 3 };
@@ -973,6 +980,8 @@ const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
     const LEVELS: Partial<Record<StatusLevel, number>> = { good: 0, moderate: 1, warning: 2, danger: 3 };
     let worstLevel: KnownLevel = "good";
     let anyKnown = false;
+    // Unknown weather values don't lower a go (as before); unchecked airspace may hide a no-go, so it does.
+    let airspaceUnknown = false;
     const checks: LaunchCheck[] = [];
 
     const track = (nameKey: string, status: StatusResult) => {
@@ -1001,6 +1010,7 @@ const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
     }
     if (airspaceCheck.value) {
         track("preflightCheckAirspace", airspaceCheck.value);
+        airspaceUnknown = airspaceCheck.value.level === "unknown";
     }
     if (obstacleCheck.value) {
         track("preflightCheckObstacles", obstacleCheck.value);
@@ -1009,8 +1019,9 @@ const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
         track("preflightCheckTerrain", terrainCheck.value);
     }
 
-    // Unknown checks never raise the level, so with only unknown checks the result must stay unknown, not go.
-    if (!anyKnown) {
+    // Unknown checks never raise the level, so with only unknown checks, or unchecked airspace and
+    // nothing worse than go, the result must stay unknown.
+    if (!anyKnown || (airspaceUnknown && worstLevel === "good")) {
         const label = checks.length > 0 ? "preflightStatusUnknown" : "preflightStatusNoData";
         return { level: "unknown", label, cssClass: "status-unknown", checks };
     }

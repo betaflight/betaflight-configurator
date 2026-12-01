@@ -246,7 +246,30 @@ describe("usePreflight airspace", () => {
 
         preflight.notams.loading = false;
         preflight.notams.error = "OpenAIP API error: 500";
-        expect(preflight.launchStatus.value.checks).toEqual([]);
+        expect(preflight.launchStatus.value.checks).toEqual([
+            {
+                nameKey: "preflightCheckAirspace",
+                level: "unknown",
+                label: "preflightAirspaceNotChecked",
+                cssClass: "status-unknown",
+            },
+        ]);
+    });
+
+    it("doesn't report go with good weather while airspace is unchecked or failed", () => {
+        preflight.weather.current = calmWeather();
+        preflight.notams.items = [airspace({ id: "x", containsPoint: null })];
+        expect(preflight.launchStatus.value).toMatchObject({ level: "unknown", label: "preflightStatusUnknown" });
+
+        preflight.notams.items = [];
+        preflight.notams.error = "OpenAIP API error: 403";
+        expect(preflight.launchStatus.value).toMatchObject({ level: "unknown", label: "preflightStatusUnknown" });
+    });
+
+    it("keeps a known problem when airspace is unchecked", () => {
+        preflight.weather.current = calmWeather({ windGusts: 12 });
+        preflight.notams.items = [airspace({ id: "x", containsPoint: null })];
+        expect(preflight.launchStatus.value).toMatchObject({ level: "warning", label: "preflightStatusWarning" });
     });
 });
 
