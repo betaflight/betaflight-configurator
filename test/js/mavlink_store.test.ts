@@ -35,7 +35,7 @@ function versionRequests(transport: FakeTransport): AnyMavlinkFrame[] {
         .filter((f) => f.name === "COMMAND_LONG" && f.fields.command === MAV_CMD.REQUEST_MESSAGE);
 }
 
-function autopilotVersion(capabilities: bigint, header: { sysid?: number } = {}): Uint8Array {
+function autopilotVersion(capabilities: bigint, header: { sysid?: number; compid?: number } = {}): Uint8Array {
     return vehicleFrame(
         "AUTOPILOT_VERSION",
         {
@@ -168,6 +168,15 @@ describe("useMavlinkStore", () => {
         expect(store.autopilotVersion).toBeNull();
     });
 
+    it("ignores AUTOPILOT_VERSION from another component of the vehicle", async () => {
+        transport.receive(vehicleHeartbeat());
+        transport.receive(autopilotVersion(BigInt(MAV_PROTOCOL_CAPABILITY.PARAM_ENCODE_BYTEWISE), { compid: 191 }));
+        expect(store.autopilotVersion).toBeNull();
+        // The flight controller is still asked.
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(versionRequests(transport).length).toBeGreaterThan(1);
+    });
+
     it("forgets the vehicle when the transport drops", () => {
         transport.receive(vehicleHeartbeat());
         transport.drop();
@@ -270,14 +279,54 @@ describe("useMavlinkStore", () => {
         });
         const waiting = store.connect("tcp://127.0.0.1:5763");
         await vi.advanceTimersByTimeAsync(0);
-        expect(await store.connect("tcp://127.0.0.1:5764")).toBe(true);
+        const newest = store.connect("tcp://127.0.0.1:5764");
 
         release();
         expect(await waiting).toBe(false);
+        expect(await newest).toBe(true);
         expect(transports).toEqual([older]);
         expect(newer.disconnect).not.toHaveBeenCalled();
         expect(store.path).toBe("tcp://127.0.0.1:5764");
         expect(store.status).toBe("connected");
+    });
+
+    it("opens a new link only once a link closed without waiting has finished closing", async () => {
+        const release = holdClose(transport);
+        const created = vi.fn(() => new FakeTransport() as unknown as SerialProtocol);
+        store.setLinkOptions({ heartbeatIntervalMs: 0, createTransport: created });
+        void store.disconnect();
+        const pending = store.connect("/dev/ttyUSB0");
+        await vi.advanceTimersByTimeAsync(0);
+        expect(created).not.toHaveBeenCalled();
+
+        release();
+        expect(await pending).toBe(true);
+        expect(created).toHaveBeenCalledOnce();
+    });
+
+    it("opens a new link only once a superseded attempt has closed its transport", async () => {
+        await store.disconnect();
+        const first = new FakeTransport();
+        const second = new FakeTransport();
+        first.openLater = true;
+        const release = holdClose(first);
+        const transports = [first, second];
+        const created = vi.fn(() => transports.shift() as unknown as SerialProtocol);
+        store.setLinkOptions({ heartbeatIntervalMs: 0, createTransport: created });
+        const older = store.connect("/dev/ttyUSB0");
+        await vi.advanceTimersByTimeAsync(0);
+        await store.disconnect();
+        first.open();
+        await vi.advanceTimersByTimeAsync(0);
+
+        const newer = store.connect("/dev/ttyUSB0");
+        await vi.advanceTimersByTimeAsync(0);
+        expect(created).toHaveBeenCalledOnce();
+
+        release();
+        expect(await older).toBe(false);
+        expect(await newer).toBe(true);
+        expect(created).toHaveBeenCalledTimes(2);
     });
 
     it("reports a failed open", async () => {
