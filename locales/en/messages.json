@@ -3261,6 +3261,10 @@
     "servosMixerDeleteRule": {
         "message": "Delete rule"
     },
+    "servosMixerRuleFieldLabel": {
+        "message": "Rule {{index}}: {{field}}",
+        "description": "Accessible name for one control in the servo mixer rule editor, e.g. 'Rule 1: Rate'"
+    },
     "servosMixerNoRules": {
         "message": "No custom servo mixer rules."
     },

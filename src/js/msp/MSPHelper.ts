@@ -595,7 +595,11 @@ class MspHelper {
                 .push8(rule.max)
                 .push8(rule.box);
 
-            await MSP.promise(MSPCodes.MSP_SET_SERVO_MIX_RULE, buffer); // NOSONAR: one rule at a time, in slot order
+            const response = await MSP.promise(MSPCodes.MSP_SET_SERVO_MIX_RULE, buffer); // NOSONAR: one rule at a time, in slot order
+            // An error reply still resolves; stop here so the caller doesn't write a partial list to EEPROM.
+            if (response?.unsupported) {
+                throw new Error(`Flight controller rejected servo mixer rule ${ruleIndex + 1}`);
+            }
         }
     }
 

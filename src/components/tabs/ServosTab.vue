@@ -179,6 +179,7 @@
                                     <div class="text-center text-sm py-1">{{ idx + 1 }}</div>
                                     <USelect
                                         v-model="rule.target"
+                                        :aria-label="ruleFieldLabel(idx, 'servosMixerOutput')"
                                         :items="servoMixOutputItems"
                                         size="xs"
                                         class="w-full"
@@ -187,6 +188,7 @@
                                     />
                                     <USelect
                                         v-model="rule.input"
+                                        :aria-label="ruleFieldLabel(idx, 'servosMixerInput')"
                                         :items="servoMixInputItems"
                                         size="xs"
                                         class="w-full"
@@ -195,6 +197,7 @@
                                     />
                                     <UInputNumber
                                         v-model="rule.rate"
+                                        :aria-label="ruleFieldLabel(idx, 'servosMixerRate')"
                                         :min="SERVO_MIX_RATE_MIN"
                                         :max="SERVO_MIX_RATE_MAX"
                                         size="xs"
@@ -206,6 +209,7 @@
                                     />
                                     <UInputNumber
                                         v-model="rule.speed"
+                                        :aria-label="ruleFieldLabel(idx, 'servosMixerSpeed')"
                                         :min="0"
                                         :max="255"
                                         size="xs"
@@ -217,6 +221,7 @@
                                     />
                                     <UInputNumber
                                         v-model="rule.min"
+                                        :aria-label="ruleFieldLabel(idx, 'servosMixerMin')"
                                         :min="SERVO_MIX_MIN"
                                         :max="SERVO_MIX_MAX"
                                         size="xs"
@@ -228,6 +233,7 @@
                                     />
                                     <UInputNumber
                                         v-model="rule.max"
+                                        :aria-label="ruleFieldLabel(idx, 'servosMixerMax')"
                                         :min="SERVO_MIX_MIN"
                                         :max="SERVO_MIX_MAX"
                                         size="xs"
@@ -239,6 +245,7 @@
                                     />
                                     <USelect
                                         v-model="rule.box"
+                                        :aria-label="ruleFieldLabel(idx, 'servosMixerBox')"
                                         :items="servoMixBoxItems"
                                         size="xs"
                                         class="w-full"
@@ -251,6 +258,7 @@
                                         variant="ghost"
                                         size="xs"
                                         :title="$t('servosMixerDeleteRule')"
+                                        :aria-label="ruleFieldLabel(idx, 'servosMixerDeleteRule')"
                                         :disabled="isSaving"
                                         @click="removeServoMixRule(idx)"
                                     />
@@ -544,6 +552,11 @@ function getBarHeight(value: number) {
 function getBarOpacity(value: number) {
     const alpha = clamp((value - 1000) / 1000, 0, 1);
     return alpha.toFixed(2);
+}
+
+// The column headers aren't tied to the controls, so each one names its rule and field.
+function ruleFieldLabel(ruleIndex: number, fieldKey: string) {
+    return t("servosMixerRuleFieldLabel", { index: ruleIndex + 1, field: t(fieldKey) });
 }
 
 // Channel forward checkbox — only one per servo (radio-like behavior)

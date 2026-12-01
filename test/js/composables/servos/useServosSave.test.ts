@@ -119,6 +119,29 @@ describe("useServosSave", () => {
             expect(consoleError).toHaveBeenCalledExactlyOnceWith("Failed to update servo configuration", error);
         });
 
+        it("puts the FC's forwarding back in the store when the send fails", async () => {
+            const fcStore = useFlightControllerStore();
+            fcStore.servoConfig = [
+                {
+                    min: 1000,
+                    max: 2000,
+                    middle: 1500,
+                    rate: 100,
+                    indexOfChannelToForward: 255,
+                    reversedInputSources: 0,
+                },
+            ];
+            marshal.mockImplementation(() => {
+                fcStore.servoConfig[0].indexOfChannelToForward = 2;
+            });
+            vi.mocked(mspHelper.sendServoConfigurations).mockRejectedValue(new MspCancelledError());
+
+            useServosSave(marshal, markClean).updateServos();
+            await flushPromises();
+
+            expect(fcStore.servoConfig[0].indexOfChannelToForward).toBe(255);
+        });
+
         it("stays quiet when the send is cancelled by a queue clear", async () => {
             vi.mocked(mspHelper.sendServoConfigurations).mockRejectedValue(new MspCancelledError());
             const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});

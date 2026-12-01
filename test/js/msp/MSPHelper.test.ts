@@ -19,7 +19,7 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import semver from "semver";
 import MspHelper from "../../../src/js/msp/MSPHelper";
 import MSPCodes, { MSP2TextType } from "../../../src/js/msp/MSPCodes";
@@ -27,7 +27,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { useFlightControllerStore } from "../../../src/stores/fc";
 import { API_VERSION_1_47 } from "../../../src/js/data_storage";
 import { MspBuffer, MspDataView } from "../../../src/js/msp/mspBytes";
-import type { MspRequest, MspResponse } from "../../../src/js/msp";
+import MSP, { type MspRequest, type MspResponse } from "../../../src/js/msp";
 
 describe("MspHelper", () => {
     let fcStore: ReturnType<typeof useFlightControllerStore>;
@@ -303,6 +303,31 @@ describe("MspHelper", () => {
             expect(q.x).toBeCloseTo(-1, 3);
             expect(q.y).toBeCloseTo(0, 3);
             expect(q.z).toBeCloseTo(16384 / 32767, 3);
+        });
+    });
+
+    describe("sendServoMixRules", () => {
+        const reply = (unsupported: number) => ({
+            command: MSPCodes.MSP_SET_SERVO_MIX_RULE,
+            data: new MspDataView(new ArrayBuffer(0)),
+            length: 0,
+            crcError: false,
+            unsupported,
+        });
+
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        it("stops at the first rule the flight controller rejects", async () => {
+            const promise = vi
+                .spyOn(MSP, "promise")
+                .mockResolvedValueOnce(reply(0))
+                .mockResolvedValueOnce(reply(1))
+                .mockResolvedValue(reply(0));
+
+            await expect(mspHelper.sendServoMixRules()).rejects.toThrow("rule 2");
+            expect(promise).toHaveBeenCalledTimes(2);
         });
     });
 

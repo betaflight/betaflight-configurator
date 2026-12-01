@@ -38,9 +38,16 @@ export function useServosSave(marshalServoConfigs: () => void, markClean: () => 
     // Live-mode preview: push the current servo config to the FC without persisting.
     // sendServoConfigurations is error-aware/async; this is fire-and-forget preview, so
     // ignore a benign queue-clear cancellation on tab switch but still log genuine failures.
+    // On failure the store's forwarding is put back, because the output layout reads it and the
+    // FC never took the new values; the tab's edits stay as they are.
     const updateServos = () => {
+        const servoConfig = useFlightControllerStore().servoConfig ?? [];
+        const acceptedForwarding = servoConfig.map((cfg) => cfg.indexOfChannelToForward);
         marshalServoConfigs();
         mspHelper.sendServoConfigurations().catch((error) => {
+            acceptedForwarding.forEach((value, i) => {
+                servoConfig[i].indexOfChannelToForward = value;
+            });
             if (!isMspCancelled(error)) {
                 console.error("Failed to update servo configuration", error);
             }
