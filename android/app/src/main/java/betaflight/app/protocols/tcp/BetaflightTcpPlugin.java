@@ -43,6 +43,9 @@ public class BetaflightTcpPlugin extends Plugin {
 
     // Connection settings
     private static final int DEFAULT_TIMEOUT_MS = 30_000;
+    // The handshake budget, as on the desktop (tcp.rs CONNECT_TIMEOUT): an unreachable host must fail
+    // before the caller gives up on it, while this connect still holds the link's socketLock.
+    private static final int CONNECT_TIMEOUT_MS = 15_000;
     private static final int MIN_PORT = 1;
     private static final int MAX_PORT = 65535;
 
@@ -110,7 +113,7 @@ public class BetaflightTcpPlugin extends Plugin {
             try {
                 conn.socket = new Socket();
                 InetSocketAddress address = new InetSocketAddress(ip, port);
-                conn.socket.connect(address, DEFAULT_TIMEOUT_MS);
+                conn.socket.connect(address, CONNECT_TIMEOUT_MS);
                 conn.socket.setSoTimeout(DEFAULT_TIMEOUT_MS);
 
                 conn.input = conn.socket.getInputStream();
