@@ -52,6 +52,29 @@ export interface MavlinkLinkOptions {
  * While open it sends a GCS heartbeat (MAV_TYPE_GCS, MAV_AUTOPILOT_INVALID), which is how the firmware
  * tracks a ground station. With a GCS-loss failsafe configured, stopping it in flight triggers that failsafe.
  */
+/** How long closing a transport may take; a close that never settles must not hold up what follows. */
+export const CLOSE_TIMEOUT_MS = 5000;
+
+/** Closes a transport, waiting at most CLOSE_TIMEOUT_MS. Never rejects. */
+async function closeTransport(transport: SerialProtocol): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<void>((resolve) => {
+        timer = setTimeout(() => {
+            console.warn(`${logHead} The transport did not close in time; going on without it.`);
+            resolve();
+        }, CLOSE_TIMEOUT_MS);
+    });
+    const closed = (async () => {
+        try {
+            await transport.disconnect();
+        } catch (error) {
+            console.error(`${logHead} Error closing the link:`, error);
+        }
+    })();
+    await Promise.race([closed, deadline]);
+    clearTimeout(timer);
+}
+
 /** Each connect makes its own transport; once the link is done with one, it releases its native listeners. */
 async function release(transport: SerialProtocol): Promise<void> {
     try {
@@ -68,7 +91,7 @@ export class MavlinkLink extends EventTarget {
     private readonly createTransport: (path: string) => SerialProtocol;
 
     private transport: SerialProtocol | null = null;
-    private parser = new MavlinkParser();
+    private readonly parser = new MavlinkParser();
     private seq = 0;
     private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
     private bytesReceived = 0;
@@ -151,10 +174,14 @@ export class MavlinkLink extends EventTarget {
         })();
         const ok = await Promise.race([adapter.then((result) => (result === false ? false : opened)), opened]);
         if (!ok) {
-            const close = () => Promise.resolve(transport.disconnect()).catch(() => undefined);
+            const close = () => closeTransport(transport);
             await close();
             // An adapter that settles after the deadline may still open the port; close it then too.
-            void adapter.then((result) => result !== false && close());
+            void adapter.then(async (result) => {
+                if (result !== false) {
+                    await close();
+                }
+            });
             void release(transport);
             return false;
         }
@@ -178,11 +205,7 @@ export class MavlinkLink extends EventTarget {
             return;
         }
         this.teardown();
-        try {
-            await transport.disconnect();
-        } catch (error) {
-            console.error(`${logHead} Error closing the link:`, error);
-        }
+        await closeTransport(transport);
         await release(transport);
     }
 
