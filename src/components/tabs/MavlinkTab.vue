@@ -36,10 +36,13 @@ import { useMavlinkParamsStore } from "@/stores/mavlinkParams";
 const mavlink = useMavlinkStore();
 const params = useMavlinkParamsStore();
 
-// Read the settings once the vehicle says it serves them, so the failsafe warning and the list are current.
+// Read the settings for each vehicle once it says it serves them; a new vehicle has its own.
 watch(
-    () => mavlink.supportsParams && mavlink.vehicleAlive,
-    (ready) => {
+    () => ({
+        vehicle: mavlink.vehicle ? `${mavlink.vehicle.sysid}:${mavlink.vehicle.compid}` : null,
+        ready: mavlink.supportsParams && mavlink.vehicleAlive,
+    }),
+    ({ ready }) => {
         if (ready && params.loadedFrom !== "mavlink" && !params.loading) {
             void params.load();
         }

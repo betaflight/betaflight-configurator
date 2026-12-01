@@ -125,6 +125,21 @@ describe("MavlinkLink", () => {
         expect(transport.disconnect).toHaveBeenCalled();
     });
 
+    it("gives up on an adapter call that never settles, and closes the port if it opens late", async () => {
+        let openLate!: (value: boolean) => void;
+        transport.connect.mockImplementation(() => new Promise<boolean>((resolve) => (openLate = resolve)));
+        const pending = link.connect("tcp://127.0.0.1:5762");
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(await pending).toBe(false);
+        expect(link.connected).toBe(false);
+        const closes = transport.disconnect.mock.calls.length;
+
+        openLate(true);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(transport.disconnect.mock.calls.length).toBe(closes + 1);
+        expect(transport.sent).toHaveLength(0);
+    });
+
     it("fails when the platform has no transport for the target", async () => {
         link = new MavlinkLink({
             createTransport: () => {

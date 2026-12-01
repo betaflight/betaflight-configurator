@@ -93,11 +93,11 @@
             </div>
         </div>
 
-        <Dialog :model-value="confirming !== null" :title="confirmTitle" @update:model-value="confirming = null">
+        <Dialog :model-value="confirming !== null" :title="confirmTitle" @update:model-value="cancel()">
             <p>{{ confirmBody }}</p>
             <template #footer>
                 <div class="flex gap-2 justify-end">
-                    <UButton variant="soft" color="neutral" @click="confirming = null">{{ $t("cancel") }}</UButton>
+                    <UButton variant="soft" color="neutral" @click="cancel()">{{ $t("cancel") }}</UButton>
                     <UButton color="warning" data-testid="mavlink-guided-confirm" @click="confirm">
                         {{ confirmTitle }}
                     </UButton>
@@ -122,6 +122,7 @@ import SettingRow from "@/components/elements/SettingRow.vue";
 import Dialog from "@/components/elements/Dialog.vue";
 import { useLocatedMap, type LocatedMapInstance } from "@/composables/useLocatedMap";
 import { useMavlinkCommandOutcome } from "@/composables/useMavlinkCommandOutcome";
+import { useMavlinkConfirmation } from "@/composables/useMavlinkConfirmation";
 import { getCssVar } from "@/js/utils/cssVar";
 import { useMavlinkStore } from "@/stores/mavlink";
 import { useMavlinkControlStore, type GuidedTarget } from "@/stores/mavlinkControl";
@@ -144,7 +145,8 @@ const altitude = ref<number | null>(10);
 const speed = ref<number | null>(null);
 const radius = ref<number | null>(10);
 const target = ref<{ lat: number; lon: number } | null>(null);
-const confirming = ref<Action | null>(null);
+// A confirmation belongs to the vehicle it was asked about; another vehicle taking over withdraws it.
+const { confirming, ask, cancel, take } = useMavlinkConfirmation<Action>();
 
 const ready = computed(() => mavlink.vehicleAlive && !busy.value);
 
@@ -184,13 +186,8 @@ function guidedTarget(): GuidedTarget {
     return { lat: target.value!.lat, lon: target.value!.lon, alt: altitude.value };
 }
 
-function ask(action: Action): void {
-    confirming.value = action;
-}
-
 function confirm(): void {
-    const action = confirming.value;
-    confirming.value = null;
+    const action = take();
     if (action) {
         void ACTIONS[action].send();
     }

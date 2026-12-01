@@ -142,7 +142,8 @@ export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
     }
 
     function onAvailableMode({ fields }: MavlinkFrame<"AVAILABLE_MODES">): void {
-        if (modesSeq.value !== null && fields.seq !== modesSeq.value) {
+        const setChanged = modesSeq.value !== null && fields.seq !== modesSeq.value;
+        if (setChanged) {
             // The set changed while it was being read; start over from this one.
             modes.value = [];
         }
@@ -158,6 +159,9 @@ export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
         modes.value = [...modes.value.filter((m) => m.index !== mode.index), mode].sort((a, b) => a.index - b.index);
         if (modesComplete.value) {
             clearModesTimer();
+        } else if (setChanged) {
+            // A fresh round of asking for the rest, however many tries the old set had used.
+            fetchModes();
         }
     }
 
@@ -191,7 +195,7 @@ export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
                 client = new MavlinkCommandClient(
                     link,
                     { sysid: vehicle.sysid, compid: vehicle.compid },
-                    clientOptions,
+                    { ...clientOptions, self: { sysid: link.sysid, compid: link.compid } },
                 );
                 fetchModes();
             }
