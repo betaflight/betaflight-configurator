@@ -97,9 +97,10 @@ export const useMavlinkParamsStore = defineStore("mavlinkParams", () => {
         loading.value = false;
     }
 
-    // One client per vehicle; it caches values and answers by target.
+    // One client per vehicle; it caches values and answers by target. vehicleId also changes when another
+    // aircraft reuses the old one's ids.
     watch(
-        () => (mavlink.vehicle ? `${mavlink.vehicle.sysid}:${mavlink.vehicle.compid}` : null),
+        () => (mavlink.vehicle ? mavlink.vehicleId : null),
         () => {
             if (loadedFrom.value === "mavlink" || loadingFrom === "mavlink") {
                 endSession();
