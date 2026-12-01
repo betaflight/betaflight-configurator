@@ -297,6 +297,13 @@ function updateHome(): void {
 
 const { mapRef, mapContainerRef, isLoading } = useLocatedMap({ zoom: 17, onReady: setupLayers });
 
+// Another vehicle is centred on when it first reports a position. Synchronous, so a heartbeat and a first
+// position in the same chunk, which the position watcher sees as one change, still recentre.
+watch(
+    () => mavlink.vehicleId,
+    () => (centredOnVehicle = false),
+    { flush: "sync" },
+);
 watch(() => telemetry.position, updateVehicle);
 watch(() => telemetry.home, updateHome);
 watch(target, () => place(targetFeature, target.value));

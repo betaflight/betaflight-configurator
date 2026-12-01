@@ -479,6 +479,42 @@ describe("MavlinkGuidedPanel", () => {
         expect(iconFeature.setStyle).toHaveBeenLastCalledWith(gps);
     });
 
+    it("centres on another vehicle whose heartbeat and first position arrive together", async () => {
+        shallowMount(MavlinkGuidedPanel, mountOptions);
+        const setCenter = vi.fn();
+        located.onReady!({
+            map: { addLayer: vi.fn(), on: vi.fn() },
+            mapView: { setCenter },
+            iconGeometry: { setCoordinates: vi.fn() },
+            iconFeature: { setStyle: vi.fn() },
+            iconStyleGPS: {},
+        });
+        const position = (lat: number, lon: number, seq: number) =>
+            vehicleFrame(
+                "GLOBAL_POSITION_INT",
+                { time_boot_ms: 0, lat, lon, alt: 0, relative_alt: 0, vx: 0, vy: 0, vz: 0, hdg: 0 },
+                { seq },
+            );
+        transport.receive(position(-338500000, 1512100000, 1));
+        await flushPromises();
+        expect(setCenter).toHaveBeenCalledOnce();
+
+        // Another aircraft on the same ids: its heartbeat and first position in one chunk.
+        const heartbeat = vehicleFrame(
+            "HEARTBEAT",
+            { type: 2, autopilot: 3, base_mode: 0, custom_mode: 0, system_status: 3 },
+            { seq: 2 },
+        );
+        const first = position(515000000, -1000000, 3);
+        const chunk = new Uint8Array(heartbeat.length + first.length);
+        chunk.set(heartbeat);
+        chunk.set(first, heartbeat.length);
+        transport.receive(chunk);
+        await flushPromises();
+        expect(setCenter).toHaveBeenCalledTimes(2);
+        expect(setCenter.mock.calls[1][0]).toEqual(fromLonLat([-0.1, 51.5]));
+    });
+
     it("hides the craft again when the link drops", async () => {
         shallowMount(MavlinkGuidedPanel, mountOptions);
         const iconFeature = { setStyle: vi.fn() };
