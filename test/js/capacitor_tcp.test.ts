@@ -30,7 +30,11 @@ const { plugin, listeners } = vi.hoisted(() => {
         plugin: {
             addListener: vi.fn(async (name: string, listener: Listener) => {
                 (listeners[name] ??= []).push(listener);
-                return { remove: vi.fn() };
+                return {
+                    remove: vi.fn(async () => {
+                        listeners[name] = listeners[name].filter((l) => l !== listener);
+                    }),
+                };
             }),
             connect: vi.fn(),
             send: vi.fn(),
@@ -47,6 +51,11 @@ function emit(name: string, event: Record<string, string>): void {
     for (const listener of listeners[name] ?? []) {
         listener(event);
     }
+}
+
+/** How many native listeners are registered, across every event. */
+function listenerCount(): number {
+    return Object.values(listeners).reduce((sum, list) => sum + list.length, 0);
 }
 
 describe("CapacitorTcp", () => {
@@ -169,6 +178,23 @@ describe("CapacitorTcp", () => {
         expect(connected.mock.calls[0][0].detail).toBe(false);
         expect(logged).toHaveBeenCalledWith("[TCP] Failed to register the native listeners:", failure);
         logged.mockRestore();
+    });
+
+    it("removes its native listeners when disposed, after a connect or a failed one", async () => {
+        await tcp._listening;
+        expect(listenerCount()).toBe(3);
+        await tcp.connect("tcp://192.168.4.1:5760");
+        await tcp.disconnect();
+        await tcp.dispose();
+        expect(listenerCount()).toBe(0);
+
+        plugin.connect.mockResolvedValue({ success: false });
+        for (let i = 0; i < 3; i++) {
+            const attempt = new CapacitorTcp({ link: `mavlink-${i}` });
+            await attempt.connect("tcp://192.168.4.1:5760");
+            await attempt.dispose();
+        }
+        expect(listenerCount()).toBe(0);
     });
 
     it("passes its link on every plugin call", async () => {

@@ -102,6 +102,11 @@ export interface SerialProtocol extends EventTarget {
     getDevices?(): Promise<ListedDevice[] | undefined>;
     requestPermissionDevice?(showAllDevices?: boolean): Promise<SerialDevice | null | undefined>;
     forceClose?(): void;
+    /**
+     * Releases what the instance holds for its lifetime, such as native listeners. Owners that make an
+     * instance per connection call it once they are done with one; the instance is unusable after.
+     */
+    dispose?(): Promise<void>;
     getConnectedDevice(): unknown;
     /** Web Serial only: the raw W3C port behind a path, for esptool-js to own while flashing. */
     getNativePort?(path: string): WebSerialPort | undefined;

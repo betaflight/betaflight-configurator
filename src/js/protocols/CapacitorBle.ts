@@ -90,7 +90,7 @@ class CapacitorBle extends EventTarget {
      * connect() awaits it, so a transport that cannot hear the device never reports a
      * connection. Null when the plugin is missing.
      */
-    _listening: Promise<void> | null;
+    _listening: Promise<PluginListenerHandle[]> | null;
 
     constructor() {
         super();
