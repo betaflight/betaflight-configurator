@@ -163,6 +163,13 @@ describe("useMavlinkTelemetryStore", () => {
         expect(telemetry.statusTexts).toEqual([]);
     });
 
+    it("starts afresh when another aircraft returns on the same ids", async () => {
+        transport.receive(sysStatus(16_800, 0, 50));
+        await vi.advanceTimersByTimeAsync(3000);
+        transport.receive(vehicleHeartbeat({ seq: 1 }));
+        expect(telemetry.battery).toBeNull();
+    });
+
     it("clears everything when the link closes", async () => {
         transport.receive(sysStatus(16_800, 0, 50));
         transport.receive(statusText("hello"));
