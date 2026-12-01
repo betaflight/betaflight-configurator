@@ -85,6 +85,12 @@ describe("planToMissionItems", () => {
         ]);
     });
 
+    it("returns to the default speed with -2, never a speed of 0", () => {
+        const { items } = planToMissionItems([wp({ speed: 10 }), wp({ speed: 0 })], { speedItems: true });
+        const speeds = items.filter((it) => it.command === MAV_CMD.DO_CHANGE_SPEED).map((it) => it.param2);
+        expect(speeds).toEqual([5.14, -2]);
+    });
+
     it("turns an orbit hold's duration into turns at the firmware's orbit rate", () => {
         // 2 m radius at the 5 m/s default is capped at 0.25 rad/s: 2π / 0.25 = 25.13 s = 251 ds.
         expect(orbitPeriodDs(0, ORBIT)).toBe(251);

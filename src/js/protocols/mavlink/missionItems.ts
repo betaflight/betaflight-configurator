@@ -123,7 +123,12 @@ export function planToMissionItems(
 
         if (!MODIFIERS.has(wp.type) && options.speedItems && speedCmS !== speedInEffect) {
             items.push(
-                item(MAV_CMD.DO_CHANGE_SPEED, { param1: SPEED_TYPE.GROUNDSPEED, param2: speedCmS / 100, param3: -1 }),
+                // -2 returns to the default speed; Betaflight refuses a speed of 0.
+                item(MAV_CMD.DO_CHANGE_SPEED, {
+                    param1: SPEED_TYPE.GROUNDSPEED,
+                    param2: speedCmS === 0 ? -2 : speedCmS / 100,
+                    param3: -1,
+                }),
             );
             speedInEffect = speedCmS;
         }
