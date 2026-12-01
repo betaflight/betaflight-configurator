@@ -184,7 +184,9 @@ export const useMavlinkMissionStore = defineStore("mavlinkMission", () => {
             return {
                 result: upload.result,
                 losses,
-                differences: kept.items ? compareMissions(intended.items, kept.items, { passRadiusKept }) : [],
+                differences: kept.items
+                    ? compareMissions(intended.items, kept.items, { passRadiusKept, orbit: orbitSettings() })
+                    : [],
                 verified: kept.items !== null,
             };
         });

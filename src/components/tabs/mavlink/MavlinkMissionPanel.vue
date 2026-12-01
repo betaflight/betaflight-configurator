@@ -167,6 +167,10 @@ const NOTE_KEYS: Record<string, string> = {
     speed: "mavlinkMissionDiffSpeed",
     duration: "mavlinkMissionDiffDuration",
     missing: "mavlinkMissionDiffMissing",
+    position: "mavlinkMissionDiffPosition",
+    altitude: "mavlinkMissionDiffAltitude",
+    value: "mavlinkMissionDiffValue",
+    extra: "mavlinkMissionDiffExtra",
 };
 
 /** What the vehicle didn't keep, one line per waypoint and kind, numbered as in the Flight Plan tab. */

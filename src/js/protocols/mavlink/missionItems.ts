@@ -143,7 +143,9 @@ export function planToMissionItems(
                     items.push(
                         item(MAV_CMD.NAV_LOITER_TURNS, {
                             ...position,
-                            param1: durationDs / orbitPeriodDs(speedCmS, orbit),
+                            // The vehicle converts turns back at the speed it will fly: the default one
+                            // when no speed items are sent.
+                            param1: durationDs / orbitPeriodDs(options.speedItems ? speedCmS : 0, orbit),
                             param3: orbit.holdRadiusCm / 100,
                         }),
                     );
@@ -193,20 +195,27 @@ export function isPositionalItem(command: number): boolean {
 /** What changed between the items sent and the items the vehicle kept, by the plan's waypoint position. */
 export interface MissionDifference {
     waypoint: number;
-    kind: "speed" | "flyover" | "duration" | "missing";
+    kind: "speed" | "flyover" | "duration" | "position" | "altitude" | "value" | "missing" | "extra";
 }
 
+/** Metres: altitudes cross the wire as float32. */
+const ALTITUDE_TOLERANCE_M = 0.01;
+/** Deciseconds: the firmware stores durations in whole deciseconds. */
+const DURATION_TOLERANCE_DS = 1.5;
+
 /**
- * Compares a sent mission with the one read back after the upload. Speed items the vehicle dropped
- * show as a speed difference on the waypoints they applied to. Set `passRadiusKept` only for firmware
- * that stores NAV_WAYPOINT's pass radius: older Betaflight reads every waypoint back with a pass
- * radius of 0 whatever it stored, so the read-back says nothing about flyover or fly-by.
+ * Compares a sent mission with the one read back after the upload, waypoint by waypoint, ignoring the
+ * rounding the wire and the firmware's units allow. Speed items the vehicle dropped show as a speed
+ * difference on the waypoints they applied to. Set `passRadiusKept` only for firmware that stores
+ * NAV_WAYPOINT's pass radius: older Betaflight reads every waypoint back with a pass radius of 0 whatever
+ * it stored, so the read-back says nothing about flyover or fly-by.
  */
 export function compareMissions(
     sent: readonly MissionItem[],
     kept: readonly MissionItem[],
-    options: { passRadiusKept: boolean },
+    options: { passRadiusKept: boolean; orbit?: OrbitSettings },
 ): MissionDifference[] {
+    const orbit = options.orbit ?? DEFAULT_ORBIT_SETTINGS;
     const differences: MissionDifference[] = [];
     const sentWaypoints = withSpeeds(sent);
     const keptWaypoints = withSpeeds(kept);
@@ -216,7 +225,15 @@ export function compareMissions(
             differences.push({ waypoint: index, kind: "missing" });
             return;
         }
-        if (isPositionalItem(wanted.item.command) && Math.abs(got.speed - wanted.speed) > 0.01) {
+        const positional = isPositionalItem(wanted.item.command);
+        if (positional && (got.item.x !== wanted.item.x || got.item.y !== wanted.item.y)) {
+            differences.push({ waypoint: index, kind: "position" });
+        }
+        const hasAltitude = positional || wanted.item.command === MAV_CMD.NAV_CONTINUE_AND_CHANGE_ALT;
+        if (hasAltitude && Math.abs(got.item.z - wanted.item.z) > ALTITUDE_TOLERANCE_M) {
+            differences.push({ waypoint: index, kind: "altitude" });
+        }
+        if (positional && Math.abs(got.speed - wanted.speed) > 0.01) {
             differences.push({ waypoint: index, kind: "speed" });
         }
         if (
@@ -226,15 +243,40 @@ export function compareMissions(
         ) {
             differences.push({ waypoint: index, kind: "flyover" });
         }
-        // Durations travel in seconds or turns, which the firmware rounds to deciseconds.
+        const wantedDuration = durationDs(wanted, orbit);
+        const keptDuration = durationDs(got, orbit);
         if (
-            Math.abs(got.item.param1 - wanted.item.param1) > 0.1 &&
-            wanted.item.command !== MAV_CMD.NAV_CONTINUE_AND_CHANGE_ALT
+            wantedDuration !== null &&
+            keptDuration !== null &&
+            Math.abs(keptDuration - wantedDuration) > DURATION_TOLERANCE_DS
         ) {
             differences.push({ waypoint: index, kind: "duration" });
         }
+        if (wanted.item.command === MAV_CMD.NAV_SET_YAW_SPEED && got.item.param2 !== wanted.item.param2) {
+            differences.push({ waypoint: index, kind: "value" });
+        }
     });
+    for (let index = sentWaypoints.length; index < keptWaypoints.length; index++) {
+        differences.push({ waypoint: index, kind: "extra" });
+    }
     return differences;
+}
+
+/**
+ * How long an item holds, in deciseconds, or null for an item without a duration. An orbit's turns
+ * convert at the speed in effect for it, as the firmware converts them.
+ */
+function durationDs(entry: { item: MissionItem; speed: number }, orbit: OrbitSettings): number | null {
+    switch (entry.item.command) {
+        case MAV_CMD.NAV_LOITER_TURNS:
+            return entry.item.param1 * orbitPeriodDs(Math.round(entry.speed * 100), orbit);
+        case MAV_CMD.NAV_WAYPOINT:
+        case MAV_CMD.NAV_LOITER_TIME:
+        case MAV_CMD.NAV_DELAY:
+            return entry.item.param1 * 10;
+        default:
+            return null;
+    }
 }
 
 /** The waypoint items of a mission, each with the ground speed in effect for it (0 for the default). */

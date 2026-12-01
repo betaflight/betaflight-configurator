@@ -9980,5 +9980,17 @@
     },
     "mavlinkMissionDiffMissing": {
         "message": "Waypoint {{waypoint}}: the flight controller did not keep it as sent."
+    },
+    "mavlinkMissionDiffPosition": {
+        "message": "Waypoint {{waypoint}}: its position was not kept."
+    },
+    "mavlinkMissionDiffAltitude": {
+        "message": "Waypoint {{waypoint}}: its altitude was not kept."
+    },
+    "mavlinkMissionDiffValue": {
+        "message": "Waypoint {{waypoint}}: its yaw rate was not kept."
+    },
+    "mavlinkMissionDiffExtra": {
+        "message": "Item {{waypoint}}: the flight controller has an item that wasn't sent."
     }
 }

@@ -102,6 +102,17 @@ describe("planToMissionItems", () => {
         expect(items[0].param1).toBeCloseTo(600 / 251, 6);
     });
 
+    it("computes orbit turns at the default speed when no speed items go with them", () => {
+        // On a 20 m radius 2 kn (103 cm/s) orbits at 0.0515 rad/s, the 5 m/s default at the 0.25 rad/s cap.
+        const wide = { holdRadiusCm: 2000, maxVelocityCmS: 500 };
+        const hold = [wp({ type: "hold", pattern: "orbit", duration: 1, speed: 2 })];
+        const withSpeed = planToMissionItems(hold, { speedItems: true, orbit: wide }).items.at(-1)!;
+        const without = planToMissionItems(hold, { speedItems: false, orbit: wide }).items.at(-1)!;
+        expect(withSpeed.param1).toBeCloseTo(600 / orbitPeriodDs(103, wide), 6);
+        expect(without.param1).toBeCloseTo(600 / orbitPeriodDs(0, wide), 6);
+        expect(without.param1).not.toBeCloseTo(withSpeed.param1, 3);
+    });
+
     it("reports a figure 8, which MAVLink can't carry, and sends a timed hold", () => {
         const result = planToMissionItems([wp({}), wp({ type: "hold", pattern: "figure8", duration: 2 })], {
             speedItems: false,
@@ -161,6 +172,40 @@ describe("compareMissions", () => {
             { waypoint: 1, kind: "flyover" },
         ]);
         expect(compareMissions(sent, flipped, { passRadiusKept: false })).toEqual([]);
+    });
+
+    it("judges an orbit's duration at each side's own speed", () => {
+        const wide = { holdRadiusCm: 2000, maxVelocityCmS: 500 };
+        const hold = [wp({ type: "hold", pattern: "orbit", duration: 1, speed: 2 })];
+        const intended = planToMissionItems(hold, { speedItems: true, orbit: wide }).items;
+        const fallback = planToMissionItems(hold, { speedItems: false, orbit: wide }).items;
+        // The speedless fallback holds as long as planned: only the speed is reported.
+        expect(compareMissions(intended, asWire(fallback), { passRadiusKept: true, orbit: wide })).toEqual([
+            { waypoint: 0, kind: "speed" },
+        ]);
+        // Turns computed at the plan's speed but flown at the default would end the hold early.
+        const atPlanSpeed = intended.filter((it) => it.command !== MAV_CMD.DO_CHANGE_SPEED);
+        expect(compareMissions(intended, atPlanSpeed, { passRadiusKept: true, orbit: wide })).toContainEqual({
+            waypoint: 0,
+            kind: "duration",
+        });
+    });
+
+    it("reports changed positions, altitudes and yaw rates, but not the wire's rounding", () => {
+        const plan = planToMissionItems([wp({}), wp({ type: "yaw_rate", speed: 30 })], { speedItems: false }).items;
+        expect(compareMissions(plan, asWire(plan), { passRadiusKept: true })).toEqual([]);
+        const moved = plan.map((it, i) => (i === 0 ? { ...it, x: it.x + 10, z: it.z + 1 } : { ...it, param2: 20 }));
+        expect(compareMissions(plan, moved, { passRadiusKept: true })).toEqual([
+            { waypoint: 0, kind: "position" },
+            { waypoint: 0, kind: "altitude" },
+            { waypoint: 1, kind: "value" },
+        ]);
+    });
+
+    it("reports items the vehicle has that weren't sent", () => {
+        const plan = planToMissionItems([wp({})], { speedItems: false }).items;
+        const extra = [...plan, ...planToMissionItems([wp({ type: "land" })], { speedItems: false }).items];
+        expect(compareMissions(plan, extra, { passRadiusKept: true })).toEqual([{ waypoint: 1, kind: "extra" }]);
     });
 
     it("reports changed durations and missing items", () => {
@@ -228,6 +273,18 @@ describe("MavlinkMissionClient", () => {
         vehicle.mission = [...plan];
         expect(await client.clear()).toBe(MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED);
         expect(vehicle.mission).toEqual([]);
+    });
+
+    it("sends nothing more once disposed, and doesn't start a queued transfer", async () => {
+        vehicle.ignore.MISSION_REQUEST_LIST = 10;
+        const download = client.download();
+        const clear = client.clear();
+        await vi.advanceTimersByTimeAsync(0);
+        client.dispose();
+        expect(await download).toEqual({ items: null, missionId: 0 });
+        expect(await clear).toBeNull();
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(vehicle.received.map((f) => f.name)).toEqual(["MISSION_REQUEST_LIST"]);
     });
 
     it("gives up on a vehicle that stops answering", async () => {

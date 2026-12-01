@@ -53,6 +53,9 @@ export class MavlinkMissionClient {
     private readonly attempts: number;
     private readonly waiters = new Set<Waiter>();
     private busy: Promise<unknown> = Promise.resolve();
+    /** Ends the transfer in progress as unanswered; run by dispose(). */
+    private readonly cancellers = new Set<() => void>();
+    private disposed = false;
 
     constructor(
         private readonly sender: ParamSender,
@@ -73,13 +76,18 @@ export class MavlinkMissionClient {
         }
     }
 
+    /** Ends the transfer in progress and any queued ones as unanswered, and sends nothing more. */
     dispose(): void {
+        this.disposed = true;
+        for (const cancel of [...this.cancellers]) {
+            cancel();
+        }
         this.waiters.clear();
     }
 
     /** Reads the stored mission item by item. */
     download(): Promise<MissionDownload> {
-        return this.exclusive(async () => {
+        return this.exclusive({ items: null, missionId: 0 }, async () => {
             const count = await this.request(
                 () => this.send("MISSION_REQUEST_LIST", { mission_type: MISSION }),
                 (f) =>
@@ -109,7 +117,7 @@ export class MavlinkMissionClient {
                               }
                             : undefined,
                 );
-                if (!received) {
+                if (!received || this.disposed) {
                     return { items: null, missionId: count.missionId };
                 }
                 items.push(received);
@@ -125,6 +133,7 @@ export class MavlinkMissionClient {
      */
     upload(items: readonly MissionItem[]): Promise<MissionUpload> {
         return this.exclusive(
+            { result: null, missionId: 0 },
             () =>
                 new Promise<MissionUpload>((resolve) => {
                     let attempt = 0;
@@ -133,8 +142,10 @@ export class MavlinkMissionClient {
                     const finish = (result: MissionUpload) => {
                         clearTimeout(timer);
                         this.waiters.delete(waiter);
+                        this.cancellers.delete(cancel);
                         resolve(result);
                     };
+                    const cancel = () => finish({ result: null, missionId: 0 });
                     const arm = () => {
                         clearTimeout(timer);
                         timer = setTimeout(onTimeout, this.timeoutMs);
@@ -172,6 +183,7 @@ export class MavlinkMissionClient {
                         }
                     };
                     this.waiters.add(waiter);
+                    this.cancellers.add(cancel);
                     sendCount();
                 }),
         );
@@ -179,7 +191,7 @@ export class MavlinkMissionClient {
 
     /** Clears the stored mission. Resolves with the MAV_MISSION_RESULT, or null with no answer. */
     async clear(): Promise<number | null> {
-        return this.exclusive(() =>
+        return this.exclusive(null, () =>
             this.request(
                 () => this.send("MISSION_CLEAR_ALL", { mission_type: MISSION }),
                 (f) => (f.name === "MISSION_ACK" && f.fields.mission_type === MISSION ? f.fields.type : undefined),
@@ -188,8 +200,10 @@ export class MavlinkMissionClient {
     }
 
     /** Transfers can't interleave: their messages carry no transfer id. */
-    private exclusive<T>(task: () => Promise<T>): Promise<T> {
-        const run = this.busy.then(task, task);
+    private exclusive<T>(cancelled: T, task: () => Promise<T>): Promise<T> {
+        // A transfer queued behind one that a dispose() ended doesn't start.
+        const guarded = () => (this.disposed ? Promise.resolve(cancelled) : task());
+        const run = this.busy.then(guarded, guarded);
         this.busy = run.catch(() => undefined);
         return run;
     }
@@ -203,6 +217,9 @@ export class MavlinkMissionClient {
             | "MISSION_ACK"
             | "MISSION_CLEAR_ALL",
     >(name: N, input: Record<string, number>): Promise<boolean> {
+        if (this.disposed) {
+            return Promise.resolve(false);
+        }
         return this.sender.send(name, {
             ...input,
             target_system: this.target.sysid,
@@ -221,8 +238,10 @@ export class MavlinkMissionClient {
             const finish = (result: T | null) => {
                 clearTimeout(timer);
                 this.waiters.delete(waiter);
+                this.cancellers.delete(cancel);
                 resolve(result);
             };
+            const cancel = () => finish(null);
             const waiter: Waiter = (frame) => {
                 const result = match(frame);
                 if (result !== undefined) {
@@ -235,6 +254,7 @@ export class MavlinkMissionClient {
                 timer = setTimeout(() => (attempt < this.attempts ? attemptOnce() : finish(null)), this.timeoutMs);
             };
             this.waiters.add(waiter);
+            this.cancellers.add(cancel);
             attemptOnce();
         });
     }
