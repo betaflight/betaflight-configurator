@@ -73,6 +73,8 @@ export const useMavlinkStore = defineStore("mavlink", () => {
     let link: MavlinkLink | null = null;
     /** Identifies the newest connect; a connect that finishes after being superseded gives up its link. */
     let attemptId = 0;
+    /** Settles once every link this store has let go of has finished closing. */
+    let closing: Promise<void> = Promise.resolve();
     let clock: ReturnType<typeof setInterval> | null = null;
     let versionTimer: ReturnType<typeof setTimeout> | null = null;
     // Lets tests and later slices swap the link's transport factory or timing.
@@ -164,7 +166,8 @@ export const useMavlinkStore = defineStore("mavlink", () => {
     }
 
     function onAutopilotVersion(frame: MavlinkFrame<"AUTOPILOT_VERSION">): void {
-        if (!vehicle.value || frame.sysid !== vehicle.value.sysid) {
+        // Another component of the vehicle (a companion computer, a gimbal) may answer or broadcast its own.
+        if (!vehicle.value || frame.sysid !== vehicle.value.sysid || frame.compid !== vehicle.value.compid) {
             return;
         }
         const { fields } = frame;
@@ -209,6 +212,8 @@ export const useMavlinkStore = defineStore("mavlink", () => {
         // Taken first: a disconnect, or a newer connect, from here on supersedes this attempt.
         const attempt = ++attemptId;
         await closeLink();
+        // A link let go of earlier (an unawaited disconnect, a superseded attempt) may still hold the port.
+        await closing;
         if (attempt !== attemptId) {
             return false;
         }
@@ -218,7 +223,7 @@ export const useMavlinkStore = defineStore("mavlink", () => {
         const opened = await next.connect(target, options);
         if (attempt !== attemptId) {
             if (opened) {
-                await next.disconnect();
+                await trackClose(next);
             }
             return false;
         }
@@ -253,7 +258,17 @@ export const useMavlinkStore = defineStore("mavlink", () => {
         current.removeEventListener("message", onMessage);
         current.removeEventListener("close", onClose);
         onClose();
-        await current.disconnect();
+        await trackClose(current);
+    }
+
+    /** Disconnects a link the store has let go of; connect() waits for it before opening another. */
+    function trackClose(released: MavlinkLink): Promise<void> {
+        const closed = released.disconnect().then(
+            () => undefined,
+            () => undefined,
+        );
+        closing = Promise.all([closing, closed]).then(() => undefined);
+        return closed;
     }
 
     /** Subscribes to every decoded frame; returns the unsubscribe function. */
