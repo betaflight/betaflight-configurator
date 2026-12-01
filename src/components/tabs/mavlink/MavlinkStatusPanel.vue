@@ -1,13 +1,15 @@
 <template>
-    <UiBox :title="$t('mavlinkStatusTitle')">
+    <UiBox type="neutral" :title="$t('mavlinkStatusTitle')">
         <p v-if="mavlink.status !== 'connected'" class="text-sm text-muted">{{ $t("mavlinkNotConnected") }}</p>
         <p v-else-if="!vehicle" class="text-sm text-muted" data-testid="mavlink-waiting">
             {{ $t("mavlinkNoVehicle") }}
         </p>
         <template v-else>
-            <p v-if="!mavlink.vehicleAlive" class="text-sm text-warning" role="alert">
-                {{ $t("mavlinkVehicleLost") }}
-            </p>
+            <UiBox v-if="!mavlink.vehicleAlive" role="alert" highlight>
+                <p class="text-sm">
+                    {{ $t("mavlinkVehicleLost") }}
+                </p>
+            </UiBox>
             <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                 <dt>{{ $t("mavlinkAutopilot") }}</dt>
                 <dd data-testid="mavlink-autopilot">

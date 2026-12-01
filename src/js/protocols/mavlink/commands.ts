@@ -96,7 +96,7 @@ export class MavlinkCommandClient {
         if (frame.sysid !== this.target.sysid || frame.compid !== this.target.compid) {
             return;
         }
-        for (const waiter of [...this.waiters]) {
+        for (const waiter of this.waiters) {
             waiter(frame);
         }
     }
@@ -187,7 +187,7 @@ export class MavlinkCommandClient {
     /** Ends pending commands as unanswered and sends nothing more, queued commands included. */
     dispose(): void {
         this.disposed = true;
-        for (const cancel of [...this.cancellers]) {
+        for (const cancel of this.cancellers) {
             cancel();
         }
         this.waiters.clear();
