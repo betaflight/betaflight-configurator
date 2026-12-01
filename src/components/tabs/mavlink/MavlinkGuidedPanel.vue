@@ -244,8 +244,6 @@ let centredOnVehicle = false;
 
 function setupLayers(map: LocatedMapInstance): void {
     instance.value = map;
-    // initMap puts the craft at the map centre; hide it until the vehicle reports a position.
-    map.iconFeature.setStyle(new Style());
     homeFeature.setStyle(markerStyle("--map-waypoint"));
     targetFeature.setStyle(markerStyle("--map-waypoint-selected"));
     markers.addFeatures([homeFeature, targetFeature]);
@@ -257,6 +255,7 @@ function setupLayers(map: LocatedMapInstance): void {
         targetLat.value = lat;
         targetLon.value = lon;
     });
+    // initMap puts the craft at the map centre; this hides it until the vehicle reports a position.
     updateVehicle();
     updateHome();
     updateMission();
@@ -314,7 +313,14 @@ function place(feature: Feature<Point>, point: { lat: number; lon: number } | nu
 function updateVehicle(): void {
     const map = instance.value;
     const position = telemetry.position;
-    if (!map || !position) {
+    if (!map) {
+        return;
+    }
+    // No position (the link dropped, or another vehicle has yet to report one): hide the craft, and
+    // centre on the next position reported.
+    if (!position) {
+        map.iconFeature.setStyle(new Style());
+        centredOnVehicle = false;
         return;
     }
     const coordinate = fromLonLat([position.lon, position.lat]);

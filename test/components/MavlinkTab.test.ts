@@ -495,6 +495,38 @@ describe("MavlinkGuidedPanel", () => {
         expect(iconFeature.setStyle).toHaveBeenLastCalledWith(gps);
     });
 
+    it("hides the craft again when the link drops", async () => {
+        shallowMount(MavlinkGuidedPanel, mountOptions);
+        const iconFeature = { setStyle: vi.fn() };
+        const gps = { name: "gps-style" };
+        located.onReady!({
+            map: { addLayer: vi.fn(), on: vi.fn() },
+            mapView: { setCenter: vi.fn() },
+            iconGeometry: { setCoordinates: vi.fn() },
+            iconFeature,
+            iconStyleGPS: gps,
+        });
+        transport.receive(
+            vehicleFrame("GLOBAL_POSITION_INT", {
+                time_boot_ms: 0,
+                lat: -338500000,
+                lon: 1512100000,
+                alt: 0,
+                relative_alt: 0,
+                vx: 0,
+                vy: 0,
+                vz: 0,
+                hdg: 0,
+            }),
+        );
+        await flushPromises();
+        expect(iconFeature.setStyle).toHaveBeenLastCalledWith(gps);
+
+        transport.drop();
+        await flushPromises();
+        expect(iconFeature.setStyle).not.toHaveBeenLastCalledWith(gps);
+    });
+
     it("pauses at once, without a confirmation", async () => {
         const pause = accepted();
         control.pause = pause;
