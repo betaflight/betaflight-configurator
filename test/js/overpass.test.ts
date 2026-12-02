@@ -112,6 +112,40 @@ describe("distanceTo", () => {
     });
 });
 
+describe("distanceTo across the ±180° meridian", () => {
+    // Taveuni, Fiji, straddles 180°. Launch just west of it.
+    const lat = -16.8;
+    const lon = 179.999;
+    const mPerDegLon = 111_320 * Math.cos((lat * Math.PI) / 180);
+
+    it("measures an ordinary nearby node on the same side (control)", () => {
+        const mast: OverpassElement = { type: "node", id: 1, lat, lon: 179.997, tags: { man_made: "mast" } };
+        expect(distanceTo(mast, lat, lon)).toBeCloseTo(0.002 * mPerDegLon, 0);
+    });
+
+    it("measures a node just across the seam as nearby", () => {
+        const mast: OverpassElement = { type: "node", id: 1, lat, lon: -179.999, tags: { man_made: "mast" } };
+        expect(distanceTo(mast, lat, lon)).toBeCloseTo(0.002 * mPerDegLon, 0);
+        expect(parseObstacles([mast], lat, lon, 500).map((o) => o.id)).toEqual(["node/1"]);
+    });
+
+    it("measures a long way crossing the seam to its nearest point", () => {
+        // A power line 100 m north, with vertices about 5 km either side of the seam.
+        const north = lat + 100 / 111_320;
+        const line: OverpassElement = {
+            type: "way",
+            id: 2,
+            geometry: [
+                { lat: north, lon: 179.95 },
+                { lat: north, lon: -179.95 },
+            ],
+            tags: { power: "line" },
+        };
+        expect(distanceTo(line, lat, lon)).toBeCloseTo(100, 0);
+        expect(parseObstacles([line], lat, lon, 500).map((o) => o.id)).toEqual(["way/2"]);
+    });
+});
+
 describe("parseMeters", () => {
     it.each([
         ["120", 120],

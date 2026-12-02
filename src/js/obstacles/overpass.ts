@@ -19,27 +19,6 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-/*
- * This file is part of Betaflight.
- *
- * Betaflight is free software. You can redistribute this software
- * and/or modify this software under the terms of the GNU General
- * Public License as published by the Free Software Foundation,
- * either version 3 of the License, or (at your option) any later
- * version.
- *
- * Betaflight is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- *
- * See the GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public
- * License along with this software.
- *
- * If not, see <http://www.gnu.org/licenses/>.
- */
-
 /**
  * Ground obstacles near a location, from OpenStreetMap through the Overpass API.
  *
@@ -105,9 +84,18 @@ export function buildQuery(lat: number, lon: number, radius: number): string {
     ].join("\n");
 }
 
-/** Equirectangular projection to metres around a reference latitude; accurate over a few km. */
+/** A longitude difference wrapped to [-180, 180), so points across the ±180° seam stay close. */
+function wrapLongitude(degrees: number): number {
+    return ((((degrees + 180) % 360) + 360) % 360) - 180;
+}
+
+/**
+ * Equirectangular projection to metres around a reference latitude; accurate over a few km.
+ * Each point is wrapped relative to the reference, which keeps a way continuous across the seam
+ * as long as it stays within 180° of longitude of it (any way near a launch point does).
+ */
 function project(lat: number, lon: number, refLat: number, refLon: number): [number, number] {
-    const x = (lon - refLon) * METERS_PER_DEGREE_LAT * Math.cos((refLat * Math.PI) / 180);
+    const x = wrapLongitude(lon - refLon) * METERS_PER_DEGREE_LAT * Math.cos((refLat * Math.PI) / 180);
     const y = (lat - refLat) * METERS_PER_DEGREE_LAT;
     return [x, y];
 }
