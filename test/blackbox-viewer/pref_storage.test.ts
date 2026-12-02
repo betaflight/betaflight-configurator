@@ -22,6 +22,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrefStorage } from "../../src/blackbox-viewer/pref_storage";
 
+/** get()'s handler runs before get() returns (the viewer's startup relies on it); "never called" if not. */
 const read = (prefs: PrefStorage, name: string) => {
     let value: unknown = "never called";
     prefs.get(name, (v) => {
@@ -94,23 +95,16 @@ describe("PrefStorage", () => {
         }
     });
 
-    it("uses chrome.storage.local where the Chrome Apps API exists", () => {
-        const store: Record<string, unknown> = {};
-        vi.stubGlobal("chrome", {
-            storage: {
-                local: {
-                    get: (name: string, callback: (data: Record<string, unknown>) => void) =>
-                        callback({ [name]: store[name] }),
-                    set: (data: Record<string, unknown>) => Object.assign(store, data),
-                },
-            },
-        });
-        const prefs = new PrefStorage("p-");
+    it("ignores a chrome.storage object and stays on localStorage", () => {
+        const local = { get: vi.fn(), set: vi.fn() };
+        vi.stubGlobal("chrome", { storage: { local } });
+        const prefs = new PrefStorage();
 
-        prefs.set("x", { v: 1 });
+        prefs.set("x", 1);
 
-        expect(store).toEqual({ "p-x": { v: 1 } });
-        expect(read(prefs, "x")).toEqual({ v: 1 });
-        expect(localStorage.getItem("p-x")).toBeNull();
+        expect(read(prefs, "x")).toBe(1);
+        expect(localStorage.getItem("x")).toBe("1");
+        expect(local.get).not.toHaveBeenCalled();
+        expect(local.set).not.toHaveBeenCalled();
     });
 });
