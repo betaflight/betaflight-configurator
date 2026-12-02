@@ -3286,6 +3286,10 @@
     "servosOutputUnused": {
         "message": "Unused"
     },
+    "servosOutputUnusedCliServo": {
+        "message": "Unused (CLI servo {{index}})",
+        "description": "Accessible name for an unused servo row, used inside 'Forward channel X to servo ...'"
+    },
     "servosCliServoHint": {
         "message": "In the CLI, the servo command uses firmware servo numbers instead: {{map}}."
     },

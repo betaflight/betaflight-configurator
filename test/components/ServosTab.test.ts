@@ -19,7 +19,11 @@ vi.mock("../../src/js/msp", () => ({ default: { promise: vi.fn(), send_message: 
 vi.mock("../../src/js/msp/MSPHelper", () => ({ mspHelper: { sendServoConfigurations: vi.fn() } }));
 vi.mock("../../src/composables/useReboot", () => ({ useReboot: () => ({ saveToEeprom: vi.fn() }) }));
 vi.mock("../../src/js/localization", () => ({ i18n: { getMessage: (key: string) => key } }));
-vi.mock("i18next-vue", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("i18next-vue", () => ({
+    useTranslation: () => ({
+        t: (key: string, params?: object) => (params ? `${key} ${JSON.stringify(params)}` : key),
+    }),
+}));
 vi.mock("../../src/js/gui_log", () => ({ gui_log: vi.fn() }));
 
 const SERVO = { min: 1000, middle: 1500, max: 2000, rate: 100, indexOfChannelToForward: 255, reversedInputSources: 0 };
@@ -112,6 +116,56 @@ describe("Servos MSP wiring", () => {
             { value: 2, label: "BOXSERVO2" },
             { value: 3, label: "BOXSERVO3" },
         ]);
+    });
+
+    it("names unused rows by CLI servo number, so their forwarding boxes differ", () => {
+        const name = (vm() as unknown as { rowAccessibleName: (row: object) => string }).rowAccessibleName;
+
+        expect(name({ slot: null, target: 5, label: "servosOutputUnused" })).toBe(
+            'servosOutputUnusedCliServo {"index":5}',
+        );
+        expect(name({ slot: 1, target: 4, label: "Servo 2" })).toBe("Servo 2");
+    });
+
+    describe("deleting a custom mixer rule", () => {
+        const rule = { target: 3, input: 0, rate: 100, speed: 0, min: 0, max: 100, box: 0 };
+        const remove = (idx: number) =>
+            (vm() as unknown as { removeServoMixRule: (i: number) => Promise<void> }).removeServoMixRule(idx);
+
+        beforeEach(async () => {
+            wrapper.unmount();
+            fcStore.mixerConfig.mixer = MIXER_IDS.CUSTOM_AIRPLANE;
+            fcStore.servoRules = [{ ...rule }, { ...rule, target: 4 }];
+            wrapper = shallowMount(ServosTab, {
+                attachTo: document.body,
+                global: { renderStubDefaultSlot: true, mocks: { $t: (key: string) => key } },
+            });
+            await flushPromises();
+        });
+
+        // The stubs aren't focusable, so read which element focus() was called on.
+        function focusedTarget(focus: ReturnType<typeof vi.spyOn>) {
+            const el = focus.mock.contexts.at(-1) as HTMLElement;
+            return el.hasAttribute("data-rule-add") ? "add" : el.getAttribute("data-rule-delete");
+        }
+
+        it("moves focus to the rule above when the last one is deleted, then to Add rule", async () => {
+            const focus = vi.spyOn(HTMLElement.prototype, "focus");
+
+            await remove(1);
+            expect(focusedTarget(focus)).toBe("0");
+
+            await remove(0);
+            expect(focusedTarget(focus)).toBe("add");
+        });
+
+        it("moves focus to the rule that took the deleted one's place", async () => {
+            const focus = vi.spyOn(HTMLElement.prototype, "focus");
+
+            await remove(0);
+
+            expect(focusedTarget(focus)).toBe("0");
+        });
     });
 
     describe("when the servo mixer rules couldn't be read", () => {

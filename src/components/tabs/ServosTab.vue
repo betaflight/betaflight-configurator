@@ -80,7 +80,9 @@
                                         type="checkbox"
                                         class="size-4"
                                         :checked="servoConfigs[row.target].indexOfChannelToForward === ch - 1"
-                                        :aria-label="$t('servosForwardChannel', { channel: ch, servo: row.label })"
+                                        :aria-label="
+                                            $t('servosForwardChannel', { channel: ch, servo: rowAccessibleName(row) })
+                                        "
                                         @change="setChannelForward(row.target, ch - 1, $event)"
                                     />
                                 </div>
@@ -259,6 +261,7 @@
                                         size="xs"
                                         :title="$t('servosMixerDeleteRule')"
                                         :aria-label="ruleFieldLabel(idx, 'servosMixerDeleteRule')"
+                                        :data-rule-delete="idx"
                                         :disabled="isSaving"
                                         @click="removeServoMixRule(idx)"
                                     />
@@ -275,6 +278,7 @@
                                 icon="i-lucide-plus"
                                 size="xs"
                                 variant="outline"
+                                data-rule-add
                                 :disabled="servoMixRules.length >= MAX_SERVO_RULES || mixerLoadFailed || isSaving"
                                 @click="addServoMixRule"
                             />
@@ -343,7 +347,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, onMounted, nextTick } from "vue";
 import BaseTab from "./BaseTab.vue";
 import WikiButton from "@/components/elements/WikiButton.vue";
 import UiBox from "@/components/elements/UiBox.vue";
@@ -513,9 +517,15 @@ function addServoMixRule() {
     mixerDirty.value = true;
 }
 
-function removeServoMixRule(idx: number) {
+// The focused Delete button goes away with its rule, so keep keyboard focus in the list:
+// the rule that moved into this slot, else the one above, else Add rule.
+async function removeServoMixRule(idx: number) {
     servoMixRules.splice(idx, 1);
     mixerDirty.value = true;
+    await nextTick();
+    const next = Math.min(idx, servoMixRules.length - 1);
+    const selector = next >= 0 ? `[data-rule-delete="${next}"]` : "[data-rule-add]";
+    document.querySelector<HTMLElement>(selector)?.focus();
 }
 
 function onMixRuleChange() {
@@ -552,6 +562,12 @@ function getBarHeight(value: number) {
 function getBarOpacity(value: number) {
     const alpha = clamp((value - 1000) / 1000, 0, 1);
     return alpha.toFixed(2);
+}
+
+// Every unused row shows the same "Unused" label, so screen readers also get the CLI servo
+// number to tell their controls apart.
+function rowAccessibleName(row: { slot: number | null; target: number; label: string }) {
+    return row.slot == null ? t("servosOutputUnusedCliServo", { index: row.target }) : row.label;
 }
 
 // The column headers aren't tied to the controls, so each one names its rule and field.
