@@ -48,6 +48,7 @@ jobs:
     concurrency:
       group: cloudflare-pages-${{ inputs.branch_name }}
       cancel-in-progress: false
+      queue: max
     outputs:
       deployment_url: ${{ steps.deploy.outputs.pages-deployment-url }}
       deployment_alias_url: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
