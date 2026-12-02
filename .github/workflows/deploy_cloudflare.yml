@@ -17,6 +17,11 @@ on:
         required: false
         type: string
         default: ''
+      newest_on_line:
+        description: 'Release tag that must still be the newest stable release on its year.month line, or the deploy is skipped (optional)'
+        required: false
+        type: string
+        default: ''
     secrets:
       CLOUDFLARE_API_TOKEN:
         required: true
@@ -40,11 +45,32 @@ jobs:
       deployments: write
     environment:
       name: ${{ inputs.environment_name != '' && inputs.environment_name || github.ref_name }}
+    concurrency:
+      group: cloudflare-pages-${{ inputs.branch_name }}
+      cancel-in-progress: false
     outputs:
       deployment_url: ${{ steps.deploy.outputs.pages-deployment-url }}
       deployment_alias_url: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
     steps:
+      - name: Check the release is still the newest on its line
+        id: line
+        if: inputs.newest_on_line != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.newest_on_line }}
+        run: |
+          LINE="$(echo "$RELEASE_TAG" | cut -d. -f1,2)."
+          STABLE=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')
+          NEWEST=$(printf '%s\n%s\n' "$RELEASE_TAG" "$STABLE" | awk -v line="$LINE" 'index($0, line) == 1' | sort -V | tail -n1)
+          echo "Current: $RELEASE_TAG, newest on ${LINE%.}: $NEWEST"
+          if [ "$RELEASE_TAG" = "$NEWEST" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Download build artifact
+        if: steps.line.outputs.skip != 'true'
         uses: actions/download-artifact@v7
         with:
           name: dist-files
@@ -52,6 +78,7 @@ jobs:
 
       - name: Resolve source commit
         id: commit
+        if: steps.line.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REF: ${{ inputs.commit_ref != '' && inputs.commit_ref || github.sha }}
@@ -62,6 +89,7 @@ jobs:
 
       - name: Deploy to Cloudflare Pages
         id: deploy
+        if: steps.line.outputs.skip != 'true'
         uses: cloudflare/wrangler-action@ebbaa1584979971c8614a24965b4405ff95890e0 # v4.0.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

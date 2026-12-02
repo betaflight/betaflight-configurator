@@ -105,7 +105,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       is_latest: ${{ steps.check.outputs.is_latest }}
-      is_line_latest: ${{ steps.line.outputs.is_line_latest }}
     steps:
       - name: Check if this is the latest release with retry
         id: check
@@ -138,28 +137,12 @@ jobs:
           echo "is_latest=false" >> $GITHUB_OUTPUT
           echo "✗ Not the latest release after $MAX_RETRIES attempts. Current: $RELEASE_TAG, Latest: $LATEST_TAG"
 
-      - name: Check if this is the newest release on its line
-        id: line
-        env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          LINE="$(echo "$RELEASE_TAG" | cut -d. -f1,2)."
-          NEWEST=$({ echo "$RELEASE_TAG"; gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name'; } \
-            | awk -v line="$LINE" 'index($0, line) == 1' | sort -V | tail -n1)
-          echo "Current: $RELEASE_TAG, newest on ${LINE%.}: $NEWEST"
-          if [ "$RELEASE_TAG" = "$NEWEST" ]; then
-            echo "is_line_latest=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "is_line_latest=false" >> "$GITHUB_OUTPUT"
-          fi
-
   # Deploy to the release line's Cloudflare branch alias (2026.12.1 -> 2026-12),
   # which backs the versioned subdomain (2026-12.app.betaflight.com).
   modern_deploy_tag:
     name: Deploy Release Tag
-    needs: [modern_build, prepare_environment, check_latest]
-    if: needs.check_latest.outputs.is_line_latest == 'true'
+    needs: [modern_build, prepare_environment]
+    if: ${{ !github.event.release.prerelease }}
     permissions:
       actions: read
       contents: read
@@ -168,6 +151,7 @@ jobs:
     with:
       branch_name: ${{ needs.prepare_environment.outputs.line_alias }}
       environment_name: ${{ needs.prepare_environment.outputs.env_name }}
+      newest_on_line: ${{ github.event.release.tag_name }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
