@@ -1,5 +1,5 @@
 {
-    "appId": "com.betaflight.android",
+    "appId": "com.betaflight.android.capacitor",
     "appName": "Betaflight App",
     "webDir": "src/dist"
 }
