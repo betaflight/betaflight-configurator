@@ -156,28 +156,24 @@ describe("UiBox collapsible behaviour", () => {
         });
         await nextTick();
 
-        // border-2 is always present so the box geometry — and the absolutely
-        // positioned title pill — does not shift on toggle; collapsed = transparent.
+        // border-2 is always present so the box geometry — and the title pill
+        // anchored inside it — does not shift on toggle; collapsed = transparent.
         const outerDiv = wrapper.container.querySelector("div.relative.rounded-lg");
         expect(outerDiv).toBeTruthy();
         expect(outerDiv.classList.contains("border-2")).toBe(true);
         expect(outerDiv.classList.contains("border-transparent")).toBe(true);
-        // Collapsed box reserves height so the pill's lower half does not overlap siblings.
-        expect(outerDiv.classList.contains("min-h-6")).toBe(true);
 
         // Open it
         const pill = wrapper.container.querySelector("[role='button']");
         pill.click();
         await nextTick();
 
-        // When open, the transparent border is replaced by the coloured border
-        // and the reserved min-height is dropped.
+        // When open, the transparent border is replaced by the coloured border.
         expect(outerDiv.classList.contains("border-2")).toBe(true);
         expect(outerDiv.classList.contains("border-transparent")).toBe(false);
-        expect(outerDiv.classList.contains("min-h-6")).toBe(false);
     });
 
-    it("keeps the title pill absolutely positioned in both collapsed and open states", async () => {
+    it("sizes a collapsed box by its title pill and keeps the pill on the top border", async () => {
         wrapper = mountWithProps(UiBox, {
             title: "Pill Position",
             collapsible: true,
@@ -185,18 +181,23 @@ describe("UiBox collapsible behaviour", () => {
         });
         await nextTick();
 
-        // Collapsed: pill stays anchored to the top border (no relative-flow reflow)
+        // Collapsed: the pill is in flow, so a w-fit box keeps the pill's width instead of
+        // shrinking to its border and leaving the pill to be clipped by a scrolling parent.
+        // ml-4 plus the -50% lift puts it where the absolute legend sits when open.
         let pill = wrapper.container.querySelector("[role='button']");
-        expect(pill.classList.contains("absolute")).toBe(true);
-        expect(pill.classList.contains("relative")).toBe(false);
+        expect(pill.classList.contains("absolute")).toBe(false);
+        expect(pill.classList.contains("ml-4")).toBe(true);
+        expect(pill.classList.contains("translate-y-[-50%]")).toBe(true);
 
         pill.click();
         await nextTick();
 
-        // Open: still absolute in the same spot
+        // Open: the legend straddles the top border.
         pill = wrapper.container.querySelector("[role='button']");
         expect(pill.classList.contains("absolute")).toBe(true);
-        expect(pill.classList.contains("relative")).toBe(false);
+        expect(pill.classList.contains("top-0")).toBe(true);
+        expect(pill.classList.contains("left-4")).toBe(true);
+        expect(pill.classList.contains("translate-y-[-50%]")).toBe(true);
     });
 
     it("does not render spacer div when not collapsible", async () => {

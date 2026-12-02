@@ -11,9 +11,11 @@
                     <p v-html="$t('vtxHelp')"></p>
                 </UiBox>
 
-                <!-- Not supported -->
+                <!-- Not supported: point at the device box below when this build has one, else at the Ports tab -->
                 <UiBox highlight v-show="!vtxSupported" class="mt-3 w-full sm:w-96">
-                    <div v-html="$t('vtxMessageNotSupported')"></div>
+                    <div
+                        v-html="$t(vtxPortAvailable ? 'vtxMessageNotSupported' : 'vtxMessageNotSupportedPortsTab')"
+                    ></div>
                 </UiBox>
 
                 <!-- Table not configured / factory bands warnings -->
