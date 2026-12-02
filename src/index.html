@@ -19,10 +19,9 @@
         <!-- Every dialog lives in Vue now (see src/components/dialogs). Do not add markup after
              <app></app>: it would be parsed as slot content and dropped, since App.vue has no slot. -->
         <div id="main-wrapper">
+            <!-- The teleport target shares the app stacking context so dialogs can cover it. -->
+            <div class="floating-connect"></div>
             <app></app>
         </div>
-        <!-- Teleport target for the compact layout's floating connect control. Vue requires a
-             teleport target to exist outside the component tree that renders into it. -->
-        <div class="floating-connect"></div>
     </body>
 </html>
