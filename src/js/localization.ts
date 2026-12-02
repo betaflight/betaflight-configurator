@@ -133,12 +133,31 @@ const supportedLocales: UiLocale[] = [
 const languagesAvailables = supportedLocales.map((locale) => locale.code);
 
 /**
+ * Crowdin "in context" translation: the Crowdin project uses Acholi (`ach`) as its pseudo
+ * language, and its export carries the string ids instead of text. This build is dedicated to
+ * in-context translation: it always runs in that language and loads the Crowdin editor
+ * overlay. The language is never offered in the pickers.
+ */
+const CROWDIN_PSEUDO_LANGUAGE = "ach";
+const CROWDIN_PROJECT = "betaflight-configurator";
+const CROWDIN_JIPT_URL = "https://cdn.crowdin.com/jipt/jipt.js";
+const crowdinLocale: UiLocale = { ...en, name: "Crowdin in-context", code: CROWDIN_PSEUDO_LANGUAGE };
+
+function loadCrowdinOverlay(): void {
+    const jipt = ((globalThis as Record<string, unknown>)._jipt ??= []) as unknown[][];
+    jipt.push(["project", CROWDIN_PROJECT]);
+    const script = document.createElement("script");
+    script.src = CROWDIN_JIPT_URL;
+    document.head.append(script);
+}
+
+/**
  * Keyed on the lowercased code so lookups can be case-insensitive: browsers are not
  * consistent about the case of the region subtag, and preferences stored by older
  * versions predate the move to BCP 47.
  */
 const localesByCode = new Map(
-    supportedLocales.map((locale) => [locale.code.replaceAll("_", "-").toLowerCase(), locale]),
+    [...supportedLocales, crowdinLocale].map((locale) => [locale.code.replaceAll("_", "-").toLowerCase(), locale]),
 );
 
 /**
@@ -174,7 +193,9 @@ const i18n: I18n = {
      * Functions that depend on the i18n framework
      */
     init(cb) {
-        getStoredUserLocale(function (userLanguage) {
+        getStoredUserLocale(function () {
+            const userLanguage = CROWDIN_PSEUDO_LANGUAGE;
+            loadCrowdinOverlay();
             i18next.use(HttpBackend).init(
                 {
                     lng: userLanguage,
