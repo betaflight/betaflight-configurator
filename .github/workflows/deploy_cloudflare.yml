@@ -12,6 +12,11 @@ on:
         required: false
         type: string
         default: ''
+      commit_ref:
+        description: 'Commit the build came from, shown as the deployment source (defaults to github.sha)'
+        required: false
+        type: string
+        default: ''
     secrets:
       CLOUDFLARE_API_TOKEN:
         required: true
@@ -45,10 +50,20 @@ jobs:
           name: dist-files
           path: src/dist
 
+      - name: Resolve source commit
+        id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.commit_ref != '' && inputs.commit_ref || github.sha }}
+        run: |
+          COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF")
+          echo "sha=$(jq -r .sha <<< "$COMMIT")" >> "$GITHUB_OUTPUT"
+          echo "message=$(jq -r '.commit.message | split("\n")[0] | gsub("[\"\\\\]"; "")' <<< "$COMMIT")" >> "$GITHUB_OUTPUT"
+
       - name: Deploy to Cloudflare Pages
         id: deploy
         uses: cloudflare/wrangler-action@ebbaa1584979971c8614a24965b4405ff95890e0 # v4.0.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy src/dist --project-name=${{ vars.CLOUDFLARE_PROJECT_NAME }} --branch=${{ inputs.branch_name }} --commit-dirty=true
+          command: pages deploy src/dist --project-name=${{ vars.CLOUDFLARE_PROJECT_NAME }} --branch=${{ inputs.branch_name }} --commit-hash=${{ steps.commit.outputs.sha }} --commit-message="${{ steps.commit.outputs.message }}" --commit-dirty=true
