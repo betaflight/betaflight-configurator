@@ -354,6 +354,9 @@ export class UsbDfuProtocol extends EventTarget {
         const connectionStore = useConnectionStore();
         if (this._connecting) {
             console.warn(`${this.logHead} Connect already in progress, ignoring duplicate call`);
+            // Release the caller's flasher UI, which entered flashingInProgress for this request. The
+            // session in progress keeps its own options, so this doesn't touch it.
+            options?.resetFlashingState?.();
             return;
         }
         this._connecting = true;

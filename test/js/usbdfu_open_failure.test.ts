@@ -233,6 +233,23 @@ describe("DFU open failure diagnostics", () => {
         expect(hooks.resetFlashingState).toHaveBeenCalledTimes(resets);
     });
 
+    it("releases the caller's flasher when a connect is ignored because another is in progress", async () => {
+        const inProgress = recordFlasherHooks();
+        const ignored = recordFlasherHooks();
+        const dfu = createDfu(new FailingOpenTransport(accessDenied()), inProgress.hooks);
+        const getDevices = vi.spyOn(dfu, "getDevices");
+        dfu._connecting = true;
+
+        await dfu.connect("usb_test", null, { ...ignored.hooks, flashMessageTypes });
+
+        expect(getDevices).not.toHaveBeenCalled();
+        expect(ignored.hooks.resetFlashingState).toHaveBeenCalledTimes(1);
+        // The session in progress keeps its own hooks and state.
+        expect(inProgress.hooks.resetFlashingState).not.toHaveBeenCalled();
+        expect(dfu.options?.resetFlashingState).toBe(inProgress.hooks.resetFlashingState);
+        expect(dfu._connecting).toBe(true);
+    });
+
     it("treats releaseInterface as a no-op when no device was ever opened", async () => {
         const transport = new RealWebUsbDfuTransport();
         transport.usbDevice = null;
