@@ -83,6 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       env_name: ${{ steps.version.outputs.env_name }}
+      line_alias: ${{ steps.version.outputs.line_alias }}
     steps:
       - name: Extract version for environment
         id: version
@@ -94,6 +95,7 @@ jobs:
           # Append -maintenance
           ENV_NAME="${VERSION}-maintenance"
           echo "env_name=${ENV_NAME}" >> $GITHUB_OUTPUT
+          echo "line_alias=${VERSION//./-}" >> $GITHUB_OUTPUT
           echo "Environment will be: ${ENV_NAME}"
 
   check_latest:
@@ -135,8 +137,8 @@ jobs:
           echo "is_latest=false" >> $GITHUB_OUTPUT
           echo "✗ Not the latest release after $MAX_RETRIES attempts. Current: $RELEASE_TAG, Latest: $LATEST_TAG"
 
-  # Deploy with the release tag as the Cloudflare branch alias. The
-  # x.y-maintenance alias is handled by the push deploy when the branch moves.
+  # Deploy to the release line's Cloudflare branch alias (2026.12.1 -> 2026-12),
+  # which backs the versioned subdomain (2026-12.app.betaflight.com).
   modern_deploy_tag:
     name: Deploy Release Tag
     needs: [modern_build, prepare_environment]
@@ -146,7 +148,7 @@ jobs:
       deployments: write
     uses: ./.github/workflows/deploy_cloudflare.yml
     with:
-      branch_name: ${{ github.event.release.tag_name }}
+      branch_name: ${{ needs.prepare_environment.outputs.line_alias }}
       environment_name: ${{ needs.prepare_environment.outputs.env_name }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
