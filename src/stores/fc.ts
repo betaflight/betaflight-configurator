@@ -271,6 +271,11 @@ export function createInitialState(): FcState {
         ledStrip: [],
         ledStripAdvanced: null,
         ledStripProfile: null,
+        ledStripProfiles: [],
+        ledStripProfileCount: 1,
+        ledStripProfileNames: ["", "", ""],
+        ledStripProfileNameRequest: 0,
+        ledStripMultiProfileSupported: false,
         ledColors: [],
         ledModeColors: [],
         pidController: {

@@ -29,6 +29,104 @@ import semver from "semver";
 import { addArrayElement, addArrayElementAfter } from "./utils/array";
 import { getDebugModes } from "./utils/debugModes";
 import { useConnectionStore } from "../stores/connection";
+import type { LedColor, LedModeColor, LedStripEntry, LedStripProfile } from "../stores/fc.types";
+
+const VIRTUAL_LED_STRIP_LENGTH = 32;
+
+function createEmptyLedStrip(length: number): LedStripEntry[] {
+    return Array.from({ length }, () => ({
+        x: 0,
+        y: 0,
+        functions: ["c"],
+        color: 0,
+        directions: [],
+        parameters: 0,
+    }));
+}
+
+function createDefaultLedColors(): LedColor[] {
+    return Array.from({ length: 16 }, (_, i) => ({ h: (i * 22) % 360, s: 255, v: 255 }));
+}
+
+function createDefaultLedModeColors(): LedModeColor[] {
+    const modeColors: LedModeColor[] = [];
+    for (let mode = 0; mode < 6; mode++) {
+        for (let direction = 0; direction < 6; direction++) {
+            modeColors.push({ mode, direction, color: 1 });
+        }
+    }
+    for (let i = 0; i < 11; i++) {
+        modeColors.push({ mode: 6, direction: i, color: 2 });
+    }
+    modeColors.push({ mode: 7, direction: 0, color: 0 });
+    return modeColors;
+}
+
+function overlayFields(overrides: Partial<LedStripProfile> = {}): Omit<LedStripProfile, "strip" | "colors" | "modeColors"> {
+    return {
+        brightness: 0,
+        larsonFreq: 0,
+        rainbowDelta: 0,
+        rainbowFreq: 0,
+        blinkPeriod: 0,
+        blinkOnMs: 0,
+        blinkPattern: 0,
+        blinkFlashMs: 0,
+        blinkGapMs: 0,
+        blinkPauseMs: 0,
+        ...overrides,
+    };
+}
+
+function createVirtualRaceProfile(): LedStripProfile {
+    const strip = createEmptyLedStrip(VIRTUAL_LED_STRIP_LENGTH);
+    for (let i = 0; i < 8; i++) {
+        strip[i] = { x: 4 + i, y: 8, functions: ["c"], color: 3, directions: [] };
+    }
+    return {
+        strip,
+        colors: createDefaultLedColors(),
+        modeColors: createDefaultLedModeColors(),
+        ...overlayFields(),
+    };
+}
+
+function createVirtualBeaconProfile(): LedStripProfile {
+    const strip = createEmptyLedStrip(VIRTUAL_LED_STRIP_LENGTH);
+    for (let i = 0; i < 8; i++) {
+        strip[i] = { x: 4 + i, y: 8, functions: ["c", "b"], color: 3, directions: [] };
+    }
+    return {
+        strip,
+        colors: createDefaultLedColors(),
+        modeColors: createDefaultLedModeColors(),
+        ...overlayFields({ blinkPattern: 3, blinkFlashMs: 120, blinkGapMs: 120, blinkPauseMs: 2000 }),
+    };
+}
+
+function createVirtualStatusProfile(): LedStripProfile {
+    const strip = createEmptyLedStrip(VIRTUAL_LED_STRIP_LENGTH);
+    const statusLayout: LedStripEntry[] = [
+        { x: 8, y: 4, functions: ["a"], color: 1, directions: ["n"] },
+        { x: 6, y: 8, functions: ["g"], color: 2, directions: ["w"] },
+        { x: 10, y: 8, functions: ["g"], color: 2, directions: ["e"] },
+        { x: 8, y: 10, functions: ["g"], color: 2, directions: ["s"] },
+        { x: 7, y: 7, functions: ["r"], color: 0, directions: [] },
+        { x: 9, y: 7, functions: ["r"], color: 0, directions: [] },
+        { x: 7, y: 9, functions: ["r"], color: 0, directions: [] },
+        { x: 9, y: 9, functions: ["r"], color: 0, directions: [] },
+        { x: 8, y: 8, functions: ["c", "y"], color: 0, directions: [] },
+    ];
+    statusLayout.forEach((led, i) => {
+        strip[i] = led;
+    });
+    return {
+        strip,
+        colors: createDefaultLedColors(),
+        modeColors: createDefaultLedModeColors(),
+        ...overlayFields({ brightness: 100 }),
+    };
+}
 
 // pid.h PID_*_DEFAULT, pid.c resetPidProfile
 const DEFAULT_BETAFLIGHT_PIDS = [
@@ -263,22 +361,31 @@ const VirtualFC = {
             };
         }
 
-        fcStore.ledStrip = Array.from({ length: 256 });
-        fcStore.ledStripAdvanced = true;
+        const raceProfile = createVirtualRaceProfile();
+        const beaconProfile = createVirtualBeaconProfile();
+        const statusProfile = createVirtualStatusProfile();
+        fcStore.ledStripProfiles = [raceProfile, beaconProfile, statusProfile];
+        fcStore.ledStripProfileCount = 3;
+        fcStore.ledStripMultiProfileSupported = true;
         fcStore.ledStripProfile = 2;
-        fcStore.ledConfigValues = { brightness: 100, rainbow_delta: 0, rainbow_freq: 120 };
+        fcStore.ledStripAdvanced = true;
+        fcStore.ledStrip = structuredClone(statusProfile.strip);
+        fcStore.ledColors = structuredClone(statusProfile.colors);
+        fcStore.ledModeColors = structuredClone(statusProfile.modeColors);
+        fcStore.ledStripProfileNames = ["RACE", "BEACON", "STATUS"];
+        fcStore.ledConfigValues = {
+            brightness: 100,
+            rainbow_delta: 15,
+            rainbow_freq: 120,
+            larson_freq: 15,
+            blink_period_ms: 500,
+            blink_on_ms: 250,
+            blink_pattern: 1,
+            blink_flash_ms: 120,
+            blink_gap_ms: 120,
+            blink_pause_ms: 2000,
+        };
         fcStore.ledConfigValuesLoaded = true;
-
-        for (let i = 0; i < fcStore.ledStrip.length; i++) {
-            fcStore.ledStrip[i] = {
-                x: 0,
-                y: 0,
-                functions: ["c"],
-                color: 0,
-                directions: [],
-                parameters: 0,
-            };
-        }
 
         fcStore.analogData = {
             ...fcStore.analogData,

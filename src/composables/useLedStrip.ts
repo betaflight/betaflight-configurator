@@ -19,16 +19,51 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { ref, computed } from "vue";
+import { ref, computed, toRaw } from "vue";
 import { useFlightControllerStore } from "@/stores/fc";
 import { useConnectionStore } from "@/stores/connection";
 import MSP from "@/js/msp";
-import MSPCodes from "@/js/msp/MSPCodes";
+import MSPCodes, { MSP2TextType } from "@/js/msp/MSPCodes";
 import { mspHelper } from "@/js/msp/MSPHelper";
 import semver from "semver";
 import { API_VERSION_1_46 } from "@/js/data_storage";
 import { useReboot } from "@/composables/useReboot";
-import type { LedColor, LedConfigValues, LedStripEntry } from "@/stores/fc.types";
+import type { LedColor, LedConfigValues, LedStripEntry, LedStripProfile } from "@/stores/fc.types";
+
+export const LED_PROFILE_RACE = 0;
+export const LED_PROFILE_BEACON = 1;
+export const LED_PROFILE_STATUS = 2;
+export const LED_BLINK_PATTERN_ALTERNATE = 1;
+export const LED_BLINK_PATTERN_BEACON = 3;
+const LED_BLINK_PATTERN_DOUBLE_DEPRECATED = 2;
+const PROFILE_I18N_KEYS = ["ledStripProfileRace", "ledStripProfileBeacon", "ledStripProfileStatus"];
+
+function cloneLedData<T>(data: T): T {
+    // Pinia wraps store arrays as reactive proxies; structuredClone cannot clone them.
+    return JSON.parse(JSON.stringify(toRaw(data ?? ([] as T))));
+}
+
+function createEmptyProfile(): LedStripProfile {
+    return {
+        strip: [],
+        colors: [],
+        modeColors: [],
+        brightness: 0,
+        larsonFreq: 0,
+        rainbowDelta: 0,
+        rainbowFreq: 0,
+        blinkPeriod: 0,
+        blinkOnMs: 0,
+        blinkPattern: 0,
+        blinkFlashMs: 0,
+        blinkGapMs: 0,
+        blinkPauseMs: 0,
+    };
+}
+
+function migrateBlinkPattern(pattern: number) {
+    return pattern === LED_BLINK_PATTERN_DOUBLE_DEPRECATED ? LED_BLINK_PATTERN_BEACON : pattern;
+}
 
 /** One cell of the LED strip tab's 16x16 grid. `wireNumber` is "" when the cell is not wired. */
 export interface LedGridCell {
@@ -128,24 +163,21 @@ function isVtxActive(activeFunction: string) {
     return activeFunctions.includes(activeFunction);
 }
 
-// Save configuration to flight controller. Error/cancellation handling and the isSaving
-// state are owned by the caller's runSave() (useSaving); this only issues the MSP writes
-// and persists to EEPROM.
-async function saveConfig() {
-    const { saveToEeprom } = useReboot();
-    const fcStore = useFlightControllerStore();
+function syncWorkingStateToProfile(fcStore: ReturnType<typeof useFlightControllerStore>, profileIndex: number) {
+    const current = fcStore.ledStripProfiles[profileIndex] ?? createEmptyProfile();
+    fcStore.ledStripProfiles[profileIndex] = {
+        ...current,
+        strip: cloneLedData(fcStore.ledStrip),
+        colors: cloneLedData(fcStore.ledColors),
+        modeColors: cloneLedData(fcStore.ledModeColors),
+    };
+}
 
-    await mspHelper.sendLedStripConfig();
-    if (fcStore.ledStripAdvanced !== false) {
-        await mspHelper.sendLedStripColors();
-        await mspHelper.sendLedStripModeColors();
-    }
-
-    if (semver.gte(fcStore.config.apiVersion, API_VERSION_1_46)) {
-        await mspHelper.saveLedStripConfigValues();
-    }
-
-    await saveToEeprom();
+function applyProfileToWorkingState(fcStore: ReturnType<typeof useFlightControllerStore>, profileIndex: number) {
+    const profile = fcStore.ledStripProfiles[profileIndex] ?? createEmptyProfile();
+    fcStore.ledStrip = cloneLedData(profile.strip);
+    fcStore.ledColors = cloneLedData(profile.colors);
+    fcStore.ledModeColors = cloneLedData(profile.modeColors);
 }
 
 export function useLedStrip() {
@@ -169,21 +201,102 @@ export function useLedStrip() {
     const ledColors = computed(() => fcStore.ledColors);
     const ledModeColors = computed(() => fcStore.ledModeColors);
     const ledConfigValues = computed(() => fcStore.ledConfigValues);
+    const multiProfileSupported = computed(() => fcStore.ledStripMultiProfileSupported);
+    const profileNames = computed(() => fcStore.ledStripProfileNames);
+    const activeFlightProfile = computed({
+        get: () => fcStore.ledStripProfile ?? LED_PROFILE_STATUS,
+        set: (value: number) => {
+            fcStore.ledStripProfile = value;
+        },
+    });
+    const editProfile = ref(LED_PROFILE_STATUS);
+
+    // Save configuration to flight controller. Error/cancellation handling and the isSaving
+    // state are owned by the caller's runSave() (useSaving); this only issues the MSP writes
+    // and persists to EEPROM.
+    async function saveConfig() {
+        const { saveToEeprom } = useReboot();
+
+        if (fcStore.ledStripMultiProfileSupported) {
+            syncWorkingStateToProfile(fcStore, editProfile.value);
+            for (let i = 0; i < fcStore.ledStripProfileCount; i++) {
+                const profile = fcStore.ledStripProfiles[i];
+                if (profile) {
+                    await mspHelper.sendLedStripProfileConfig(i, profile);
+                }
+            }
+            for (let i = 0; i < fcStore.ledStripProfileCount; i++) {
+                await mspHelper.sendLedStripProfileName(i, fcStore.ledStripProfileNames[i] ?? "");
+            }
+            await mspHelper.sendLedStripConfig(fcStore.ledStripProfile ?? LED_PROFILE_STATUS);
+            if (fcStore.ledStripAdvanced !== false) {
+                await mspHelper.sendLedStripColors();
+                await mspHelper.sendLedStripModeColors();
+            }
+        } else {
+            await mspHelper.sendLedStripConfig();
+            if (fcStore.ledStripAdvanced !== false) {
+                await mspHelper.sendLedStripColors();
+                await mspHelper.sendLedStripModeColors();
+            }
+        }
+
+        if (semver.gte(fcStore.config.apiVersion, API_VERSION_1_46)) {
+            await mspHelper.saveLedStripConfigValues();
+        }
+
+        await saveToEeprom();
+    }
 
     // Load LED configuration data
-    async function loadData() {
+    async function loadData(options?: { preserveEditProfile?: number }) {
         if (!useConnectionStore().virtualMode) fcStore.ledConfigValuesLoaded = false;
         await MSP.promise(MSPCodes.MSP_LED_STRIP_CONFIG, false);
         if (fcStore.ledStripAdvanced === null || fcStore.ledStripProfile === null || fcStore.ledStrip.length === 0) {
             throw new Error("LED strip configuration was not loaded");
         }
+
         if (semver.gte(fcStore.config.apiVersion, API_VERSION_1_46)) {
             await MSP.promise(MSPCodes.MSP2_GET_LED_STRIP_CONFIG_VALUES, false);
             if (!fcStore.ledConfigValuesLoaded) throw new Error("LED config values were not loaded");
         }
+
+        if (useConnectionStore().virtualMode) {
+            editProfile.value = options?.preserveEditProfile ?? LED_PROFILE_STATUS;
+            if (fcStore.ledStripMultiProfileSupported) {
+                applyProfileToWorkingState(fcStore, editProfile.value);
+            }
+            return;
+        }
+
         if (fcStore.ledStripAdvanced !== false) {
+            try {
+                await MSP.promise(MSPCodes.MSP2_GET_LED_STRIP_PROFILE_COUNT, false);
+            } catch {
+                fcStore.ledStripProfileCount = 1;
+                fcStore.ledStripMultiProfileSupported = false;
+            }
+        }
+
+        if (fcStore.ledStripMultiProfileSupported) {
+            for (let i = 0; i < fcStore.ledStripProfileCount; i++) {
+                await MSP.promise(MSPCodes.MSP2_GET_LED_STRIP_PROFILE_CONFIG, [i]);
+            }
+            for (let i = 0; i < fcStore.ledStripProfileCount; i++) {
+                fcStore.ledStripProfileNameRequest = i;
+                try {
+                    await MSP.promise(MSPCodes.MSP2_GET_TEXT, [MSP2TextType.LED_STRIP_PROFILE_NAME, i]);
+                } catch {
+                    fcStore.ledStripProfileNames[i] = fcStore.ledStripProfileNames[i] ?? "";
+                }
+            }
+            editProfile.value = options?.preserveEditProfile ?? LED_PROFILE_STATUS;
+            applyProfileToWorkingState(fcStore, editProfile.value);
+        } else if (fcStore.ledStripAdvanced !== false) {
             await MSP.promise(MSPCodes.MSP_LED_COLORS, false);
             await MSP.promise(MSPCodes.MSP_LED_STRIP_MODECOLOR, false);
+            syncWorkingStateToProfile(fcStore, LED_PROFILE_STATUS);
+            editProfile.value = LED_PROFILE_STATUS;
         }
     }
 
@@ -283,6 +396,117 @@ export function useLedStrip() {
         mspHelper.sendLedStripConfigValues();
     }
 
+    function currentProfile(): LedStripProfile {
+        const index = editProfile.value;
+        if (!fcStore.ledStripProfiles[index]) {
+            fcStore.ledStripProfiles[index] = createEmptyProfile();
+        }
+        return fcStore.ledStripProfiles[index];
+    }
+
+    function switchEditProfile(profileIndex: number) {
+        syncWorkingStateToProfile(fcStore, editProfile.value);
+        editProfile.value = profileIndex;
+        applyProfileToWorkingState(fcStore, profileIndex);
+    }
+
+    function getProfileSelectLabel(profileIndex: number, translate: (key: string) => string) {
+        return translate(PROFILE_I18N_KEYS[profileIndex] ?? "ledStripProfileStatus");
+    }
+
+    function getProfileName(profileIndex: number) {
+        return fcStore.ledStripProfileNames[profileIndex] ?? "";
+    }
+
+    function setProfileName(profileIndex: number, name: string) {
+        fcStore.ledStripProfileNames[profileIndex] = name.slice(0, 8);
+    }
+
+    function getProfileEffectiveLarsonFreq() {
+        const profileValue = currentProfile().larsonFreq;
+        if (profileValue > 0) return profileValue;
+        return fcStore.ledConfigValues.larson_freq ?? 15;
+    }
+
+    function getProfileEffectiveRainbowDelta() {
+        const profileValue = currentProfile().rainbowDelta;
+        if (profileValue > 0) return profileValue;
+        return fcStore.ledConfigValues.rainbow_delta ?? 0;
+    }
+
+    function getProfileEffectiveRainbowFreq() {
+        const profileValue = currentProfile().rainbowFreq;
+        if (profileValue > 0) return profileValue;
+        return fcStore.ledConfigValues.rainbow_freq ?? 120;
+    }
+
+    function getProfileBrightnessForDisplay() {
+        const profileValue = currentProfile().brightness;
+        if (profileValue >= 5) return profileValue;
+        return fcStore.ledConfigValues.brightness ?? 100;
+    }
+
+    function getProfileEffectiveBlinkPattern() {
+        const profileValue = currentProfile().blinkPattern;
+        if (profileValue > 0) return migrateBlinkPattern(profileValue);
+        return migrateBlinkPattern(fcStore.ledConfigValues.blink_pattern ?? LED_BLINK_PATTERN_ALTERNATE);
+    }
+
+    function getProfileEffectiveBlinkFlashMs() {
+        const profileValue = currentProfile().blinkFlashMs;
+        if (profileValue >= 20) return profileValue;
+        return fcStore.ledConfigValues.blink_flash_ms ?? 120;
+    }
+
+    function getProfileEffectiveBlinkGapMs() {
+        const profileValue = currentProfile().blinkGapMs;
+        if (profileValue >= 20) return profileValue;
+        return fcStore.ledConfigValues.blink_gap_ms ?? 120;
+    }
+
+    function getProfileEffectiveBlinkPauseMs() {
+        const minPause = getProfileEffectiveBlinkPattern() === LED_BLINK_PATTERN_ALTERNATE ? 100 : 200;
+        const profileValue = currentProfile().blinkPauseMs;
+        if (profileValue >= minPause) return profileValue;
+        return Math.max(minPause, fcStore.ledConfigValues.blink_pause_ms ?? 2000);
+    }
+
+    function setProfileBrightness(value: number) {
+        currentProfile().brightness = value;
+    }
+
+    function setProfileLarsonFreq(value: number) {
+        currentProfile().larsonFreq = value;
+    }
+
+    function setProfileRainbowDelta(value: number) {
+        currentProfile().rainbowDelta = value;
+    }
+
+    function setProfileRainbowFreq(value: number) {
+        currentProfile().rainbowFreq = value;
+    }
+
+    function setProfileBlinkPattern(value: number) {
+        currentProfile().blinkPattern = migrateBlinkPattern(value);
+    }
+
+    function setProfileBlinkFlashMs(value: number) {
+        currentProfile().blinkFlashMs = value;
+    }
+
+    function setProfileBlinkGapMs(value: number) {
+        currentProfile().blinkGapMs = value;
+    }
+
+    function setProfileBlinkPauseMs(value: number) {
+        currentProfile().blinkPauseMs = value;
+    }
+
+    async function refreshData() {
+        await loadData({ preserveEditProfile: editProfile.value });
+    }
+
     return {
         // State
         wireMode,
@@ -301,10 +525,35 @@ export function useLedStrip() {
         ledColors,
         ledModeColors,
         ledConfigValues,
+        multiProfileSupported,
+        profileNames,
+        activeFlightProfile,
+        editProfile,
 
         // Methods
         loadData,
         saveConfig,
+        refreshData,
+        switchEditProfile,
+        getProfileSelectLabel,
+        getProfileName,
+        setProfileName,
+        getProfileBrightnessForDisplay,
+        getProfileEffectiveLarsonFreq,
+        getProfileEffectiveRainbowDelta,
+        getProfileEffectiveRainbowFreq,
+        getProfileEffectiveBlinkPattern,
+        getProfileEffectiveBlinkFlashMs,
+        getProfileEffectiveBlinkGapMs,
+        getProfileEffectiveBlinkPauseMs,
+        setProfileBrightness,
+        setProfileLarsonFreq,
+        setProfileRainbowDelta,
+        setProfileRainbowFreq,
+        setProfileBlinkPattern,
+        setProfileBlinkFlashMs,
+        setProfileBlinkGapMs,
+        setProfileBlinkPauseMs,
         findLed,
         getGridPosition,
         buildLedStripFromGrid,

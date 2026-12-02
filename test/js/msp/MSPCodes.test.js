@@ -213,6 +213,9 @@ describe("MSPCodes", () => {
             MSP2_GYRO_SENSOR_ACTIVE: 0x300d,
             MSP2_CLI_SETTING: 0x3010,
             MSP2_CLI_SETTING_INFO: 0x3011,
+            MSP2_GET_LED_STRIP_PROFILE_COUNT: 0x3013,
+            MSP2_GET_LED_STRIP_PROFILE_CONFIG: 0x3014,
+            MSP2_SET_LED_STRIP_PROFILE_CONFIG: 0x3015,
         });
     });
 
@@ -239,6 +242,7 @@ describe("MSP2TextType", () => {
             RELEASENAME: 6,
             CUSTOM_MSG_0: 7,
             BATTERY_PROFILE_NAME: 11,
+            LED_STRIP_PROFILE_NAME: 12,
         });
     });
 
