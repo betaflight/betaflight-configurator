@@ -66,6 +66,8 @@ export interface CapacitorTcpSendResult {
 
 class CapacitorTcp extends EventTarget {
     connected: boolean;
+    /** The path passed to connect(), while connected; null otherwise. */
+    connectionId: string | null;
     // Never written by this transport; kept for parity with the other protocols.
     connectionInfo: null;
     bitrate: number;
@@ -86,6 +88,7 @@ class CapacitorTcp extends EventTarget {
         super();
 
         this.connected = false;
+        this.connectionId = null;
         this.connectionInfo = null;
 
         this.bitrate = 0;
@@ -190,6 +193,8 @@ class CapacitorTcp extends EventTarget {
             if (result?.success) {
                 // An IPv6 host gets its brackets again, so that host:port stays unambiguous.
                 this.address = `${bracketHost(host)}:${port}`;
+                // The id is the URL as the caller gave it, which is how the device lists know it.
+                this.connectionId = path;
                 this.connected = true;
             } else {
                 throw new Error("Connect failed");
@@ -198,12 +203,14 @@ class CapacitorTcp extends EventTarget {
         } catch (e) {
             console.error(`${this.logHead}Failed to connect to socket: ${e}`);
             this.connected = false;
+            this.connectionId = null;
             this.dispatchEvent(new CustomEvent<CapacitorTcpConnectDetail>("connect", { detail: false }));
         }
     }
 
     async disconnect(): Promise<void> {
         this.connected = false;
+        this.connectionId = null;
         this.bytesReceived = 0;
         this.bytesSent = 0;
 

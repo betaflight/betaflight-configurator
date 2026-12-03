@@ -89,9 +89,8 @@ describe("MSP", () => {
 
     describe("_dispatch_message CRC bypass (BT-11/CC2541 corruption)", () => {
         // The bypass is a CAPABILITY check on the active protocol: only the Bluetooth
-        // protocols implement shouldBypassCrc. It must not be gated on the
-        // `serial.protocol` name getter — that returns the lowercased constructor name
-        // ("webbluetooth"), which made the old `=== "bluetooth"` comparison dead code.
+        // protocols implement shouldBypassCrc. The transport owns the rule, so the
+        // check asks it instead of comparing `serial.protocol` to "bluetooth".
         function primeMessage() {
             MSP.message_buffer = new ArrayBuffer(2);
             MSP.message_length_expected = 2;

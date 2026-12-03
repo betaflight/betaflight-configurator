@@ -40,6 +40,8 @@ export type WebsocketPayload = ArrayBuffer | ArrayBufferView<ArrayBuffer>;
 
 class Websocket extends EventTarget {
     connected: boolean;
+    /** The path passed to connect(), while connected; null otherwise. */
+    connectionId: string | null;
     // Never written by this transport; kept for parity with the other protocols.
     connectionInfo: null;
     bitrate: number;
@@ -54,6 +56,7 @@ class Websocket extends EventTarget {
         super();
 
         this.connected = false;
+        this.connectionId = null;
         this.connectionInfo = null;
 
         this.bitrate = 0;
@@ -144,6 +147,7 @@ class Websocket extends EventTarget {
                 return;
             }
             console.log(`${this.logHead} Connected: `, e);
+            this.connectionId = path;
             this.connected = true;
             this.dispatchEvent(
                 new CustomEvent<WebsocketConnectDetail>("connect", {
@@ -185,6 +189,7 @@ class Websocket extends EventTarget {
 
     async disconnect(): Promise<void> /* NOSONAR: implements the async SerialProtocol interface */ {
         this.connected = false;
+        this.connectionId = null;
         this.bytesReceived = 0;
         this.bytesSent = 0;
 
