@@ -15,6 +15,7 @@
                 'flex gap-2 items-center w-fit p-1 px-3 rounded-full text-[13px] font-semibold absolute top-0 left-4 translate-y-[-50%]',
                 typeClass.pill,
                 collapsible ? 'cursor-pointer select-none' : '',
+                $slots.actions ? 'max-w-[calc(100%-6.5rem)] *:shrink-0' : '',
             ]"
             :role="collapsible ? 'button' : undefined"
             :tabindex="collapsible ? 0 : undefined"
@@ -27,9 +28,20 @@
                 :name="isOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
                 class="size-4"
             />
-            <span>{{ title }}</span>
+            <span :class="{ 'min-w-0 shrink! truncate': $slots.actions }">{{ title }}</span>
             <slot name="title"></slot>
             <HelpIcon v-if="help" :text="help" />
+        </div>
+        <!-- Outside the title pill so its controls don't toggle collapse. -->
+        <div
+            v-if="$slots.actions && (!collapsible || isOpen)"
+            data-ui-box-actions
+            :class="[
+                'flex gap-0.5 items-center p-0.5 rounded-full absolute top-0 right-4 translate-y-[-50%]',
+                typeClass.pill,
+            ]"
+        >
+            <slot name="actions"></slot>
         </div>
         <div
             v-show="!collapsible || isOpen"
