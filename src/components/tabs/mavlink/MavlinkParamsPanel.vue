@@ -67,7 +67,7 @@ If not, see <http://www.gnu.org/licenses/>.
                         :max="param.max ?? undefined"
                         :disabled="busy"
                         size="xs"
-                        class="w-32"
+                        class="w-40"
                         :aria-label="label(param.id)"
                         :data-testid="`mavlink-param-${param.id}`"
                         @update:model-value="$event !== null && $event !== undefined && write(param.id, $event)"
