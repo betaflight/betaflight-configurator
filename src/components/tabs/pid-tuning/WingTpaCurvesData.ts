@@ -79,7 +79,7 @@ function computeMaximalSpeed(wingConfig: WingConfig, motorKv: number): number {
 
         const twr = 1 / (basicGravity * basicGravity);
         const massDragRatio = (2 / Math.log(3)) * (2 / Math.log(3)) * twr * G_ACCELERATION * basicDelay * basicDelay;
-        maxSpeed = Math.sqrt(massDragRatio * twr * G_ACCELERATION + G_ACCELERATION);
+        maxSpeed = Math.sqrt(massDragRatio * (twr + 1) * G_ACCELERATION);
     } else if (wingConfig.tpa_speed_type === 1) {
         if (wingConfig.tpa_speed_adv_mass === 0 || wingConfig.tpa_speed_adv_drag_k === 0) {
             return 1;
