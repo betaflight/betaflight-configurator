@@ -404,7 +404,7 @@ export function useFirmwareFlashing(params: FirmwareFlashingParams) {
         }
 
         const port = DeviceHandler.devicePicker.selectedDevice;
-        const isSerial = port.startsWith("serial") || port.startsWith("capacitor-");
+        const isSerial = DeviceHandler.isSerialDevicePath(port);
         const isDFU = port.startsWith("usb");
 
         console.log(`${logHead} Selected port:`, port);

@@ -370,6 +370,18 @@ class DeviceHandler {
     }
 
     /**
+     * Whether a path is one of the listed serial ports. Asked of the list rather than read
+     * from the path: each serial transport names its ports its own way (Web Serial
+     * "serial_N", Capacitor "capacitor-...", Tauri the OS path such as "/dev/ttyACM0" or
+     * "COM8"), and a prefix check misses the ones it does not know.
+     * @param path - a device path
+     * @returns true when the serial list holds this path
+     */
+    isSerialDevicePath(path: string | null | undefined): boolean {
+        return !!path && this.currentSerialPorts.some((device) => device.path === path);
+    }
+
+    /**
      * @param {string} path - a device path
      * @returns {boolean} true when the serial, Bluetooth or USB list holds this path
      */

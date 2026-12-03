@@ -336,6 +336,37 @@ describe("DeviceHandler.selectActivePort — stale addedDevice suggestion", () =
     });
 });
 
+// Each serial transport names its ports its own way, so "is this a serial port?" is asked of the
+// list, not read from a path prefix.
+describe("DeviceHandler.isSerialDevicePath", () => {
+    beforeEach(() => {
+        resetPortHandler();
+    });
+
+    it("accepts every listed serial port, whatever the transport calls it", () => {
+        DeviceHandler.currentSerialPorts = [
+            { path: "serial_1", displayName: "Betaflight STM Electronics" },
+            { path: "/dev/ttyACM0", displayName: "Betaflight STM Electronics" },
+            { path: "COM8", displayName: "Betaflight STM Electronics" },
+            { path: "capacitor-1155:22336:2002", displayName: "Betaflight STM32" },
+        ];
+
+        for (const path of ["serial_1", "/dev/ttyACM0", "COM8", "capacitor-1155:22336:2002"]) {
+            expect(DeviceHandler.isSerialDevicePath(path)).toBe(true);
+        }
+    });
+
+    it("rejects a port that is not listed as serial, and no selection", () => {
+        DeviceHandler.currentSerialPorts = [{ path: "/dev/ttyACM0", displayName: "Betaflight STM Electronics" }];
+        DeviceHandler.currentUsbPorts = [{ path: "usb_316B387E3331", displayName: "Betaflight DFU" }];
+
+        expect(DeviceHandler.isSerialDevicePath("usb_316B387E3331")).toBe(false);
+        expect(DeviceHandler.isSerialDevicePath("/dev/ttyACM1")).toBe(false);
+        expect(DeviceHandler.isSerialDevicePath("noselection")).toBe(false);
+        expect(DeviceHandler.isSerialDevicePath(null)).toBe(false);
+    });
+});
+
 // A rebooting device usually comes back under a NEW path — the browser mints a fresh
 // SerialPort object — so "is it back?" cannot be a path comparison, and it must not degrade
 // into "is anything back?" either.
