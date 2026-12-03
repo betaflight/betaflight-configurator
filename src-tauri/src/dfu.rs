@@ -172,7 +172,7 @@ pub async fn dfu_control_transfer_out(
 mod backend {
     use std::collections::HashMap;
     use std::sync::atomic::{AtomicU64, Ordering};
-    use std::sync::{Mutex, MutexGuard};
+    use std::sync::{Mutex, MutexGuard, PoisonError};
     use std::time::Duration;
 
     use nusb::transfer::{ControlIn, ControlOut, ControlType, Recipient, TransferError};
@@ -193,9 +193,7 @@ mod backend {
     static NEXT_SESSION: AtomicU64 = AtomicU64::new(0);
 
     fn lock() -> MutexGuard<'static, Option<OpenDevice>> {
-        DEVICE
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        DEVICE.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn not_open() -> DfuError {
