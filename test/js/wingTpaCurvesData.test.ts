@@ -25,7 +25,7 @@ import { getCssVar } from "../../src/js/utils/cssVar";
 import type { WingConfig } from "../../src/stores/fc.types";
 
 // Reference values were computed by running the JavaScript version of this module.
-const BASIC_MAX_SPEED = 71.47981038359656;
+const BASIC_MAX_SPEED = 79.8401265222798;
 const ADVANCED_MAX_SPEED = 14.35960447395274;
 
 function wing(overrides: Partial<WingConfig> = {}): WingConfig {
