@@ -67,6 +67,7 @@ If not, see <http://www.gnu.org/licenses/>.
                         :max="param.max ?? undefined"
                         :disabled="busy"
                         size="xs"
+                        orientation="vertical"
                         class="w-40"
                         :aria-label="label(param.id)"
                         :data-testid="`mavlink-param-${param.id}`"
