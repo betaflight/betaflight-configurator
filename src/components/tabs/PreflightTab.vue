@@ -466,57 +466,90 @@
                         <template #title>
                             <UIcon name="i-lucide-wind" class="size-4" />
                         </template>
-                        <UTable
-                            :data="preflight.weather.hourly ?? []"
-                            :columns="hourlyColumns"
-                            :empty="$t('preflightNoData')"
-                            :ui="{ th: 'text-xs', td: 'border-none py-0.5 text-xs' }"
-                        >
-                            <template #time-cell="{ row }">
-                                {{ preflight.formatTime(row.original.time) }}
-                            </template>
-                            <template #windSpeed10m-cell="{ row }">
-                                <span :class="getWindStatusClass(row.original.windSpeed10m, row.original.windGusts)">
-                                    {{ formatWind(row.original.windSpeed10m) }}
-                                </span>
-                            </template>
-                            <template #windSpeed80m-cell="{ row }">
-                                <span :class="getWindStatusClass(row.original.windSpeed80m, row.original.windGusts)">
-                                    {{ formatWind(row.original.windSpeed80m) }}
-                                </span>
-                            </template>
-                            <template #windSpeed120m-cell="{ row }">
-                                <span :class="getWindStatusClass(row.original.windSpeed120m, row.original.windGusts)">
-                                    {{ formatWind(row.original.windSpeed120m) }}
-                                </span>
-                            </template>
-                            <template #windGusts-cell="{ row }">
-                                <span :class="getWindStatusClass(row.original.windGusts, row.original.windGusts)">
-                                    {{ formatWind(row.original.windGusts) }}
-                                </span>
-                            </template>
-                            <template #precipitationProbability-cell="{ row }">
-                                <span
-                                    :class="
-                                        row.original.precipitationProbability > 50
-                                            ? 'status-warning'
-                                            : row.original.precipitationProbability > 20
-                                              ? 'status-moderate'
-                                              : ''
-                                    "
-                                >
-                                    {{ row.original.precipitationProbability }}%
-                                </span>
-                            </template>
-                        </UTable>
-                        <div v-if="preflight.weather.hourly?.length" class="table-note">
-                            {{
-                                $t("preflightWindUnitDynamic", {
-                                    unit: windUnit,
-                                    interpolation: { escapeValue: false },
-                                })
-                            }}
+                        <template v-if="preflight.weather.hourly?.length" #actions>
+                            <div role="group" class="contents" :aria-label="$t('preflightWindViewLabel')">
+                                <UButton
+                                    v-for="view in windViews"
+                                    :key="view.value"
+                                    size="xs"
+                                    color="neutral"
+                                    :variant="windView === view.value ? 'solid' : 'ghost'"
+                                    :icon="view.icon"
+                                    :aria-label="$t(view.label)"
+                                    :title="$t(view.label)"
+                                    :aria-pressed="windView === view.value"
+                                    class="rounded-full"
+                                    @click="windView = view.value"
+                                />
+                            </div>
+                        </template>
+                        <WindForecastChart
+                            v-if="preflight.weather.hourly?.length && windView === 'chart'"
+                            :hours="preflight.weather.hourly"
+                            :timezone="preflight.weather.timezone"
+                            :now="now"
+                            :format-time="preflight.formatTime"
+                        />
+                        <div v-else-if="preflight.weather.hourly?.length">
+                            <UTable
+                                :data="preflight.weather.hourly ?? []"
+                                :columns="hourlyColumns"
+                                :empty="$t('preflightNoData')"
+                                :ui="{ th: 'text-xs', td: 'border-none py-0.5 text-xs' }"
+                            >
+                                <template #time-cell="{ row }">
+                                    {{ preflight.formatTime(row.original.time) }}
+                                </template>
+                                <template #windSpeed10m-cell="{ row }">
+                                    <span
+                                        :class="getWindStatusClass(row.original.windSpeed10m, row.original.windGusts)"
+                                    >
+                                        {{ formatWind(row.original.windSpeed10m) }}
+                                    </span>
+                                </template>
+                                <template #windSpeed80m-cell="{ row }">
+                                    <span
+                                        :class="getWindStatusClass(row.original.windSpeed80m, row.original.windGusts)"
+                                    >
+                                        {{ formatWind(row.original.windSpeed80m) }}
+                                    </span>
+                                </template>
+                                <template #windSpeed120m-cell="{ row }">
+                                    <span
+                                        :class="getWindStatusClass(row.original.windSpeed120m, row.original.windGusts)"
+                                    >
+                                        {{ formatWind(row.original.windSpeed120m) }}
+                                    </span>
+                                </template>
+                                <template #windGusts-cell="{ row }">
+                                    <span :class="getWindStatusClass(row.original.windGusts, row.original.windGusts)">
+                                        {{ formatWind(row.original.windGusts) }}
+                                    </span>
+                                </template>
+                                <template #precipitationProbability-cell="{ row }">
+                                    <span
+                                        :class="
+                                            row.original.precipitationProbability > 50
+                                                ? 'status-warning'
+                                                : row.original.precipitationProbability > 20
+                                                  ? 'status-moderate'
+                                                  : ''
+                                        "
+                                    >
+                                        {{ row.original.precipitationProbability }}%
+                                    </span>
+                                </template>
+                            </UTable>
+                            <div class="table-note">
+                                {{
+                                    $t("preflightWindUnitDynamic", {
+                                        unit: windUnit,
+                                        interpolation: { escapeValue: false },
+                                    })
+                                }}
+                            </div>
                         </div>
+                        <p v-else class="table-note">{{ $t("preflightNoData") }}</p>
                     </UiBox>
 
                     <!-- 5-Day Forecast -->
@@ -949,6 +982,7 @@ import {
 } from "vue";
 import BaseTab from "./BaseTab.vue";
 import WikiButton from "../elements/WikiButton.vue";
+import WindForecastChart from "./Preflight/WindForecastChart.vue";
 import UiBox from "../elements/UiBox.vue";
 import { i18n } from "@/js/localization";
 import { usePreflight, type ForecastDay, type Reading } from "@/composables/usePreflight";
@@ -1074,11 +1108,17 @@ export default defineComponent({
     name: "PreflightTab",
     components: {
         BaseTab,
+        WindForecastChart,
         WikiButton,
         UiBox,
     },
     setup() {
         const preflight = reactive(usePreflight());
+        const windViews = [
+            { value: "chart", icon: "i-lucide-chart-line", label: "preflightWindChartView" },
+            { value: "table", icon: "i-lucide-table", label: "preflightHourlyTable" },
+        ] as const;
+        const windView = ref<(typeof windViews)[number]["value"]>("chart");
         const {
             usesMetricLength,
             windUnit,
@@ -1808,6 +1848,8 @@ export default defineComponent({
         );
 
         return {
+            windViews,
+            windView,
             lightLegend,
             flightWindow,
             selectKind,

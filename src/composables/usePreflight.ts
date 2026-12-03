@@ -205,7 +205,7 @@ function getKpStatus(kp: Reading): StatusResult {
     return { level: "danger", label: "preflightKpStorm", cssClass: "status-danger" };
 }
 
-function getWindStatus(windSpeed: Reading, gusts: Reading): StatusResult {
+export function getWindStatus(windSpeed: Reading, gusts: Reading): StatusResult {
     const maxWind = Math.max(windSpeed || 0, gusts || 0);
     if (maxWind < 5) {
         return { level: "good", label: "preflightWindCalm", cssClass: "status-good" };
@@ -656,6 +656,7 @@ async function fetchWeather(lat: number, lon: number): Promise<void> {
             ].join(","),
             wind_speed_unit: "ms",
             forecast_hours: "12",
+            past_hours: "1",
             forecast_days: "5",
             timezone: "auto",
         });

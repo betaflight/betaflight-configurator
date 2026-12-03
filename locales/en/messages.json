@@ -8988,6 +8988,24 @@
     "preflightWindForecast": {
         "message": "Wind at Altitude Forecast"
     },
+    "preflightHourlyTable": {
+        "message": "Hourly forecast table"
+    },
+    "preflightNoRainExpected": {
+        "message": "No rain expected"
+    },
+    "preflightRainLabel": {
+        "message": "{{probability}}% rain"
+    },
+    "preflightWindChartHint": {
+        "message": "Click or use ←/→ to pick an hour"
+    },
+    "preflightWindChartView": {
+        "message": "Chart"
+    },
+    "preflightWindViewLabel": {
+        "message": "Wind forecast view"
+    },
     "preflightWindForecastHelp": {
         "message": "Wind speeds at different altitudes are critical for long-range and high-altitude FPV flights. Higher altitudes typically have stronger winds."
     },
