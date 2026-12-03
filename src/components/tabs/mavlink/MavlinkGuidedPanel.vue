@@ -42,6 +42,7 @@ If not, see <http://www.gnu.org/licenses/>.
                         :step="0.000001"
                         :format-options="COORDINATE_FORMAT"
                         size="xs"
+                        orientation="vertical"
                         class="w-40"
                         :aria-label="$t('mavlinkGuidedLatitude')"
                         data-testid="mavlink-guided-lat"
@@ -55,6 +56,7 @@ If not, see <http://www.gnu.org/licenses/>.
                         :step="0.000001"
                         :format-options="COORDINATE_FORMAT"
                         size="xs"
+                        orientation="vertical"
                         class="w-40"
                         :aria-label="$t('mavlinkGuidedLongitude')"
                         data-testid="mavlink-guided-lon"
@@ -66,6 +68,7 @@ If not, see <http://www.gnu.org/licenses/>.
                         :min="0"
                         :max="500"
                         size="xs"
+                        orientation="vertical"
                         class="w-40"
                         :aria-label="$t('mavlinkGuidedAltitude')"
                     />
@@ -77,6 +80,7 @@ If not, see <http://www.gnu.org/licenses/>.
                         :max="30"
                         :step="0.5"
                         size="xs"
+                        orientation="vertical"
                         class="w-40"
                         :aria-label="$t('mavlinkGuidedSpeed')"
                     />
@@ -87,6 +91,7 @@ If not, see <http://www.gnu.org/licenses/>.
                         :min="1"
                         :max="500"
                         size="xs"
+                        orientation="vertical"
                         class="w-40"
                         :aria-label="$t('mavlinkGuidedOrbitRadius')"
                     />
