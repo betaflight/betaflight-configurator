@@ -26,6 +26,7 @@
 
                 <UInputNumber
                     v-model="psasRollPilot"
+                    :aria-label="$t('psasRollPilotHelp')"
                     :step="1"
                     :min="5"
                     :max="200"
@@ -36,6 +37,7 @@
 
                 <UInputNumber
                     v-model="psasRollDamping"
+                    :aria-label="$t('psasRollDampingHelp')"
                     :step="1"
                     :min="0"
                     :max="300"
@@ -55,6 +57,7 @@
                     :step="1"
                     :min="5"
                     :max="200"
+                    :aria-label="$t('psasPitchPilotHelp')"
                     size="xs"
                     orientation="vertical"
                     class="w-full"
@@ -65,6 +68,7 @@
                     :step="1"
                     :min="0"
                     :max="500"
+                    :aria-label="$t('psasPitchDampingHelp')"
                     size="xs"
                     orientation="vertical"
                     class="w-full"
@@ -75,6 +79,7 @@
                     :step="1"
                     :min="0"
                     :max="300"
+                    :aria-label="$t('psasPitchStabilityHelp')"
                     size="xs"
                     orientation="vertical"
                     class="w-full"
@@ -87,6 +92,7 @@
                     :step="1"
                     :min="0"
                     :max="200"
+                    :aria-label="$t('psasYawPilotHelp')"
                     size="xs"
                     orientation="vertical"
                     class="w-full"
@@ -97,6 +103,7 @@
                     :step="1"
                     :min="0"
                     :max="500"
+                    :aria-label="$t('psasYawDampingHelp')"
                     size="xs"
                     orientation="vertical"
                     class="w-full"
@@ -107,6 +114,7 @@
                     :step="1"
                     :min="0"
                     :max="300"
+                    :aria-label="$t('psasYawStabilityHelp')"
                     size="xs"
                     orientation="vertical"
                     class="w-full"
@@ -135,6 +143,7 @@
                     :step="1"
                     :min="0"
                     :max="1000"
+                    :aria-label="$t('psasPitchGyroHighPassFilterHelp')"
                     size="xs"
                     orientation="vertical"
                     class="w-full"
@@ -144,6 +153,7 @@
                     :step="1"
                     :min="0"
                     :max="100"
+                    :aria-label="$t('psasAccelZLowPassFilterHelp')"
                     size="xs"
                     orientation="vertical"
                     class="w-full"
@@ -154,6 +164,7 @@
                     :step="1"
                     :min="0"
                     :max="100"
+                    :aria-label="$t('psasYawGyroHighPassFilterHelp')"
                     size="xs"
                     orientation="vertical"
                     class="w-full"
@@ -163,6 +174,7 @@
                     :step="1"
                     :min="0"
                     :max="100"
+                    :aria-label="$t('psasAccelYLowPassFilterHelp')"
                     size="xs"
                     orientation="vertical"
                     class="w-full"
@@ -187,18 +199,42 @@
                     <div class="font-bold text-white text-center py-0.5 px-1 bg-[#e24761] rounded text-xs w-full">
                         ROLL
                     </div>
-                    <USwitch v-model="psasSpeedCurvesMainRollEnabled" size="sm" />
-                    <USwitch v-model="psasSpeedCurvesPilotRollEnabled" size="sm" />
+                    <USwitch
+                        v-model="psasSpeedCurvesMainRollEnabled"
+                        size="sm"
+                        :aria-label="$t('psasSpeedCurvesMainRollEnabledHelp')"
+                    />
+                    <USwitch
+                        v-model="psasSpeedCurvesPilotRollEnabled"
+                        size="sm"
+                        :aria-label="$t('psasSpeedCurvesPilotRollEnabledHelp')"
+                    />
                     <div class="font-bold text-white text-center py-0.5 px-1 bg-[#49c747] rounded text-xs w-full">
                         PITCH
                     </div>
-                    <USwitch v-model="psasSpeedCurvesMainPitchEnabled" size="sm" />
-                    <USwitch v-model="psasSpeedCurvesPilotPitchEnabled" size="sm" />
+                    <USwitch
+                        v-model="psasSpeedCurvesMainPitchEnabled"
+                        size="sm"
+                        :aria-label="$t('psasSpeedCurvesMainPitchEnabledHelp')"
+                    />
+                    <USwitch
+                        v-model="psasSpeedCurvesPilotPitchEnabled"
+                        size="sm"
+                        :aria-label="$t('psasSpeedCurvesPilotPitchEnabledHelp')"
+                    />
                     <div class="font-bold text-white text-center py-0.5 px-1 bg-[#477ac7] rounded text-xs w-full">
                         YAW
                     </div>
-                    <USwitch v-model="psasSpeedCurvesMainYawEnabled" size="sm" />
-                    <USwitch v-model="psasSpeedCurvesPilotYawEnabled" size="sm" />
+                    <USwitch
+                        v-model="psasSpeedCurvesMainYawEnabled"
+                        size="sm"
+                        :aria-label="$t('psasSpeedCurvesMainYawEnabledHelp')"
+                    />
+                    <USwitch
+                        v-model="psasSpeedCurvesPilotYawEnabled"
+                        size="sm"
+                        :aria-label="$t('psasSpeedCurvesPilotYawEnabledHelp')"
+                    />
                 </div>
                 <span class="text-sm font-semibold" v-html="$t('psasSpeedCurvesParametersGroup')"></span>
                 <div class="flex flex-wrap items-end gap-3 pl-4">
@@ -207,7 +243,11 @@
                             <span class="text-xs text-dimmed" v-html="$t('psasSpeedCurvesMode')"></span>
                             <HelpIcon :text="$t('psasSpeedCurvesModeHelp')" />
                         </div>
-                        <USelect v-model="psasSpeedCurvesMode" :items="psasSpeedCurvesModeList" />
+                        <USelect
+                            v-model="psasSpeedCurvesMode"
+                            :items="psasSpeedCurvesModeList"
+                            :aria-label="$t('psasSpeedCurvesModeHelp')"
+                        />
                     </div>
                     <div class="flex flex-col gap-1">
                         <div class="flex items-center gap-1">
@@ -222,6 +262,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasSpeedCurvesReferenceSpeedHelp')"
                         />
                     </div>
                 </div>
@@ -241,6 +282,7 @@
                             class="w-full"
                             :disabled="!(psasSpeedCurvesMainEnabled || psasSpeedCurvesPilotEnabled)"
                             :class="{ 'opacity-50': !(psasSpeedCurvesMainEnabled || psasSpeedCurvesPilotEnabled) }"
+                            :aria-label="$t('psasSpeedCurvesMainPowerHelp')"
                         />
                     </div>
                     <div class="flex flex-col gap-1">
@@ -258,6 +300,7 @@
                             class="w-full"
                             :disabled="!psasSpeedCurvesPilotRollEnabled"
                             :class="{ 'opacity-50': !psasSpeedCurvesPilotRollEnabled }"
+                            :aria-label="$t('psasSpeedCurvesRollPilotPowerHelp')"
                         />
                     </div>
                 </div>
@@ -277,6 +320,7 @@
                             class="w-full"
                             :disabled="!psasSpeedCurvesMainEnabled"
                             :class="{ 'opacity-50': !psasSpeedCurvesMainEnabled }"
+                            :aria-label="$t('psasSpeedCurvesMainCurveMinHelp')"
                         />
                     </div>
                     <div class="flex flex-col gap-1">
@@ -294,6 +338,7 @@
                             class="w-full"
                             :disabled="!psasSpeedCurvesMainEnabled"
                             :class="{ 'opacity-50': !psasSpeedCurvesMainEnabled }"
+                            :aria-label="$t('psasSpeedCurvesMainCurveMaxHelp')"
                         />
                     </div>
                 </div>
@@ -313,6 +358,7 @@
                             class="w-full"
                             :disabled="!(psasSpeedCurvesPilotEnabled || psasSpeedCurvesPilotRollEnabled)"
                             :class="{ 'opacity-50': !(psasSpeedCurvesPilotEnabled || psasSpeedCurvesPilotRollEnabled) }"
+                            :aria-label="$t('psasSpeedCurvesPilotCurveMinHelp')"
                         />
                     </div>
                     <div class="flex flex-col gap-1">
@@ -330,6 +376,7 @@
                             class="w-full"
                             :disabled="!(psasSpeedCurvesPilotEnabled || psasSpeedCurvesPilotRollEnabled)"
                             :class="{ 'opacity-50': !(psasSpeedCurvesPilotEnabled || psasSpeedCurvesPilotRollEnabled) }"
+                            :aria-label="$t('psasSpeedCurvesPilotCurveMaxHelp')"
                         />
                     </div>
                 </div>
@@ -366,6 +413,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasTuningAccelZControllerIHelp')"
                         />
                     </div>
                     <div class="flex flex-col gap-1">
@@ -381,6 +429,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasTuningAccelZControllerPHelp')"
                         />
                     </div>
                 </div>
@@ -399,6 +448,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasTuningAccelZLimitMaxHelp')"
                         />
                     </div>
                     <div class="flex flex-col gap-1">
@@ -414,6 +464,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasTuningAccelZLimitMinHelp')"
                         />
                     </div>
                 </div>
@@ -432,6 +483,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasTuningAccelZServoTimeHelp')"
                         />
                     </div>
                 </div>
@@ -455,6 +507,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasTuningAoAWingLoadingHelp')"
                         />
                     </div>
                     <div class="flex flex-col gap-1">
@@ -470,6 +523,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasTuningAoAAirDensityHelp')"
                         />
                     </div>
                     <div class="flex flex-col gap-1">
@@ -485,6 +539,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasTuningAoALiftCoefLPFHelp')"
                         />
                     </div>
                 </div>
@@ -503,6 +558,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasTuningAoAControllerIHelp')"
                         />
                     </div>
                     <div class="flex flex-col gap-1">
@@ -518,6 +574,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasTuningAoALimitLiftCoefHelp')"
                         />
                     </div>
                     <div class="flex flex-col gap-1">
@@ -533,6 +590,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasTuningAoAForecastHelp')"
                         />
                     </div>
                     <div class="flex flex-col gap-1">
@@ -548,6 +606,7 @@
                             size="xs"
                             orientation="vertical"
                             class="w-full"
+                            :aria-label="$t('psasTuningAoATauReturnHelp')"
                         />
                     </div>
                 </div>
@@ -563,6 +622,7 @@
                     size="xs"
                     orientation="vertical"
                     class="w-16"
+                    :aria-label="$t('psasTuningCrossLinkGainHelp')"
                 />
             </SettingRow>
             <SettingRow
@@ -577,6 +637,7 @@
                     size="xs"
                     orientation="vertical"
                     class="w-16"
+                    :aria-label="$t('psasTuningCrossLinkLiftCoefStartHelp')"
                 />
             </SettingRow>
             <SettingRow
@@ -591,6 +652,7 @@
                     size="xs"
                     orientation="vertical"
                     class="w-16"
+                    :aria-label="$t('psasTuningCrossLinkLiftCoefStopHelp')"
                 />
             </SettingRow>
         </UiBox>
@@ -610,9 +672,21 @@
                     <div class="font-bold text-white text-center py-0.5 px-1 bg-[#477ac7] rounded text-xs w-full">
                         YAW
                     </div>
-                    <USwitch v-model="psasTrimmingRollEnabled" size="sm" />
-                    <USwitch v-model="psasTrimmingPitchEnabled" size="sm" />
-                    <USwitch v-model="psasTrimmingYawEnabled" size="sm" />
+                    <USwitch
+                        v-model="psasTrimmingRollEnabled"
+                        size="sm"
+                        :aria-label="$t('psasTrimmingRollEnabledHelp')"
+                    />
+                    <USwitch
+                        v-model="psasTrimmingPitchEnabled"
+                        size="sm"
+                        :aria-label="$t('psasTrimmingPitchEnabledHelp')"
+                    />
+                    <USwitch
+                        v-model="psasTrimmingYawEnabled"
+                        size="sm"
+                        :aria-label="$t('psasTrimmingYawEnabledHelp')"
+                    />
                 </div>
                 <span class="text-sm font-semibold" v-html="$t('psasTrimmingParametersGroup')"></span>
                 <SettingRow :label="$t('psasTrimmingLowpassTime')" :help="$t('psasTrimmingLowpassTimeHelp')">
@@ -624,6 +698,7 @@
                         size="xs"
                         orientation="vertical"
                         class="w-18"
+                        :aria-label="$t('psasTrimmingLowpassTimeHelp')"
                     />
                 </SettingRow>
                 <SettingRow :label="$t('psasTrimmingStickDeadband')" :help="$t('psasTrimmingStickDeadbandHelp')">
@@ -635,6 +710,7 @@
                         size="xs"
                         orientation="vertical"
                         class="w-16"
+                        :aria-label="$t('psasTrimmingStickDeadbandHelp')"
                     />
                 </SettingRow>
                 <SettingRow :label="$t('psasTrimmingRate')" :help="$t('psasTrimmingRateHelp')">
@@ -646,6 +722,7 @@
                         size="xs"
                         orientation="vertical"
                         class="w-16"
+                        :aria-label="$t('psasTrimmingRateHelp')"
                     />
                 </SettingRow>
                 <SettingRow :label="$t('psasTrimmingLimit')" :help="$t('psasTrimmingLimitHelp')">
@@ -657,6 +734,7 @@
                         size="xs"
                         orientation="vertical"
                         class="w-16"
+                        :aria-label="$t('psasTrimmingLimitHelp')"
                     />
                 </SettingRow>
                 <SettingRow :label="$t('psasTrimmingTauReset')" :help="$t('psasTrimmingTauResetHelp')">
@@ -668,6 +746,7 @@
                         size="xs"
                         orientation="vertical"
                         class="w-16"
+                        :aria-label="$t('psasTrimmingTauResetHelp')"
                     />
                 </SettingRow>
             </div>

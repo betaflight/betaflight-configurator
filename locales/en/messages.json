@@ -2406,6 +2406,30 @@
     "psasTuningStabilityHelp": {
         "message": "Stability gain, servos % per 1g accel, *0.1"
     },
+    "psasRollPilotHelp": {
+        "message": "Roll pilot gain"
+    },
+    "psasPitchPilotHelp": {
+        "message": "Pitch pilot gain"
+    },
+    "psasYawPilotHelp": {
+        "message": "Pitch pilot gain"
+    },
+    "psasRollDampingHelp": {
+        "message": "Roll damping gain"
+    },
+    "psasPitchDampingHelp": {
+        "message": "Pitch damping gain"
+    },
+    "psasYawDampingHelp": {
+        "message": "Pitch damping gain"
+    },
+    "psasPitchStabilityHelp": {
+        "message": "Pitch stability gain"
+    },
+    "psasYawStabilityHelp": {
+        "message": "Pitch stability gain"
+    },
     "psasTuningMainFiltersGroup": {
         "message": "Control filters"
     },
@@ -2420,6 +2444,18 @@
     },
     "psasTuningMainAccelFiltersHelp": {
         "message": "Stability accel low pass filter, Hz *0.1"
+    },
+    "psasPitchGyroHighPassFilterHelp": {
+        "message": "Pitch gyro high pass filter frequency"
+    },
+    "psasYawGyroHighPassFilterHelp": {
+        "message": "Yaw gyro high pass filter frequency"
+    },
+    "psasAccelZLowPassFilterHelp": {
+        "message": "Accel Z low pass filter frequency"
+    },
+    "psasAccelYLowPassFilterHelp": {
+        "message": "Accel Y low pass filter frequency"
     },
     "psasAccelZControllerSettings": {
         "message": "Accel Z controller"
@@ -2547,6 +2583,26 @@
     "psasSpeedCurvesEnableStick": {
         "message": "Pilot"
     },
+
+    "psasSpeedCurvesMainRollEnabledHelp": {
+        "message": "PSAS roll damping speed curves enabled"
+    },
+    "psasSpeedCurvesPilotRollEnabledHelp": {
+        "message": "PSAS roll pilot speed curve enabled"
+    },
+    "psasSpeedCurvesMainPitchEnabledHelp": {
+        "message": "PSAS pitch damping and stability speed curves enabled"
+    },
+    "psasSpeedCurvesPilotPitchEnabledHelp": {
+        "message": "PSAS pitch pilot speed curve enabled"
+    },
+    "psasSpeedCurvesMainYawEnabledHelp": {
+        "message": "PSAS yaw damping and stability speed curves enabled"
+    },
+    "psasSpeedCurvesPilotYawEnabledHelp": {
+        "message": "PSAS yaw pilot speed curve enabled"
+    },
+
     "psasSpeedCurvesParametersGroup": {
         "message": "Speed curves parameters"
     },
@@ -2617,7 +2673,16 @@
         "message": "Trimming assistant"
     },
     "psasTrimmingEnableGroup": {
-        "message": "Trimming enable"
+        "message": "Trimming enabled"
+    },
+    "psasTrimmingRollEnabledHelp": {
+        "message": "Trimming roll enabled"
+    },
+    "psasTrimmingPitchEnabledHelp": {
+        "message": "Trimming pitch enabled"
+    },
+    "psasTrimmingYawEnabledHelp": {
+        "message": "Trimming yaw enabled"
     },
     "psasTrimmingParametersGroup": {
         "message": "Trimming parameters"
