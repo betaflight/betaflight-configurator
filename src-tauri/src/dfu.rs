@@ -171,6 +171,7 @@ pub async fn dfu_control_transfer_out(
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod backend {
     use std::collections::HashMap;
+    use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::{Mutex, MutexGuard};
     use std::time::Duration;
 
@@ -182,12 +183,14 @@ mod backend {
     };
 
     struct OpenDevice {
-        device_name: String,
+        /// Tells this open apart from a later one, even of the same device.
+        session: u64,
         device: Device,
         claimed: HashMap<u8, Interface>,
     }
 
     static DEVICE: Mutex<Option<OpenDevice>> = Mutex::new(None);
+    static NEXT_SESSION: AtomicU64 = AtomicU64::new(0);
 
     fn lock() -> MutexGuard<'static, Option<OpenDevice>> {
         DEVICE
@@ -267,7 +270,7 @@ mod backend {
         let device = info.open().wait()?;
 
         *lock() = Some(OpenDevice {
-            device_name: device_name.to_owned(),
+            session: NEXT_SESSION.fetch_add(1, Ordering::Relaxed),
             device,
             claimed: HashMap::new(),
         });
@@ -275,14 +278,16 @@ mod backend {
     }
 
     pub fn claim_interface(interface_number: u8) -> DfuResult<()> {
-        let (device, device_name) = {
+        let (device, session) = {
             let guard = lock();
             let open = guard.as_ref().ok_or_else(not_open)?;
-            (open.device.clone(), open.device_name.clone())
+            (open.device.clone(), open.session)
         };
 
         // Claimed without the lock held: the claim can block on the OS, and a
-        // concurrent close must not wait behind it.
+        // concurrent close must not wait behind it. A close and reopen meanwhile
+        // starts a new session, even of the same device, so the interface from
+        // the old handle is dropped rather than stored in it.
         let interface = device
             .detach_and_claim_interface(interface_number)
             .wait()
@@ -296,7 +301,7 @@ mod backend {
             })?;
 
         match lock().as_mut() {
-            Some(open) if open.device_name == device_name => {
+            Some(open) if open.session == session => {
                 open.claimed.insert(interface_number, interface);
                 Ok(())
             }

@@ -233,8 +233,14 @@ class TauriDfuTransport extends UsbDfuDescriptors implements DfuTransport {
             return;
         }
 
-        const removedPorts = this.ports.filter((old) => !currentPorts.some((port) => port.path === old.path));
-        const addedPorts = currentPorts.filter((port) => !this.ports.some((old) => old.path === port.path));
+        // The same port only if the bus address matches too: a board with a serial number keeps
+        // its usb_<serial> path when it re-enumerates between polls, but not its address, and
+        // the native handle opened on the old address is dead. Report it as removed and added,
+        // as WebUSB's disconnect and connect events would.
+        const samePort = (a: TauriDfuPort, b: TauriDfuPort) =>
+            a.path === b.path && a.port.deviceName === b.port.deviceName;
+        const removedPorts = this.ports.filter((old) => !currentPorts.some((port) => samePort(port, old)));
+        const addedPorts = currentPorts.filter((port) => !this.ports.some((old) => samePort(old, port)));
         this.ports = currentPorts;
 
         for (const removed of removedPorts) {

@@ -186,6 +186,22 @@ describe("TauriDfuTransport hotplug", () => {
         expect(transport.getConnectedDevice()).toBeNull();
     });
 
+    it("reports a board that re-enumerated under the same serial as removed and added, and forgets the open handle", async () => {
+        handlers.dfu_list_devices = () => [stmDfu()];
+        const transport = await makeOpenTransport();
+        await transport._checkDeviceChanges();
+        const events: string[] = [];
+        transport.addEventListener("removedDevice", (e) => events.push(`removed ${(e as CustomEvent).detail.path}`));
+        transport.addEventListener("addedDevice", (e) => events.push(`added ${(e as CustomEvent).detail.path}`));
+
+        // Same serial number, so the same usb_ path, but a new bus address.
+        handlers.dfu_list_devices = () => [stmDfu({ deviceName: "001:42" })];
+        await transport._checkDeviceChanges();
+
+        expect(events).toEqual(["removed usb_STM32SERIAL", "added usb_STM32SERIAL"]);
+        expect(transport.getConnectedDevice()).toBeNull();
+    });
+
     it("polls on its own once constructed", async () => {
         vi.useFakeTimers();
         handlers.dfu_list_devices = () => [stmDfu()];
