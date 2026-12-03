@@ -21,29 +21,32 @@ If not, see <http://www.gnu.org/licenses/>.
 <template>
     <UiBox type="neutral" :title="$t('mavlinkLinkTitle')" :help="$t('mavlinkLinkHelp')">
         <SettingRow :label="$t('mavlinkTarget')" :help="$t('mavlinkTargetHelp')">
-            <div class="flex gap-2 items-center">
-                <UInput
-                    v-model="target"
-                    :placeholder="$t('mavlinkTargetPlaceholder')"
-                    :disabled="connected || connecting"
-                    size="xs"
-                    class="min-w-56"
-                    list="mavlink-ports"
-                    data-testid="mavlink-target"
-                />
-                <datalist id="mavlink-ports">
-                    <option v-for="port in ports" :key="port.path" :value="port.path">{{ port.displayName }}</option>
-                </datalist>
-                <UButton
-                    size="xs"
-                    variant="soft"
-                    icon="i-lucide-plus"
-                    :disabled="connected || connecting"
-                    :title="$t('mavlinkAddPort')"
-                    :aria-label="$t('mavlinkAddPort')"
-                    @click="requestPort"
-                />
-            </div>
+            <!-- The add-port button sits inside the field, so the field is as wide as the select below. -->
+            <UInput
+                v-model="target"
+                :placeholder="$t('mavlinkTargetPlaceholder')"
+                :disabled="connected || connecting"
+                size="xs"
+                class="w-40"
+                :ui="{ trailing: 'pe-0.5' }"
+                list="mavlink-ports"
+                data-testid="mavlink-target"
+            >
+                <template #trailing>
+                    <UButton
+                        size="xs"
+                        variant="link"
+                        icon="i-lucide-plus"
+                        :disabled="connected || connecting"
+                        :title="$t('mavlinkAddPort')"
+                        :aria-label="$t('mavlinkAddPort')"
+                        @click="requestPort"
+                    />
+                </template>
+            </UInput>
+            <datalist id="mavlink-ports">
+                <option v-for="port in ports" :key="port.path" :value="port.path">{{ port.displayName }}</option>
+            </datalist>
         </SettingRow>
 
         <SettingRow v-if="isSerialTarget" :label="$t('mavlinkBaudRate')">
@@ -52,7 +55,7 @@ If not, see <http://www.gnu.org/licenses/>.
                 :items="baudItems"
                 :disabled="connected || connecting"
                 size="xs"
-                class="min-w-32"
+                class="min-w-40"
             />
         </SettingRow>
 
