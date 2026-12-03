@@ -69,7 +69,7 @@ jobs:
   # Deploy with secrets (no PR code checkout)
   deploy:
     name: Deploy
-    needs: [build, prepare_branch]
+    needs: [commit_reference, build, prepare_branch]
     permissions:
       actions: read
       contents: read
@@ -78,6 +78,7 @@ jobs:
     with:
       branch_name: ${{ needs.prepare_branch.outputs.branch_name }}
       environment_name: ${{ github.ref_name }}
+      commit_ref: ${{ needs.commit_reference.outputs.COMMIT_REF }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
