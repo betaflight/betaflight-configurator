@@ -148,7 +148,7 @@ const defaultSerialDevices: UsbDeviceId[] = [
 ];
 
 /** A USB device id; without a productId it matches every product of the vendor. */
-interface UsbBridgeId {
+interface UsbIdPattern {
     vendorId: number;
     productId?: number;
 }
@@ -157,7 +157,7 @@ interface UsbBridgeId {
 // re-enumerates the port. A vendor that also makes MCUs with native USB (which do
 // re-enumerate) is listed by product. ESP32-S3/C3 USB Serial/JTAG intentionally
 // omitted here, as it can be programmed to re-enumerate after normal or unexpected reboot
-const persistentUsbBridges: UsbBridgeId[] = [
+const persistentUsbBridges: UsbIdPattern[] = [
     { vendorId: 0x0403 }, // FTDI
     { vendorId: 0x067b }, // Prolific PL2303
     { vendorId: 0x10c4 }, // Silicon Labs CP210x
@@ -177,8 +177,40 @@ const persistentUsbBridges: UsbBridgeId[] = [
  * @param productId - USB product id from the port listing
  */
 export function isPersistentUsbBridge(vendorId: unknown, productId: unknown): boolean {
-    return persistentUsbBridges.some(
-        (bridge) => bridge.vendorId === vendorId && (bridge.productId === undefined || bridge.productId === productId),
+    return matchesUsbId(persistentUsbBridges, vendorId, productId);
+}
+
+// The USB ids a flight controller enumerates with, in its firmware (VCP) or its bootloader (DFU):
+// the MCU vendors Betaflight supports, and the CP210x bridge that older boards carry. Generic
+// USB-UART bridges (FTDI, CH340, PL2303) are left out: they are as often a GPS, a receiver or a
+// programmer as an FC, so a port behind one is only selected when it is the one just plugged in.
+const flightControllerUsbIds: UsbIdPattern[] = [
+    { vendorId: 0x0483 }, // STMicroelectronics STM32
+    { vendorId: 0x2e3c }, // Artery AT32
+    { vendorId: 0x314b }, // Geehy APM32
+    { vendorId: 0x28e9 }, // GigaDevice GD32
+    { vendorId: 0x2e8a }, // Raspberry Pi RP2350
+    { vendorId: 0x3997 }, // X-CORE X32
+    { vendorId: 0x396a }, // UnicMicro UM32
+    { vendorId: 0x1a86, productId: 0xe204 }, // WCH DFU bootloader
+    { vendorId: 0x1a86, productId: 0xe205 }, // WCH VCP
+    { vendorId: 0x10c4 }, // Silicon Labs CP210x
+];
+
+/**
+ * Whether a USB device is one a flight controller enumerates as, so it may be selected
+ * without the user picking it.
+ * @param vendorId - USB vendor id from the port listing (absent for non-USB ports)
+ * @param productId - USB product id from the port listing
+ */
+export function isFlightControllerUsbDevice(vendorId: unknown, productId: unknown): boolean {
+    return matchesUsbId(flightControllerUsbIds, vendorId, productId);
+}
+
+function matchesUsbId(patterns: UsbIdPattern[], vendorId: unknown, productId: unknown): boolean {
+    return patterns.some(
+        (pattern) =>
+            pattern.vendorId === vendorId && (pattern.productId === undefined || pattern.productId === productId),
     );
 }
 

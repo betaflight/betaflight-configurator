@@ -170,6 +170,40 @@ describe("devices", () => {
         });
     });
 
+    describe("isFlightControllerUsbDevice", () => {
+        it("matches the MCU vendors a flight controller enumerates as, in firmware or bootloader", async () => {
+            const { isFlightControllerUsbDevice } = await freshDevices();
+
+            expect(isFlightControllerUsbDevice(0x0483, 0x5740)).toBe(true); // STM32 VCP
+            expect(isFlightControllerUsbDevice(0x0483, 0xdf11)).toBe(true); // STM32 DFU
+            expect(isFlightControllerUsbDevice(0x2e3c, 0x5740)).toBe(true); // AT32 VCP
+            expect(isFlightControllerUsbDevice(0x314b, 0x5740)).toBe(true); // APM32 VCP
+            expect(isFlightControllerUsbDevice(0x28e9, 0x018a)).toBe(true); // GD32 VCP
+            expect(isFlightControllerUsbDevice(0x2e8a, 0x0009)).toBe(true); // RP2350 VCP
+            expect(isFlightControllerUsbDevice(0x3997, 0x5740)).toBe(true); // X32 VCP
+            expect(isFlightControllerUsbDevice(0x396a, 0x1000)).toBe(true); // UM32 VCP
+            expect(isFlightControllerUsbDevice(0x396a, 0xdf00)).toBe(true); // UM32 DFU
+            expect(isFlightControllerUsbDevice(0x10c4, 0xea60)).toBe(true); // CP2102 on older boards
+        });
+
+        it("matches WCH only by its MCU products, not its USB-UART bridges", async () => {
+            const { isFlightControllerUsbDevice } = await freshDevices();
+
+            expect(isFlightControllerUsbDevice(0x1a86, 0xe204)).toBe(true); // WCH DFU
+            expect(isFlightControllerUsbDevice(0x1a86, 0xe205)).toBe(true); // WCH VCP
+            expect(isFlightControllerUsbDevice(0x1a86, 0x7523)).toBe(false); // CH340
+        });
+
+        it("rejects generic USB-UART bridges and ports without USB ids", async () => {
+            const { isFlightControllerUsbDevice } = await freshDevices();
+
+            expect(isFlightControllerUsbDevice(0x0403, 0x6001)).toBe(false); // FTDI
+            expect(isFlightControllerUsbDevice(0x067b, 0x2303)).toBe(false); // PL2303
+            expect(isFlightControllerUsbDevice(undefined, undefined)).toBe(false);
+            expect(isFlightControllerUsbDevice("14698", "4096")).toBe(false);
+        });
+    });
+
     describe("loadDeviceFilters", () => {
         it("applies the build server's lists in place and caches them", async () => {
             const devices = await freshDevices();

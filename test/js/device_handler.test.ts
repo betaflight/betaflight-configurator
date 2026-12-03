@@ -313,8 +313,8 @@ describe("DeviceHandler.selectActivePort — stale addedDevice suggestion", () =
         expect(DeviceHandler.devicePicker.selectedDevice).toBe("serial_6");
     });
 
-    // Only the suggestion can select a device that the AT32/CP210/SPR/STM filter does not
-    // match. The check on the suggestion must not apply that filter too.
+    // Only the suggestion can select a device that neither the USB ids nor the AT32/CP210/SPR/STM
+    // names recognise. The check on the suggestion must not apply that filter too.
     it("honours a present suggestion whose displayName does not match the device filter", () => {
         const odd = { path: "serial_7", displayName: "Betaflight VID:1234 PID:5678" };
         DeviceHandler.currentSerialPorts = [odd];
@@ -333,6 +333,54 @@ describe("DeviceHandler.selectActivePort — stale addedDevice suggestion", () =
 
         expect(selected).toBeUndefined();
         expect(DeviceHandler.devicePicker.selectedDevice).toBe("noselection");
+    });
+});
+
+// With nothing suggested (the start-up scan, a refresh), only a recognised flight controller is
+// selected. The vendor name in a Web Serial or Tauri port name does not say which MCU it is, so
+// recognition goes by USB ids.
+describe("DeviceHandler.selectActivePort — recognising a flight controller", () => {
+    beforeEach(() => {
+        resetPortHandler();
+        isExpertModeEnabled.mockReturnValue(false);
+    });
+
+    it.each([
+        ["UM32", "Betaflight UnicMicro", 0x396a, 0x1000],
+        ["APM32", "Betaflight Geehy Semiconductor", 0x314b, 0x5740],
+        ["GD32", "Betaflight GDMicroelectronics", 0x28e9, 0x018a],
+        ["X32", "Betaflight X-CORE LABS", 0x3997, 0x5740],
+        ["RP2350", "Betaflight Raspberry Pi Pico", 0x2e8a, 0x0009],
+    ])("selects the %s board found at start-up", (_mcu, displayName, vendorId, productId) => {
+        DeviceHandler.currentSerialPorts = [{ path: "/dev/ttyACM0", displayName, vendorId, productId }];
+
+        expect(DeviceHandler.selectActivePort()).toBe("/dev/ttyACM0");
+        expect(DeviceHandler.devicePicker.selectedDevice).toBe("/dev/ttyACM0");
+    });
+
+    it("prefers the flight controller over a generic USB-UART bridge listed before it", () => {
+        DeviceHandler.currentSerialPorts = [
+            { path: "/dev/ttyUSB0", displayName: "Betaflight FTDI", vendorId: 0x0403, productId: 0x6001 },
+            { path: "/dev/ttyACM0", displayName: "Betaflight UnicMicro", vendorId: 0x396a, productId: 0x1000 },
+        ];
+
+        expect(DeviceHandler.selectActivePort()).toBe("/dev/ttyACM0");
+    });
+
+    it("leaves a generic USB-UART bridge for the user to pick", () => {
+        DeviceHandler.currentSerialPorts = [
+            { path: "/dev/ttyUSB0", displayName: "Betaflight FTDI", vendorId: 0x0403, productId: 0x6001 },
+        ];
+
+        expect(DeviceHandler.selectActivePort()).toBeUndefined();
+        expect(DeviceHandler.devicePicker.selectedDevice).toBe("noselection");
+    });
+
+    it("still recognises a port by name where it carries no USB ids", () => {
+        // The Android app names a port by its USB product string.
+        DeviceHandler.currentSerialPorts = [{ path: "capacitor-1", displayName: "Betaflight STM32 Virtual ComPort" }];
+
+        expect(DeviceHandler.selectActivePort()).toBe("capacitor-1");
     });
 });
 

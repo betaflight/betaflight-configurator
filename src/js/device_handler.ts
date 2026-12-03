@@ -25,6 +25,7 @@ import { serial } from "./serial";
 import { getConnectionState } from "./connection_state";
 import defaultDfu, { UsbDfuProtocol } from "./protocols/usbdfu";
 import CapacitorDfuTransport from "./protocols/CapacitorDfuTransport";
+import { isFlightControllerUsbDevice } from "./protocols/devices";
 import { isExpertModeEnabled } from "./utils/isExpertModeEnabled";
 import { reactive } from "vue";
 import {
@@ -85,11 +86,20 @@ function deviceTypeForPath(path: string): DeviceType {
     return "serial";
 }
 
-// Names of the USB-serial bridges and MCUs a flight controller usually enumerates as.
+// Names a flight controller shows up under where the port carries no USB ids to check: the
+// Android app names a port by its USB product string, and a Bluetooth module has its own name.
 const DEVICE_FILTER = ["AT32", "CP210", "SPR", "STM"];
 
+/** Whether a port is recognisably a flight controller, by its USB ids or else by its name. */
+function isRecognisedDevice(device: PortDevice): boolean {
+    return (
+        isFlightControllerUsbDevice(device.vendorId, device.productId) ||
+        DEVICE_FILTER.some((filter) => device.displayName.includes(filter))
+    );
+}
+
 function firstRecognisedPath(ports: PortDevice[]): string | undefined {
-    return ports.find((device) => DEVICE_FILTER.some((filter) => device.displayName.includes(filter)))?.path;
+    return ports.find(isRecognisedDevice)?.path;
 }
 
 // The serial facade and the DFU protocol announce devices as CustomEvents carrying the device.
