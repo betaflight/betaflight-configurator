@@ -1,5 +1,6 @@
 <template>
     <div id="status-bar" class="app-status-bar" :class="{ 'status-bar--expanded': expanded }">
+        <div id="mobile_menu_target"></div>
         <nav class="status-bar__tabs" :aria-label="$t('openSidebarMenu')">
             <UButton
                 v-for="tab in visibleTabs"
@@ -404,6 +405,7 @@ export default defineComponent({
         }
     }
 
+    #mobile_menu_target,
     #status_expand_btn {
         display: none;
         flex-shrink: 0;
@@ -416,6 +418,7 @@ export default defineComponent({
         .status-bar__tabs {
             display: flex;
         }
+        #mobile_menu_target,
         #status_expand_btn {
             display: inline-flex;
         }
@@ -441,6 +444,7 @@ export default defineComponent({
         /* Thumb-sized targets on a bar this prominent; UButton's own sizes do not go big enough.
            UButton pads its content, which pushes the glyph off-centre once the box is this large. */
         .status-bar__tabs > button,
+        #mobile_menu_target,
         #status_expand_btn {
             display: inline-flex;
             align-items: center;
@@ -451,6 +455,7 @@ export default defineComponent({
         }
 
         .status-bar__tabs > button svg,
+        #mobile_menu_target svg,
         #status_expand_btn svg {
             width: 1.5rem;
             height: 1.5rem;
@@ -474,6 +479,10 @@ export default defineComponent({
             /* The tab strip and the expand control keep their own row, in the same place and at
                the same size as when collapsed. The bar grows upwards instead, so nothing the
                user was just aiming at moves out from under them. */
+            #mobile_menu_target {
+                order: 2;
+            }
+
             .status-bar__tabs {
                 order: 2;
             }
