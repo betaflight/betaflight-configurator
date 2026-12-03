@@ -13,7 +13,7 @@ android {
     namespace = "betaflight.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.betaflight.android"
+        applicationId "com.betaflight.android.capacitor"
         minSdk = rootProject.ext.minSdkVersion
         targetSdk = rootProject.ext.targetSdkVersion
         // <calendar year>000000 + CI build number, floored at 2026006000, so every

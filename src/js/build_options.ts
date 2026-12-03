@@ -23,8 +23,8 @@
  * WARNING: This is an auto-generated file, please do not edit directly!
  *
  * Generator    : `scripts/generate-build-options.mjs`
- * Source       : https://build.betaflight.com/api/options/2026.12
- * Input hash   : ec29b3428a61184bf200bff590fc476f
+ * Source       : https://build.betaflight.com/api/options/2027.6
+ * Input hash   : 1cc556042f4ed554d70cb565f0595f27
  */
 
 export const FIRMWARE_BUILD_OPTIONS = {
@@ -68,6 +68,7 @@ export const FIRMWARE_BUILD_OPTIONS = {
     USE_LED_STRIP: 16413,
     USE_LED_STRIP_64: 16414,
     USE_MAG: 16415,
+    USE_MAVLINK_GCS_CONTROL: 16432,
     USE_OPTICALFLOW: 16428,
     USE_OSD_SD: 16416,
     USE_OSD_HD: 16417,
