@@ -9012,15 +9012,6 @@
     "preflightTime": {
         "message": "Time"
     },
-    "preflightWind10m": {
-        "message": "10m"
-    },
-    "preflightWind80m": {
-        "message": "80m"
-    },
-    "preflightWind120m": {
-        "message": "120m"
-    },
     "preflightGustsShort": {
         "message": "Gusts"
     },

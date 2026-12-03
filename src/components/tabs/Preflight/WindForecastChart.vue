@@ -26,7 +26,7 @@ If not, see <http://www.gnu.org/licenses/>.
             <div class="wf-labels">
                 <div v-for="line in lines" :key="line.key">
                     <div :style="{ top: `clamp(8px, ${line.startY ?? 50}%, calc(100% - 8px))` }">
-                        <span>{{ $t(line.label) }}</span>
+                        <span>{{ seriesLabel(line) }}</span>
                         <strong :style="{ color: severity(hour[line.key]) }">{{ formatWind(hour[line.key]) }}</strong>
                     </div>
                 </div>
@@ -151,13 +151,16 @@ const props = defineProps<{
     timezone: string | null;
     now: number;
 }>();
-const { formatWind, windUnit } = useDisplayUnits();
+const { formatWind, windUnit, formatElevation } = useDisplayUnits();
 const series = [
-    { key: "windSpeed120m", label: "preflightWind120m", dash: "" },
-    { key: "windSpeed80m", label: "preflightWind80m", dash: "" },
-    { key: "windSpeed10m", label: "preflightWind10m", dash: "" },
-    { key: "windGusts", label: "preflightGustsShort", dash: "4 3" },
+    { key: "windSpeed120m", height: 120, dash: "" },
+    { key: "windSpeed80m", height: 80, dash: "" },
+    { key: "windSpeed10m", height: 10, dash: "" },
+    { key: "windGusts", height: null, dash: "4 3" },
 ] as const;
+// Forecast heights are metres above ground; show them in the user's length unit. Gusts have no fixed height.
+const seriesLabel = (s: (typeof series)[number]) =>
+    s.height === null ? i18n.getMessage("preflightGustsShort") : formatElevation(s.height);
 
 const current = computed(() =>
     props.timezone
@@ -279,7 +282,7 @@ const description = computed(() =>
     [
         props.formatTime(hour.value.time),
         `${i18n.getMessage("preflightRainProb")} ${Number.isFinite(hour.value.precipitationProbability) ? `${hour.value.precipitationProbability}%` : "–"}`,
-        ...series.map((s) => `${i18n.getMessage(s.label)} ${formatWind(hour.value[s.key])} ${windUnit.value}`),
+        ...series.map((s) => `${seriesLabel(s)} ${formatWind(hour.value[s.key])} ${windUnit.value}`),
     ].join(", "),
 );
 

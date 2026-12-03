@@ -1211,11 +1211,13 @@ export default defineComponent({
         const locationEditMode = ref<"save" | "rename" | null>(null);
         const saveLocationLabel = ref("");
 
+        // Keeps a height like "10 m" from wrapping between value and unit in a narrow column header.
+        const noBreak = (text: string) => text.replace(" ", "\u00a0");
         const hourlyColumns = computed(() => [
             { accessorKey: "time", header: i18n.getMessage("preflightTime") },
-            { accessorKey: "windSpeed10m", header: i18n.getMessage("preflightWind10m") },
-            { accessorKey: "windSpeed80m", header: i18n.getMessage("preflightWind80m") },
-            { accessorKey: "windSpeed120m", header: i18n.getMessage("preflightWind120m") },
+            { accessorKey: "windSpeed10m", header: noBreak(formatElevation(10)) },
+            { accessorKey: "windSpeed80m", header: noBreak(formatElevation(80)) },
+            { accessorKey: "windSpeed120m", header: noBreak(formatElevation(120)) },
             { accessorKey: "windGusts", header: i18n.getMessage("preflightGustsShort") },
             { accessorKey: "precipitationProbability", header: i18n.getMessage("preflightRainProb") },
         ]);
