@@ -20,26 +20,31 @@ If not, see <http://www.gnu.org/licenses/>.
 -->
 <template>
     <UiBox type="neutral" :title="$t('mavlinkControlTitle')" :help="$t('mavlinkControlHelp')">
+        <template #title>
+            <UBadge
+                v-if="mavlink.vehicle && control.currentMode"
+                variant="soft"
+                size="sm"
+                data-testid="mavlink-current-mode"
+            >
+                {{ control.currentMode.name }}
+            </UBadge>
+        </template>
         <p v-if="!mavlink.vehicle" class="text-sm text-muted">{{ $t("mavlinkNotConnected") }}</p>
         <template v-else>
             <SettingRow :label="$t('mavlinkFlightMode')">
-                <div class="flex items-center gap-2">
-                    <USelect
-                        :model-value="control.currentMode?.customMode"
-                        :items="modeItems"
-                        :placeholder="control.currentMode ? undefined : $t('mavlinkModeUnknown')"
-                        :disabled="busy || modeItems.length === 0"
-                        :loading="!control.modesComplete"
-                        size="xs"
-                        class="min-w-40"
-                        :aria-label="$t('mavlinkFlightMode')"
-                        data-testid="mavlink-mode"
-                        @update:model-value="selectMode(Number($event))"
-                    />
-                    <UBadge v-if="control.currentMode" variant="soft" size="sm" data-testid="mavlink-current-mode">
-                        {{ control.currentMode.name }}
-                    </UBadge>
-                </div>
+                <USelect
+                    :model-value="control.currentMode?.customMode"
+                    :items="modeItems"
+                    :placeholder="control.currentMode ? undefined : $t('mavlinkModeUnknown')"
+                    :disabled="busy || modeItems.length === 0"
+                    :loading="!control.modesComplete"
+                    size="xs"
+                    class="min-w-40"
+                    :aria-label="$t('mavlinkFlightMode')"
+                    data-testid="mavlink-mode"
+                    @update:model-value="selectMode(Number($event))"
+                />
             </SettingRow>
 
             <div class="flex gap-2 justify-end">
