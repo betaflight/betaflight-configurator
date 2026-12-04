@@ -206,6 +206,35 @@ describe("checkSerialSupport", () => {
     });
 });
 
+describe("usesNativeDfu / checkUsbSupport", () => {
+    // WebKitGTK (Linux) and WKWebView (macOS) have no navigator.usb (#5863).
+    it("uses the native transport in a Tauri webview without WebUSB, and reports USB support", async () => {
+        globals[TAURI] = {};
+        setUserAgent(UA.linux, { platform: "Linux" });
+        stubNavigator("usb", undefined);
+        const { usesNativeDfu, checkUsbSupport } = await loadCompatibility();
+        expect(usesNativeDfu()).toBe(true);
+        expect(checkUsbSupport()).toBe(true);
+    });
+
+    // WebView2 on Windows is Chromium and keeps WebUSB.
+    it("keeps WebUSB in a Tauri webview that has it", async () => {
+        globals[TAURI] = {};
+        stubNavigator("usb", {});
+        const { usesNativeDfu, checkUsbSupport } = await loadCompatibility();
+        expect(usesNativeDfu()).toBe(false);
+        expect(checkUsbSupport()).toBe(true);
+    });
+
+    it("never uses the native transport outside Tauri", async () => {
+        setUserAgent(UA.mac, { legacyPlatform: "MacIntel" });
+        stubNavigator("usb", undefined);
+        const { usesNativeDfu, checkUsbSupport } = await loadCompatibility();
+        expect(usesNativeDfu()).toBe(false);
+        expect(checkUsbSupport()).toBe(false);
+    });
+});
+
 describe("isEmbeddedDeployment", () => {
     afterEach(() => {
         document.head.innerHTML = "";
