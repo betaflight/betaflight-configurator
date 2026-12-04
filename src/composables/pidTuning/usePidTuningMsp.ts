@@ -25,6 +25,7 @@ import MSPCodes, { MSP2TextType } from "@/js/msp/MSPCodes";
 import { mspHelper } from "@/js/msp/MSPHelper";
 import { API_VERSION_1_45, API_VERSION_1_47, API_VERSION_1_49 } from "@/js/data_storage";
 import { useFlightControllerStore } from "@/stores/fc";
+import { useDynNotchCustomStore } from "@/stores/dynNotchCustom";
 
 /** `fcStore.copyProfile.type`: which kind of profile MSP_COPY_PROFILE copies. */
 export enum CopyProfileType {
@@ -47,6 +48,7 @@ const hasWing = () => {
  */
 export function usePidTuningMsp() {
     const fcStore = useFlightControllerStore();
+    const dynNotchCustomStore = useDynNotchCustomStore();
 
     /** Fetch everything the tab and its sub-tabs render from, gated on what the FC's API supports. */
     const loadPidTuningData = async () => {
@@ -55,6 +57,12 @@ export function usePidTuningMsp() {
         await MSP.promise(MSPCodes.MSP_PID_ADVANCED);
         await MSP.promise(MSPCodes.MSP_RC_TUNING);
         await MSP.promise(MSPCodes.MSP_FILTER_CONFIG);
+        // dynamic notch CUSTOM mode, read by name; a firmware without it leaves the store unsupported
+        try {
+            await dynNotchCustomStore.load();
+        } catch (e) {
+            console.warn("[PidTuning] dynamic notch CUSTOM settings not read:", e);
+        }
         await MSP.promise(MSPCodes.MSP_RC_DEADBAND);
         await MSP.promise(MSPCodes.MSP_MOTOR_CONFIG);
 
@@ -98,6 +106,13 @@ export function usePidTuningMsp() {
 
         // Save RC tuning
         await MSP.promise(MSPCodes.MSP_SET_RC_TUNING, mspHelper.crunch(MSPCodes.MSP_SET_RC_TUNING));
+
+        // Dynamic notch CUSTOM groups first: MSP_SET_FILTER_CONFIG re-initialises the filters with what
+        // the FC holds at that moment
+        if (dynNotchCustomStore.blocksSave) {
+            throw new Error("The firmware would change these dynamic notch groups at start-up");
+        }
+        await dynNotchCustomStore.save();
 
         // Save filter config
         await MSP.promise(MSPCodes.MSP_SET_FILTER_CONFIG, mspHelper.crunch(MSPCodes.MSP_SET_FILTER_CONFIG));

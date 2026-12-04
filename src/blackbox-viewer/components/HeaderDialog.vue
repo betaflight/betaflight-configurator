@@ -733,8 +733,37 @@ const dynNotchParams = computed(() => {
         param("Q", fmtVal(s.dyn_notch_q, 0)),
         param("Min Hz", fmtVal(s.dyn_notch_min_hz, 0)),
         param("Max Hz", fmtVal(s.dyn_notch_max_hz, 0)),
+        ...customDynNotchParams(s),
     ].filter((p) => !p.missing);
 });
+
+// Dynamic notch CUSTOM mode: written only in CUSTOM, as "dyn_notch_mode:1",
+// "dyn_notch_g1:count,min_hz,max_hz,q", "dyn_notch_g2:...". The parser keeps them in
+// unknownHeaders. In CUSTOM the STANDARD fields above are not used.
+function customDynNotchParams(s: Partial<SysConfig>) {
+    const headers = s.unknownHeaders ?? [];
+    const get = (name: string) => headers.find((h) => h.name === name)?.value;
+    const mode = get("dyn_notch_mode");
+    if (mode === undefined) {
+        return [];
+    }
+    const result = [param("Mode", String(mode) === "1" ? "CUSTOM (STANDARD fields above not used)" : String(mode))];
+    for (const n of [1, 2]) {
+        const raw = get(`dyn_notch_g${n}`);
+        if (raw === undefined) {
+            continue;
+        }
+        const [count, minHz, maxHz, q] = String(raw)
+            .split(",")
+            .map((v) => Number.parseInt(v, 10));
+        const value =
+            [count, minHz, maxHz, q].some((v) => !Number.isFinite(v)) || count === 0
+                ? String(count === 0 ? "off" : raw)
+                : `${count} notch, ${minHz}-${maxHz} Hz, Q ${(q / 100).toFixed(2)}`;
+        result.push(param(`Group ${n}`, value));
+    }
+    return result;
+}
 
 // --- RPM Filter ---
 

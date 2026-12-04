@@ -24,6 +24,8 @@ const LOAD_HEAD: Call[] = [
     [MSPCodes.MSP_PID_ADVANCED],
     [MSPCodes.MSP_RC_TUNING],
     [MSPCodes.MSP_FILTER_CONFIG],
+    // dynamic notch CUSTOM mode probe; unanswered here, so no further settings are read
+    [MSPCodes.MSP2_CLI_SETTING, Array.from(new TextEncoder().encode("dyn_notch_mode"))],
     [MSPCodes.MSP_RC_DEADBAND],
     [MSPCodes.MSP_MOTOR_CONFIG],
 ];

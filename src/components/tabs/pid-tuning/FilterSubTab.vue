@@ -339,11 +339,21 @@
                 <div class="flex flex-col gap-2">
                     <SettingRow
                         :label="$t('pidTuningDynamicNotchFilterGroup')"
-                        :help="$t('pidTuningDynamicNotchFilterHelp')"
+                        :help="
+                            dynNotchCustomStore.supported
+                                ? $t('pidTuningDynamicNotchModeHelp')
+                                : $t('pidTuningDynamicNotchFilterHelp')
+                        "
                     >
-                        <USwitch v-model="dynamicNotchEnabled" size="sm" />
+                        <USelect
+                            v-if="dynNotchCustomStore.supported"
+                            v-model="dynNotchSelection"
+                            :items="dynNotchModeItems"
+                            class="w-40"
+                        />
+                        <USwitch v-else v-model="dynamicNotchEnabled" size="sm" />
                     </SettingRow>
-                    <div v-if="dynamicNotchEnabled" class="flex flex-wrap items-end gap-3 pl-8">
+                    <div v-if="showStandardDynNotch" class="flex flex-wrap items-end gap-3 pl-8">
                         <div class="flex flex-col gap-1">
                             <span class="text-xs text-dimmed">{{ $t("pidTuningDynamicNotchCount") }}</span>
                             <UInputNumber
@@ -394,6 +404,186 @@
                                 :max="1000"
                             />
                         </div>
+                    </div>
+
+                    <!-- Coverage preview of the stock dynamic notch (same maths as Betaflight 2026.6.2) -->
+                    <div v-if="showStandardDynNotch" class="flex flex-col gap-1 pl-8">
+                        <span v-if="standardDynNotchLayout.belowMinLoop" class="text-xs text-warning">
+                            {{ $t("pidTuningDynamicNotchOffBelowMinLoop") }}
+                        </span>
+                        <template v-else>
+                            <span v-if="standardDynNotchLayout.active" class="text-xs text-dimmed">
+                                {{
+                                    $t("pidTuningDynamicNotchGroupPreview", {
+                                        min: standardDynNotchLayout.coverageMinHz.toFixed(1),
+                                        max: standardDynNotchLayout.coverageMaxHz.toFixed(1),
+                                        firstBin: standardDynNotchLayout.startBin,
+                                        lastBin: standardDynNotchLayout.endBin,
+                                        firstCh: 1,
+                                        lastCh: standardDynNotchLayout.count,
+                                    })
+                                }}
+                            </span>
+                            <span v-else class="text-xs text-error">{{
+                                $t("pidTuningDynamicNotchStandardNoBins")
+                            }}</span>
+                            <div v-if="standardDynNotchWidth" class="flex items-center gap-1 text-xs text-dimmed">
+                                <span>{{ standardDynNotchWidth }}</span>
+                                <HelpIcon :text="$t('pidTuningDynamicNotchWidthHelp')" />
+                            </div>
+                            <span class="text-xs text-dimmed">
+                                {{
+                                    $t("pidTuningDynamicNotchLayout", {
+                                        loop: standardDynNotchLayout.looprateHz,
+                                        min: standardDynNotchLayout.minHz,
+                                        max: standardDynNotchLayout.maxHz,
+                                        res: standardDynNotchLayout.resolutionHz.toFixed(2),
+                                        count: standardDynNotchLayout.count,
+                                    })
+                                }}
+                            </span>
+                            <details class="text-xs text-dimmed">
+                                <summary class="cursor-pointer select-none">
+                                    {{ $t("pidTuningDynamicNotchLegend") }}
+                                </summary>
+                                <ul class="list-disc pl-5 mt-1 flex flex-col gap-1">
+                                    <li>{{ $t("pidTuningDynamicNotchLegendCoverage") }}</li>
+                                    <li>{{ $t("pidTuningDynamicNotchLegendBinsStandard") }}</li>
+                                    <li v-if="standardDynNotchLayout.binStepHz">
+                                        {{
+                                            $t("pidTuningDynamicNotchLegendBinStepStandard", {
+                                                step: standardDynNotchLayout.binStepHz,
+                                                res: standardDynNotchLayout.resolutionHz.toFixed(2),
+                                                next: standardDynNotchLayout.nextResolutionHz.toFixed(2),
+                                            })
+                                        }}
+                                    </li>
+                                    <li>{{ $t("pidTuningDynamicNotchLegendQ") }}</li>
+                                    <li>{{ $t("pidTuningDynamicNotchLegendDelay") }}</li>
+                                    <li>{{ $t("pidTuningDynamicNotchLegendDebugStandard") }}</li>
+                                </ul>
+                            </details>
+                        </template>
+                    </div>
+
+                    <!-- Custom Dynamic Notch firmware: groups with their own band, count and Q -->
+                    <div v-if="dynNotchSelection === 'CUSTOM'" class="flex flex-col gap-3 pl-8">
+                        <div
+                            v-for="(group, index) in dynNotchCustomStore.groups"
+                            :key="index"
+                            class="flex flex-col gap-1"
+                        >
+                            <span class="text-sm font-semibold">
+                                {{ $t("pidTuningDynamicNotchGroup", { n: index + 1 }) }}
+                            </span>
+                            <div class="flex flex-wrap items-end gap-3">
+                                <div class="flex flex-col gap-1">
+                                    <span class="text-xs text-dimmed">{{ $t("pidTuningDynamicNotchCount") }}</span>
+                                    <UInputNumber
+                                        size="xs"
+                                        orientation="vertical"
+                                        class="w-16"
+                                        v-model="group.count"
+                                        :step="1"
+                                        :min="DYN_NOTCH_GROUP_LIMITS.count.min"
+                                        :max="DYN_NOTCH_GROUP_LIMITS.count.max"
+                                    />
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <span class="text-xs text-dimmed">{{ $t("pidTuningDynamicNotchQ") }}</span>
+                                    <UInputNumber
+                                        size="xs"
+                                        orientation="vertical"
+                                        :format-options="{ useGrouping: false }"
+                                        class="w-16"
+                                        v-model="group.q"
+                                        :step="1"
+                                        :min="DYN_NOTCH_GROUP_LIMITS.q.min"
+                                        :max="DYN_NOTCH_GROUP_LIMITS.q.max"
+                                    />
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <span class="text-xs text-dimmed">{{ $t("pidTuningDynamicNotchMinHz") }}</span>
+                                    <UInputNumber
+                                        size="xs"
+                                        orientation="vertical"
+                                        :format-options="{ useGrouping: false }"
+                                        class="w-16"
+                                        v-model="group.min_hz"
+                                        :step="1"
+                                        :min="DYN_NOTCH_GROUP_LIMITS.hz.min"
+                                        :max="DYN_NOTCH_GROUP_LIMITS.hz.max"
+                                    />
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <span class="text-xs text-dimmed">{{ $t("pidTuningDynamicNotchMaxHz") }}</span>
+                                    <UInputNumber
+                                        size="xs"
+                                        orientation="vertical"
+                                        :format-options="{ useGrouping: false }"
+                                        class="w-16"
+                                        v-model="group.max_hz"
+                                        :step="1"
+                                        :min="DYN_NOTCH_GROUP_LIMITS.hz.min"
+                                        :max="DYN_NOTCH_GROUP_LIMITS.hz.max"
+                                    />
+                                </div>
+                            </div>
+                            <span class="text-xs text-dimmed">{{ dynNotchGroupPreview(index) }}</span>
+                            <div v-if="dynNotchGroupWidth(index)" class="flex items-center gap-1 text-xs text-dimmed">
+                                <span>{{ dynNotchGroupWidth(index) }}</span>
+                                <HelpIcon :text="$t('pidTuningDynamicNotchWidthHelp')" />
+                            </div>
+                            <span
+                                v-for="problem in dynNotchGroupProblems(index)"
+                                :key="problem"
+                                class="text-xs text-error"
+                            >
+                                {{ problem }}
+                            </span>
+                        </div>
+                        <span v-if="dynNotchLayout.belowMinLoop" class="text-xs text-warning">
+                            {{ $t("pidTuningDynamicNotchBelowMinLoop") }}
+                        </span>
+                        <span v-else-if="dynNotchLayout.active" class="text-xs text-dimmed">
+                            {{
+                                $t("pidTuningDynamicNotchLayout", {
+                                    loop: dynNotchLayout.looprateHz,
+                                    min: dynNotchLayout.minHz,
+                                    max: dynNotchLayout.maxHz,
+                                    res: dynNotchLayout.resolutionHz.toFixed(2),
+                                    count: dynNotchLayout.count,
+                                })
+                            }}
+                        </span>
+                        <span v-else class="text-xs text-error">{{ $t("pidTuningDynamicNotchProblemNoGroup") }}</span>
+                        <details class="text-xs text-dimmed">
+                            <summary class="cursor-pointer select-none">
+                                {{ $t("pidTuningDynamicNotchLegend") }}
+                            </summary>
+                            <ul class="list-disc pl-5 mt-1 flex flex-col gap-1">
+                                <li>{{ $t("pidTuningDynamicNotchLegendGroups") }}</li>
+                                <li>{{ $t("pidTuningDynamicNotchLegendBorder") }}</li>
+                                <li>{{ $t("pidTuningDynamicNotchLegendCoverage") }}</li>
+                                <li>{{ $t("pidTuningDynamicNotchLegendBins") }}</li>
+                                <li v-if="dynNotchLayout.active && dynNotchLayout.binStepHz">
+                                    {{
+                                        $t("pidTuningDynamicNotchLegendBinStep", {
+                                            step: dynNotchLayout.binStepHz,
+                                            res: dynNotchLayout.resolutionHz.toFixed(2),
+                                            next: dynNotchLayout.nextResolutionHz.toFixed(2),
+                                        })
+                                    }}
+                                </li>
+                                <li>{{ $t("pidTuningDynamicNotchLegendQ") }}</li>
+                                <li>{{ $t("pidTuningDynamicNotchLegendDelay") }}</li>
+                                <li>{{ $t("pidTuningDynamicNotchLegendDebug") }}</li>
+                                <li>{{ $t("pidTuningDynamicNotchLegendSave") }}</li>
+                            </ul>
+                        </details>
+                        <span v-if="dynNotchCustomStore.blocksSave" class="text-xs text-error font-semibold">
+                            {{ $t("pidTuningDynamicNotchSaveBlocked") }}
+                        </span>
                     </div>
                 </div>
             </UiBox>
@@ -598,6 +788,13 @@ import { API_VERSION_1_48 } from "@/js/data_storage";
 import UiBox from "@/components/elements/UiBox.vue";
 import HelpIcon from "@/components/elements/HelpIcon.vue";
 import SettingRow from "@/components/elements/SettingRow.vue";
+import { useDynNotchCustomStore } from "@/stores/dynNotchCustom";
+import {
+    DYN_NOTCH_GROUP_FLAGS,
+    DYN_NOTCH_GROUP_LIMITS,
+    computeStandardDynNotchLayout,
+    notchWidthHz,
+} from "@/js/dynNotchCustom";
 
 const { t } = useTranslation();
 const fcStore = useFlightControllerStore();
@@ -1032,6 +1229,127 @@ const dynamicNotchEnabled = computed({
         }
     },
 });
+
+// Firmware with dynamic notch CUSTOM mode: one selector for Off / Standard / Custom.
+// Off = Standard with 0 notches, as the switch does; Custom leaves the STANDARD fields as they are.
+const dynNotchCustomStore = useDynNotchCustomStore();
+
+const dynNotchModeItems = computed(() => [
+    { value: "OFF", label: t("pidTuningDynamicNotchModeOff") },
+    { value: "STANDARD", label: t("pidTuningDynamicNotchModeStandard") },
+    { value: "CUSTOM", label: t("pidTuningDynamicNotchModeCustom") },
+]);
+
+type DynNotchSelection = "OFF" | "STANDARD" | "CUSTOM";
+
+const dynNotchSelection = computed<DynNotchSelection>({
+    get: () => {
+        if (dynNotchCustomStore.supported && dynNotchCustomStore.mode === "CUSTOM") {
+            return "CUSTOM";
+        }
+        return dynamicNotchEnabled.value ? "STANDARD" : "OFF";
+    },
+    set: (value: DynNotchSelection) => {
+        if (value === "CUSTOM") {
+            dynNotchCustomStore.mode = "CUSTOM";
+            return;
+        }
+        dynNotchCustomStore.mode = "STANDARD";
+        dynamicNotchEnabled.value = value === "STANDARD";
+    },
+});
+
+const showStandardDynNotch = computed(() =>
+    dynNotchCustomStore.supported ? dynNotchSelection.value === "STANDARD" : dynamicNotchEnabled.value,
+);
+
+const dynNotchLayout = computed(() => dynNotchCustomStore.layout);
+
+// also valid on a firmware without CUSTOM mode
+const standardDynNotchLayout = computed(() =>
+    computeStandardDynNotchLayout({
+        sampleRateHz: fcStore.config.sampleRateHz,
+        pidDenom: fcStore.pidAdvancedConfig.pid_process_denom,
+        minHz: fcStore.filterConfig.dyn_notch_min_hz,
+        maxHz: fcStore.filterConfig.dyn_notch_max_hz,
+        count: fcStore.filterConfig.dyn_notch_count,
+    }),
+);
+
+function dynNotchGroupPreview(index: number): string {
+    const group = dynNotchLayout.value.groups[index];
+    if (!dynNotchLayout.value.active || !group || group.count === 0) {
+        return t("pidTuningDynamicNotchGroupOff");
+    }
+    return t("pidTuningDynamicNotchGroupPreview", {
+        min: group.coverageMinHz.toFixed(1),
+        max: group.coverageMaxHz.toFixed(1),
+        firstBin: group.firstBin,
+        lastBin: group.lastBin,
+        firstCh: group.firstSlot + 1,
+        lastCh: group.firstSlot + group.count,
+    });
+}
+
+// -3 dB width of a notch sitting at each end of the coverage (the notch centres stay inside it)
+function dynNotchWidthText(coverageMinHz: number, coverageMaxHz: number, q: number): string {
+    const loop = { sampleRateHz: fcStore.config.sampleRateHz, pidDenom: fcStore.pidAdvancedConfig.pid_process_denom };
+    const low = notchWidthHz({ centerHz: coverageMinHz, q, ...loop });
+    const high = notchWidthHz({ centerHz: coverageMaxHz, q, ...loop });
+    if (!low || !high) {
+        return "";
+    }
+    return t("pidTuningDynamicNotchWidth", {
+        q: (q / 100).toFixed(2).replace(/\.?0+$/, ""),
+        lowCentre: Math.round(coverageMinHz),
+        lowFrom: Math.round(low.lowHz),
+        lowTo: Math.round(low.highHz),
+        highCentre: Math.round(coverageMaxHz),
+        highFrom: Math.round(high.lowHz),
+        highTo: Math.round(high.highHz),
+    });
+}
+
+function dynNotchGroupWidth(index: number): string {
+    const group = dynNotchLayout.value.groups[index];
+    if (!dynNotchLayout.value.active || !group || group.count === 0) {
+        return "";
+    }
+    return dynNotchWidthText(group.coverageMinHz, group.coverageMaxHz, dynNotchCustomStore.groups[index].q);
+}
+
+const standardDynNotchWidth = computed(() => {
+    const layout = standardDynNotchLayout.value;
+    if (!layout.active) {
+        return "";
+    }
+    return dynNotchWidthText(layout.coverageMinHz, layout.coverageMaxHz, fcStore.filterConfig.dyn_notch_q);
+});
+
+function dynNotchGroupProblems(index: number): string[] {
+    const layout = dynNotchLayout.value;
+    const group = layout.groups[index];
+    if (!group || layout.belowMinLoop) {
+        return [];
+    }
+    const problems: string[] = [];
+    if (group.flags & DYN_NOTCH_GROUP_FLAGS.MIN_GE_MAX) {
+        problems.push(t("pidTuningDynamicNotchProblemMinGeMax"));
+    }
+    if (group.flags & DYN_NOTCH_GROUP_FLAGS.NYQUIST) {
+        problems.push(t("pidTuningDynamicNotchProblemNyquist", { max: group.maxHz }));
+    }
+    if (group.flags & DYN_NOTCH_GROUP_FLAGS.OVERLAP) {
+        problems.push(t("pidTuningDynamicNotchProblemOverlap", { max: layout.groups[index - 1]?.maxHz ?? "-" }));
+    }
+    if (group.flags & DYN_NOTCH_GROUP_FLAGS.TOTAL) {
+        problems.push(t("pidTuningDynamicNotchProblemTotal", { count: group.count }));
+    }
+    if (group.flags & DYN_NOTCH_GROUP_FLAGS.NO_BINS) {
+        problems.push(t("pidTuningDynamicNotchProblemNoBins"));
+    }
+    return problems;
+}
 
 const dyn_notch_count = computed({
     get: () => fcStore.filterConfig.dyn_notch_count ?? 0,
