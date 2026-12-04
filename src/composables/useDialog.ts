@@ -29,6 +29,8 @@ export interface YesNoOptions {
     yesText?: string;
     noText?: string;
     destructive?: boolean;
+    /** Runs instead of either answer when another dialog replaces this one, or it is closed from outside. */
+    onDismiss?: () => void;
 }
 
 export interface InfoOptions {
@@ -72,28 +74,37 @@ export function useDialog() {
         onNo?: DialogCallback,
         options: YesNoOptions = {},
     ) => {
+        const { onDismiss, ...props } = options;
+        let answered = false;
         store.open(
             "YesNoDialog",
             {
                 title,
                 text,
-                yesText: options.yesText || "Yes",
-                noText: options.noText || "No",
-                ...options,
+                yesText: props.yesText || "Yes",
+                noText: props.noText || "No",
+                ...props,
             },
             {
                 yes: () => {
+                    answered = true;
                     store.close();
                     if (onYes) {
                         onYes();
                     }
                 },
                 no: () => {
+                    answered = true;
                     store.close();
                     if (onNo) {
                         onNo();
                     }
                 },
+            },
+            () => {
+                if (!answered) {
+                    onDismiss?.();
+                }
             },
         );
     };
@@ -209,7 +220,8 @@ export function useDialog() {
     };
 
     /**
-     * Promise-based yes/no dialog — resolves true (yes) or false (no).
+     * Promise-based yes/no dialog — resolves true (yes) or false (no). A dialog that is replaced or
+     * closed from outside before an answer resolves false too, after running options.onDismiss.
      */
     const showYesNo = (title: string, text: string, options: YesNoOptions = {}): Promise<boolean> => {
         return new Promise((resolve) => {
@@ -218,7 +230,13 @@ export function useDialog() {
                 text,
                 () => resolve(true),
                 () => resolve(false),
-                options,
+                {
+                    ...options,
+                    onDismiss: () => {
+                        options.onDismiss?.();
+                        resolve(false);
+                    },
+                },
             );
         });
     };

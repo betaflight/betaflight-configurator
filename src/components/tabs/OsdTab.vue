@@ -331,29 +331,6 @@
                             </SettingRow>
                         </UiBox>
 
-                        <!-- Units -->
-                        <UiBox
-                            v-if="osdStore.state.haveOsdFeature"
-                            :title="$t('osdSetupUnitsTitle')"
-                            type="neutral"
-                            collapsible
-                            :help="$t('osdSectionHelpUnits')"
-                        >
-                            <SettingRow :label="$t('osdSetupUnitsTitle')">
-                                <USelect
-                                    :model-value="osdStore.unitMode ?? undefined"
-                                    @update:model-value="
-                                        (v: number) => {
-                                            osdStore.unitMode = v;
-                                            onUnitModeChange();
-                                        }
-                                    "
-                                    :items="unitTypeSelectItems"
-                                    size="xs"
-                                />
-                            </SettingRow>
-                        </UiBox>
-
                         <!-- Timers -->
                         <UiBox
                             v-if="osdStore.state.haveOsdFeature && osdStore.timers.length > 0"
@@ -632,6 +609,7 @@ import { useBuildOptions } from "@/composables/useBuildOptions";
 import { useSaving } from "@/composables/useSaving";
 import { useReboot } from "@/composables/useReboot";
 import { useOsdFontUpload } from "@/composables/osd/useOsdFontUpload";
+import { setOsdTabReady } from "@/composables/osd/useOsdUnitsSync";
 import { useFeaturePort } from "@/composables/ports/useFeaturePort";
 import { usePortConflicts } from "@/composables/ports/usePortConflicts";
 import { PORT_NONE } from "@/composables/ports/portNames";
@@ -862,11 +840,6 @@ const videoTypeOptions = computed(() => {
     });
 });
 
-const unitTypeOptions = [
-    { value: 0, label: "osdSetupUnitsOptionImperial" },
-    { value: 1, label: "osdSetupUnitsOptionMetric" },
-    { value: 2, label: "osdSetupUnitsOptionBritish" },
-];
 const timerPrecisions = [
     "osdTimerPrecisionOptionSecond",
     "osdTimerPrecisionOptionHundredth",
@@ -928,13 +901,6 @@ const videoTypeSelectItems = computed(() =>
         value: opt.value,
         label: i18n.getMessage(opt.label),
         disabled: opt.disabled,
-    })),
-);
-
-const unitTypeSelectItems = computed(() =>
-    unitTypeOptions.map((opt) => ({
-        value: opt.value,
-        label: i18n.getMessage(opt.label),
     })),
 );
 
@@ -1034,9 +1000,11 @@ function onVideoSystemChange() {
     updatePreview();
 }
 
-function onUnitModeChange() {
-    updatePreview();
-}
+// The units are set from the app's Display units (useOsdUnitsSync), which can write them while this tab is open.
+watch(
+    () => osdStore.unitMode,
+    () => updatePreview(),
+);
 
 function onTimerChange() {
     updatePreview();
@@ -1446,6 +1414,7 @@ function updatePreview() {
 
 // Load OSD configuration from FC
 async function loadConfig() {
+    setOsdTabReady(false);
     await runTabLoad(
         async () => {
             // Fetch OSD config via Store
@@ -1473,6 +1442,7 @@ async function loadConfig() {
 
             updatePreview();
             hasLoadedConfig.value = true;
+            setOsdTabReady(true);
         },
         (error) => console.error("Failed to load OSD configuration:", error),
     );
@@ -1807,6 +1777,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+    setOsdTabReady(false);
     document.removeEventListener("click", handleClickOutside);
     analyticsChanges.value = {};
 });

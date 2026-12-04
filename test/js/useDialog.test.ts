@@ -204,6 +204,29 @@ describe("useDialog", () => {
             await expect(no).resolves.toBe(false);
         });
 
+        it("showYesNo settles as dismissed when the dialog is closed or replaced from outside", async () => {
+            const onDismiss = vi.fn();
+            const closed = dialog.showYesNo("Title", "Body", { onDismiss });
+            expect(store.activeDialog?.props).not.toHaveProperty("onDismiss");
+            store.close();
+            await expect(closed).resolves.toBe(false);
+            expect(onDismiss).toHaveBeenCalledTimes(1);
+
+            const replaced = dialog.showYesNo("Title", "Body", { onDismiss });
+            dialog.openInfo("Lost", "Connection");
+            await expect(replaced).resolves.toBe(false);
+            expect(onDismiss).toHaveBeenCalledTimes(2);
+            expect(store.activeDialog?.type).toBe("InformationDialog");
+        });
+
+        it("showYesNo does not report an answered dialog as dismissed", async () => {
+            const onDismiss = vi.fn();
+            const yes = dialog.showYesNo("Title", "Body", { onDismiss });
+            emit("yes");
+            await expect(yes).resolves.toBe(true);
+            expect(onDismiss).not.toHaveBeenCalled();
+        });
+
         it("showInfo resolves once confirmed", async () => {
             let settled = false;
             const info = dialog.showInfo("Title", "Body", { confirmText: "Close" }).then(() => {
