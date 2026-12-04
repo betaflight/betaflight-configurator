@@ -122,6 +122,7 @@ version = "2027.6.0"
 dependencies = [
  "libc",
  "mdns-sd",
+ "nusb",
  "serde",
  "serde_json",
  "tauri",
