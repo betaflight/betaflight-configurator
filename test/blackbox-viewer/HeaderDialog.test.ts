@@ -206,4 +206,21 @@ describe("HeaderDialog wing TPA rows", () => {
         );
         expect(text).not.toContain("pidTuningWingTpaAdvSpeedCurveStallSpeed");
     });
+
+    it("shows only the pitot speed row, then yaw type — no voltage or pitch offset", async () => {
+        const text = await copiedHeader({ ...speedHeader, tpa_speed_type: 2, tpa_max_pitot_speed: 50 });
+
+        expect(text).toContain(
+            [
+                "  pidTuningWingTpaSpeedType: pidTuningWingTpaSpeedPitot",
+                "  pidTuningWingTpaMaxPitotSpeed: 50",
+                "  pidTuningWingMiscYawType: pidTuningWingYawTypeRudder",
+            ].join("\n"),
+        );
+        // speedHeader sets both, so their absence proves the type-2 branch skips them.
+        expect(text).not.toContain("pidTuningWingTpaAdvSpeedMaxVoltage");
+        expect(text).not.toContain("pidTuningWingTpaAdvSpeedPitchOffset");
+        expect(text).not.toContain("pidTuningWingTpaBasicSpeedDelay");
+        expect(text).not.toContain("pidTuningWingTpaAdvSpeedPropPitch");
+    });
 });
