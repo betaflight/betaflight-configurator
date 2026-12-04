@@ -15,5 +15,12 @@ reviews:
     enabled: true
     drafts: false
     auto_pause_after_reviewed_commits: 20
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
 chat:
   auto_reply: true
