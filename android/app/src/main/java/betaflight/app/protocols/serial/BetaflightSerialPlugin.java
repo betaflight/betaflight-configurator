@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Capacitor plugin for USB Serial communication
@@ -41,6 +42,8 @@ import java.util.Map;
  * - Binary data transmission using hex string encoding
  * - Real-time data reception via event listeners
  * - Device attach/detach detection
+ * - Several independent connections at once, each named by an optional "link"
+ *   (default "main"); a USB device can be open on only one link at a time
  */
 @CapacitorPlugin(
     name = "BetaflightSerial",
@@ -48,19 +51,35 @@ import java.util.Map;
         @Permission(strings = {}, alias = "usb")
     }
 )
-public class BetaflightSerialPlugin extends Plugin implements SerialInputOutputManager.Listener {
+public class BetaflightSerialPlugin extends Plugin {
     // Hold a static reference for forwarding permission callbacks from an explicit BroadcastReceiver
     private static java.lang.ref.WeakReference<BetaflightSerialPlugin> sInstance = new java.lang.ref.WeakReference<>(null);
     private static final String TAG = "BetaflightSerial";
     private static final String ACTION_USB_PERMISSION = "com.betaflight.USB_PERMISSION";
     private static final int WRITE_WAIT_MILLIS = 2000;
     private static final int READ_WAIT_MILLIS = 2000;
+    private static final String DEFAULT_LINK = "main";
+
+    /** One link's open USB device, serial port and reader. */
+    private static final class Connection {
+        final String link;
+        final UsbSerialDriver driver;
+        final UsbDeviceConnection usbConnection;
+        final UsbSerialPort serialPort;
+        SerialInputOutputManager ioManager;
+
+        Connection(String link, UsbSerialDriver driver, UsbDeviceConnection usbConnection, UsbSerialPort serialPort) {
+            this.link = link;
+            this.driver = driver;
+            this.usbConnection = usbConnection;
+            this.serialPort = serialPort;
+        }
+    }
 
     private UsbManager usbManager;
-    private UsbSerialPort serialPort;
-    private UsbSerialDriver currentDriver;
-    private UsbDeviceConnection connection;
-    private SerialInputOutputManager ioManager;
+    private final Map<String, Connection> connections = new ConcurrentHashMap<>();
+    // Serialises opening against closing, so two links cannot claim the same device at once.
+    private final Object connectionLock = new Object();
 
     private final Map<String, UsbDevice> permissionRequestedDevices = new HashMap<>();
     private PluginCall pendingPermissionCall;
@@ -104,7 +123,9 @@ public class BetaflightSerialPlugin extends Plugin implements SerialInputOutputM
     @Override
     protected void handleOnDestroy() {
         try {
-            closeSerialPort();
+            for (Connection conn : connections.values()) {
+                closeConnection(conn, null);
+            }
             getContext().unregisterReceiver(usbReceiver);
         } catch (Exception e) {
             Log.e(TAG, "Error in handleOnDestroy", e);
@@ -205,6 +226,7 @@ public class BetaflightSerialPlugin extends Plugin implements SerialInputOutputM
      */
     @PluginMethod
     public void connect(PluginCall call) {
+        final String link = linkOf(call);
         try {
             String deviceId = call.getString("deviceId");
             if (deviceId == null) {
@@ -217,72 +239,83 @@ public class BetaflightSerialPlugin extends Plugin implements SerialInputOutputM
             int stopBits = call.getInt("stopBits", UsbSerialPort.STOPBITS_1);
             int parity = parseParity(call.getString("parity", "none"));
 
-            // Close existing connection if any
-            closeSerialPort();
-
-            // Find the device
-            List<UsbSerialDriver> availableDrivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager);
-            UsbSerialDriver targetDriver = null;
-
-            for (UsbSerialDriver driver : availableDrivers) {
-                UsbDevice device = driver.getDevice();
-                if (getDeviceKey(device).equals(deviceId)) {
-                    if (!usbManager.hasPermission(device)) {
-                        call.reject("Permission not granted for device: " + deviceId);
+            synchronized (connectionLock) {
+                for (Connection other : connections.values()) {
+                    if (!other.link.equals(link) && getDeviceKey(other.driver.getDevice()).equals(deviceId)) {
+                        call.reject("Device " + deviceId + " is already open on link '" + other.link + "'");
                         return;
                     }
-                    targetDriver = driver;
-                    break;
+                }
+
+                // Close this link's existing connection if any
+                Connection existing = connections.get(link);
+                if (existing != null) {
+                    closeConnection(existing, null);
+                }
+
+                // Find the device
+                List<UsbSerialDriver> availableDrivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager);
+                UsbSerialDriver targetDriver = null;
+
+                for (UsbSerialDriver driver : availableDrivers) {
+                    UsbDevice device = driver.getDevice();
+                    if (getDeviceKey(device).equals(deviceId)) {
+                        if (!usbManager.hasPermission(device)) {
+                            call.reject("Permission not granted for device: " + deviceId);
+                            return;
+                        }
+                        targetDriver = driver;
+                        break;
+                    }
+                }
+
+                if (targetDriver == null) {
+                    call.reject("Device not found: " + deviceId);
+                    return;
+                }
+
+                // Get the first port (most devices have only one port)
+                List<UsbSerialPort> ports = targetDriver.getPorts();
+                if (ports.isEmpty()) {
+                    call.reject("No serial ports available on device: " + deviceId);
+                    return;
+                }
+
+                // Open connection
+                UsbDeviceConnection usbConnection = usbManager.openDevice(targetDriver.getDevice());
+                if (usbConnection == null) {
+                    call.reject("Failed to open device connection");
+                    return;
+                }
+
+                Connection conn = new Connection(link, targetDriver, usbConnection, ports.get(0));
+                connections.put(link, conn);
+                try {
+                    conn.serialPort.open(usbConnection);
+                    conn.serialPort.setParameters(baudRate, dataBits, stopBits, parity);
+
+                    // Start I/O manager for reading data
+                    conn.ioManager = new SerialInputOutputManager(conn.serialPort, ioListenerFor(conn));
+                    conn.ioManager.start();
+                } catch (IOException e) {
+                    Log.e(TAG, "[" + link + "] Error connecting to device", e);
+                    closeConnection(conn, null);
+                    JSObject result = new JSObject();
+                    result.put("success", false);
+                    result.put("error", e.getMessage());
+                    call.resolve(result);
+                    return;
                 }
             }
 
-            if (targetDriver == null) {
-                call.reject("Device not found: " + deviceId);
-                return;
-            }
-
-            // Open connection
-            connection = usbManager.openDevice(targetDriver.getDevice());
-            if (connection == null) {
-                call.reject("Failed to open device connection");
-                return;
-            }
-
-            // Get the first port (most devices have only one port)
-            List<UsbSerialPort> ports = targetDriver.getPorts();
-            if (ports.isEmpty()) {
-                if (connection != null) {
-                    connection.close();
-                    connection = null;
-                }
-                call.reject("No serial ports available on device: " + deviceId);
-                return;
-            }
-            serialPort = ports.get(0);
-            serialPort.open(connection);
-            serialPort.setParameters(baudRate, dataBits, stopBits, parity);
-
-            // Start I/O manager for reading data
-            ioManager = new SerialInputOutputManager(serialPort, this);
-            ioManager.start();
-
-            currentDriver = targetDriver;
-
-            Log.d(TAG, "Connected to device: " + deviceId + " at " + baudRate + " baud");
+            Log.d(TAG, "[" + link + "] Connected to device: " + deviceId + " at " + baudRate + " baud");
 
             JSObject result = new JSObject();
             result.put("success", true);
             call.resolve(result);
 
-        } catch (IOException e) {
-            Log.e(TAG, "Error connecting to device", e);
-            closeSerialPort();
-            JSObject result = new JSObject();
-            result.put("success", false);
-            result.put("error", e.getMessage());
-            call.resolve(result);
         } catch (Exception e) {
-            Log.e(TAG, "Unexpected error connecting", e);
+            Log.e(TAG, "[" + link + "] Unexpected error connecting", e);
             call.reject("Failed to connect: " + e.getMessage());
         }
     }
@@ -292,7 +325,10 @@ public class BetaflightSerialPlugin extends Plugin implements SerialInputOutputM
      */
     @PluginMethod
     public void disconnect(PluginCall call) {
-        closeSerialPort();
+        Connection conn = connections.get(linkOf(call));
+        if (conn != null) {
+            closeConnection(conn, null);
+        }
         JSObject result = new JSObject();
         result.put("success", true);
         call.resolve(result);
@@ -314,7 +350,8 @@ public class BetaflightSerialPlugin extends Plugin implements SerialInputOutputM
                 return;
             }
 
-            if (serialPort == null || !serialPort.isOpen()) {
+            Connection conn = connections.get(linkOf(call));
+            if (conn == null || !conn.serialPort.isOpen()) {
                 call.reject("Serial port is not open");
                 return;
             }
@@ -323,7 +360,7 @@ public class BetaflightSerialPlugin extends Plugin implements SerialInputOutputM
             byte[] data = hexStringToByteArray(hexData);
 
             // Write data to serial port
-            serialPort.write(data, WRITE_WAIT_MILLIS);
+            conn.serialPort.write(data, WRITE_WAIT_MILLIS);
 
             JSObject result = new JSObject();
             result.put("bytesSent", data.length);
@@ -345,13 +382,14 @@ public class BetaflightSerialPlugin extends Plugin implements SerialInputOutputM
     @PluginMethod
     public void read(PluginCall call) {
         try {
-            if (serialPort == null || !serialPort.isOpen()) {
+            Connection conn = connections.get(linkOf(call));
+            if (conn == null || !conn.serialPort.isOpen()) {
                 call.reject("Serial port is not open");
                 return;
             }
 
             byte[] buffer = new byte[8192];
-            int numBytes = serialPort.read(buffer, READ_WAIT_MILLIS);
+            int numBytes = conn.serialPort.read(buffer, READ_WAIT_MILLIS);
 
             String hexData = "";
             if (numBytes > 0) {
@@ -373,22 +411,27 @@ public class BetaflightSerialPlugin extends Plugin implements SerialInputOutputM
         }
     }
 
-    // ===== SerialInputOutputManager.Listener implementation =====
+    // ===== SerialInputOutputManager.Listener, one per connection =====
 
-    @Override
-    public void onNewData(byte[] data) {
-        // Convert received data to hex string and notify listeners
-        String hexData = byteArrayToHexString(data);
+    private SerialInputOutputManager.Listener ioListenerFor(final Connection conn) {
+        return new SerialInputOutputManager.Listener() {
+            @Override
+            public void onNewData(byte[] data) {
+                // Convert received data to hex string and notify listeners
+                String hexData = byteArrayToHexString(data);
 
-        JSObject eventData = new JSObject();
-        eventData.put("data", hexData);
-        notifyListeners("dataReceived", eventData);
-    }
+                JSObject eventData = new JSObject();
+                eventData.put("link", conn.link);
+                eventData.put("data", hexData);
+                notifyListeners("dataReceived", eventData);
+            }
 
-    @Override
-    public void onRunError(Exception e) {
-        Log.e(TAG, "Serial communication error", e);
-        closeSerialPort();
+            @Override
+            public void onRunError(Exception e) {
+                Log.e(TAG, "[" + conn.link + "] Serial communication error", e);
+                closeConnection(conn, "error");
+            }
+        };
     }
 
     // ===== Private helper methods =====
@@ -446,9 +489,11 @@ public class BetaflightSerialPlugin extends Plugin implements SerialInputOutputM
 
         Log.d(TAG, "USB device detached: " + getDeviceKey(device));
 
-        // Close connection if it's the current device
-        if (currentDriver != null && currentDriver.getDevice().equals(device)) {
-            closeSerialPort();
+        // Close the connection of whichever link has this device open
+        for (Connection conn : connections.values()) {
+            if (conn.driver.getDevice().equals(device)) {
+                closeConnection(conn, "detached");
+            }
         }
 
         try {
@@ -502,28 +547,43 @@ public class BetaflightSerialPlugin extends Plugin implements SerialInputOutputM
         return device.getVendorId() + ":" + device.getProductId() + ":" + device.getDeviceId();
     }
 
-    private void closeSerialPort() {
-        if (ioManager != null) {
-            ioManager.stop();
-            ioManager = null;
-        }
+    private static String linkOf(PluginCall call) {
+        String link = call.getString("link");
+        return (link == null || link.isEmpty()) ? DEFAULT_LINK : link;
+    }
 
-        if (serialPort != null) {
-            try {
-                serialPort.close();
-            } catch (IOException e) {
-                Log.e(TAG, "Error closing serial port", e);
+    /**
+     * Closes a link's connection once. A non-null reason means the connection ended without
+     * being asked to, and is reported to JS as "connectionClosed" for that link.
+     */
+    private void closeConnection(Connection conn, String reason) {
+        synchronized (connectionLock) {
+            // A stale connection (already closed or replaced) is not closed or reported twice.
+            if (!connections.remove(conn.link, conn)) {
+                return;
             }
-            serialPort = null;
         }
 
-        if (connection != null) {
-            connection.close();
-            connection = null;
+        if (conn.ioManager != null) {
+            conn.ioManager.stop();
+            conn.ioManager = null;
         }
 
-        currentDriver = null;
-        Log.d(TAG, "Serial port closed");
+        try {
+            conn.serialPort.close();
+        } catch (IOException e) {
+            Log.e(TAG, "[" + conn.link + "] Error closing serial port", e);
+        }
+
+        conn.usbConnection.close();
+        Log.d(TAG, "[" + conn.link + "] Serial port closed");
+
+        if (reason != null) {
+            JSObject event = new JSObject();
+            event.put("link", conn.link);
+            event.put("reason", reason);
+            notifyListeners("connectionClosed", event);
+        }
     }
 
     private int parseParity(String parity) {

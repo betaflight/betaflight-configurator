@@ -21,26 +21,40 @@
 
 import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { base64ToUint8Array, uint8ArrayToBase64 } from "../utils/bytes";
-import { registerListeners } from "./capacitorListeners";
+import { registerListeners, removeListeners } from "./capacitorListeners";
 import { bracketHost, unbracketHost } from "../utils/host";
 
 /**
  * The native BetaflightTcp Capacitor plugin (BetaflightTcpPlugin.java). A call that fails
- * rejects; a result only ever carries `success: true`.
+ * rejects; a result only ever carries `success: true`. Each `link` is an independent
+ * socket, and every connection event names the link it belongs to.
  */
 interface BetaflightTcpPlugin {
-    addListener(eventName: "dataReceived", listener: (event: { data: string }) => void): Promise<PluginListenerHandle>;
+    addListener(
+        eventName: "dataReceived",
+        listener: (event: { link: string; data: string }) => void,
+    ): Promise<PluginListenerHandle>;
     addListener(
         eventName: "dataReceivedError",
-        listener: (event: { error: string }) => void,
+        listener: (event: { link: string; error: string }) => void,
     ): Promise<PluginListenerHandle>;
     addListener(
         eventName: "connectionClosed",
-        listener: (event: { reason: string }) => void,
+        listener: (event: { link: string; reason: string }) => void,
     ): Promise<PluginListenerHandle>;
-    connect(options: { ip: string; port: number }): Promise<{ success?: boolean }>;
-    send(options: { data: string }): Promise<{ success?: boolean }>;
-    disconnect(): Promise<{ success?: boolean }>;
+    connect(options: { ip: string; port: number; link: string }): Promise<{ success?: boolean }>;
+    send(options: { data: string; link: string }): Promise<{ success?: boolean }>;
+    disconnect(options: { link: string }): Promise<{ success?: boolean }>;
+}
+
+/** The native link the MSP connection uses. */
+export const DEFAULT_TCP_LINK = "main";
+
+export interface CapacitorTcpOptions {
+    /** The native connection this instance drives; defaults to the MSP link. */
+    link?: string;
+    /** Accepted for parity with CapacitorSerial; a TCP endpoint has no devices to watch. */
+    monitorDevices?: boolean;
 }
 
 // `Capacitor.Plugins` is the legacy plugin registry, dropped from Capacitor's typings but
@@ -65,6 +79,7 @@ export interface CapacitorTcpSendResult {
 }
 
 class CapacitorTcp extends EventTarget {
+    readonly link: string;
     connected: boolean;
     // Never written by this transport; kept for parity with the other protocols.
     connectionInfo: null;
@@ -80,11 +95,12 @@ class CapacitorTcp extends EventTarget {
      * connect() awaits it, so a transport that cannot hear the device never reports a
      * connection. Null when the plugin is missing.
      */
-    _listening: Promise<void> | null;
+    _listening: Promise<PluginListenerHandle[]> | null;
 
-    constructor() {
+    constructor(options: CapacitorTcpOptions = {}) {
         super();
 
+        this.link = options.link ?? DEFAULT_TCP_LINK;
         this.connected = false;
         this.connectionInfo = null;
 
@@ -114,16 +130,25 @@ class CapacitorTcp extends EventTarget {
     private _bootstrap(plugin: BetaflightTcpPlugin): void {
         this._listening = registerListeners([
             plugin.addListener("dataReceived", (ev) => {
+                if (!this._isOwnLink(ev)) {
+                    return;
+                }
                 const bytes = base64ToUint8Array(ev.data);
                 this.handleReceiveBytes({ detail: bytes });
                 // Forward raw bytes as detail; Serial/port_usage consume TypedArray.byteLength.
                 this.dispatchEvent(new CustomEvent<Uint8Array>("receive", { detail: bytes }));
             }),
             plugin.addListener("dataReceivedError", (ev) => {
+                if (!this._isOwnLink(ev)) {
+                    return;
+                }
                 console.warn("TCP read error:", ev.error);
                 this.handleDisconnect();
             }),
-            plugin.addListener("connectionClosed", () => {
+            plugin.addListener("connectionClosed", (ev) => {
+                if (!this._isOwnLink(ev)) {
+                    return;
+                }
                 console.log("TCP connection closed by peer");
                 this.handleDisconnect();
             }),
@@ -133,6 +158,11 @@ class CapacitorTcp extends EventTarget {
         this._listening.catch((error: unknown) =>
             console.error(`${this.logHead} Failed to register the native listeners:`, error),
         );
+    }
+
+    // An event without a link comes from a native build that predates links: the MSP link.
+    private _isOwnLink(event: { link?: string }): boolean {
+        return (event.link ?? DEFAULT_TCP_LINK) === this.link;
     }
 
     /**
@@ -186,7 +216,7 @@ class CapacitorTcp extends EventTarget {
 
             console.log(`${this.logHead} Connecting to ${url}`);
 
-            const result = await this._native().connect({ ip: host, port });
+            const result = await this._native().connect({ ip: host, port, link: this.link });
             if (result?.success) {
                 // An IPv6 host gets its brackets again, so that host:port stays unambiguous.
                 this.address = `${bracketHost(host)}:${port}`;
@@ -202,13 +232,20 @@ class CapacitorTcp extends EventTarget {
         }
     }
 
+    /** Removes this instance's native listeners, for an owner that is done with it. */
+    async dispose(): Promise<void> {
+        if (this._listening) {
+            await removeListeners(this._listening);
+        }
+    }
+
     async disconnect(): Promise<void> {
         this.connected = false;
         this.bytesReceived = 0;
         this.bytesSent = 0;
 
         try {
-            const res = await this._native().disconnect();
+            const res = await this._native().disconnect({ link: this.link });
             if (res.success) {
                 this.dispatchEvent(new CustomEvent("disconnect", { detail: true }));
             }
@@ -227,7 +264,7 @@ class CapacitorTcp extends EventTarget {
             const bytes = new Uint8Array(data);
             try {
                 const payload = uint8ArrayToBase64(bytes);
-                const res = await this._native().send({ data: payload });
+                const res = await this._native().send({ data: payload, link: this.link });
 
                 if (res.success) {
                     actualBytesSent = bytes.byteLength;

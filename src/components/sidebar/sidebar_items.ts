@@ -54,6 +54,8 @@ export const sidebarItems: SidebarItem[] = [
     { key: "help", mode: "disconnected", i18n: "tabHelp", icon: "i-lucide-help-circle" },
     { key: "preflight", mode: "disconnected", i18n: "tabPreflight", icon: "i-lucide-clipboard-check" },
     { key: "flight_plan", mode: "disconnected", i18n: "tabFlightPlan", icon: "i-lucide-route", expert: true },
+    // The MAVLink link works without MSP, for a ground-station radio on its own.
+    { key: "mavlink", mode: "disconnected", i18n: "tabMavlink", icon: "i-lucide-satellite-dish", expert: true },
 
     { key: "setup", mode: "connected", i18n: "tabSetup", icon: "i-lucide-sliders-horizontal" },
     { key: "sensors", mode: "connected", i18n: "tabSensorConfig", icon: "i-lucide-cpu" },
@@ -85,6 +87,14 @@ export const sidebarItems: SidebarItem[] = [
         i18n: "tabFlightPlan",
         icon: "i-lucide-route",
         buildOptions: ["USE_FLIGHT_PLAN"],
+    },
+    {
+        key: "mavlink_connected",
+        tab: "mavlink",
+        mode: "connected",
+        i18n: "tabMavlink",
+        icon: "i-lucide-satellite-dish",
+        buildOptions: ["USE_TELEMETRY_MAVLINK"],
     },
     { key: "logging", mode: "connected", i18n: "tabLogging", icon: "i-lucide-file-text", expert: true },
     { key: "onboard_logging", mode: "connected", i18n: "tabOnboardLogging", icon: "i-lucide-database" },

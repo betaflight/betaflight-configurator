@@ -31,6 +31,7 @@ export const DEFAULT_ALLOWED_TABS_WHEN_DISCONNECTED: readonly string[] = [
     "user_profile",
     "backups",
     "flight_plan",
+    "mavlink",
     "autotune",
     "blackbox_viewer",
 ];
@@ -65,6 +66,7 @@ export const DEFAULT_CLOUD_BUILD_TAB_OPTIONS: readonly string[] = [
     "servos",
     "vtx",
     "flight_plan",
+    "mavlink",
 ];
 
 /** Every flight controller tab, for firmware that does not report its build options. */

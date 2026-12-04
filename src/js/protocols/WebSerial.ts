@@ -24,6 +24,14 @@ import { useAppInfoStore } from "../../stores/appInfo";
 
 const logHead = "[WEBSERIAL]";
 
+/**
+ * Port paths, shared by every instance: the MAVLink link opens its own Web Serial instance by a path the MSP
+ * instance listed, so both must name a device alike. The browser returns the same port object for a device
+ * each time it lists ports.
+ */
+const portIds = new WeakMap<WebSerialPort, string>();
+let nextPortId = 0;
+
 // TypeScript's DOM library does not declare the Web Serial API (it is Chromium only), and
 // @types/w3c-web-serial is not a dependency. These are the parts of it this transport uses,
 // named apart from the W3C names so they cannot clash with those typings if they are added.
@@ -123,8 +131,6 @@ class WebSerial extends EventTarget {
     // But the id changes if the device disconnects and then connects again, because Chrome
     // makes a new SerialPort object for it. Do not keep a path. Read the path from the
     // current list. The WeakMap lets the browser release the entry with the SerialPort.
-    readonly #portIds = new WeakMap<WebSerialPort, string>();
-    #nextPortId = 0;
     #loadGeneration = 0;
 
     connected: boolean;
@@ -149,7 +155,8 @@ class WebSerial extends EventTarget {
 
     isNeedBatchWrite = false;
 
-    constructor() {
+    /** @param options.monitorDevices - follow ports being plugged in and out (default true). */
+    constructor(options: { monitorDevices?: boolean } = {}) {
         super();
 
         this.connected = false;
@@ -181,9 +188,12 @@ class WebSerial extends EventTarget {
         this.handleDisconnect = this.handleDisconnect.bind(this);
         this.handleReceiveBytes = this.handleReceiveBytes.bind(this);
 
-        // Initialize device connection/disconnection listeners
-        serial.addEventListener("connect", (e) => this.handleNewDevice(e.target as WebSerialPort));
-        serial.addEventListener("disconnect", (e) => this.handleRemovedDevice(e.target as WebSerialPort));
+        // Initialize device connection/disconnection listeners. They are never removed, so an instance made
+        // per connection attempt goes without.
+        if (options.monitorDevices ?? true) {
+            serial.addEventListener("connect", (e) => this.handleNewDevice(e.target as WebSerialPort));
+            serial.addEventListener("disconnect", (e) => this.handleRemovedDevice(e.target as WebSerialPort));
+        }
 
         this.isNeedBatchWrite = false;
         // Fire-and-forget load, kept out of the constructor body (Sonar S7059).
@@ -245,10 +255,10 @@ class WebSerial extends EventTarget {
      * @returns the id, for example "serial_0"
      */
     #getStablePortId(port: WebSerialPort): string {
-        let id = this.#portIds.get(port);
+        let id = portIds.get(port);
         if (id === undefined) {
-            id = `serial_${this.#nextPortId++}`;
-            this.#portIds.set(port, id);
+            id = `serial_${nextPortId++}`;
+            portIds.set(port, id);
         }
         return id;
     }
