@@ -2034,7 +2034,8 @@ function chooseDisplayFields(fcStore: FcStore) {
 
     if (
         semver.gte(fcStore.config.apiVersion, API_VERSION_1_49) &&
-        (!hasPSAS() || configReportsBuildOption(fcStore.config, "USE_PITOT"))
+        !hasPSAS() &&
+        !configReportsBuildOption(fcStore.config, "USE_PITOT")
     ) {
         OSD.constants.DISPLAY_FIELDS = OSD.constants.DISPLAY_FIELDS.concat([F.PITOT_AIRSPEED]);
     }
