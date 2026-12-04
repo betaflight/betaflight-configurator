@@ -24,9 +24,9 @@ import { isPreviewOrDevBuild } from "../../../src/js/utils/buildEnvironment";
 
 describe("isPreviewOrDevBuild", () => {
     it.each([
-        "https://pr5751.betaflight-configurator.pages.dev/",
-        "https://PR5751.betaflight-configurator.pages.dev/",
-        "https://master.betaflight-configurator.pages.dev/",
+        "https://pr5751.betaflight-app.pages.dev/",
+        "https://PR5751.betaflight-app.pages.dev/",
+        "https://master.betaflight-app.pages.dev/",
     ])("treats preview deployment %s as preview", (href) => {
         expect(isPreviewOrDevBuild(href, false)).toBe(true);
     });
@@ -39,11 +39,11 @@ describe("isPreviewOrDevBuild", () => {
         "http://localhost:8080/",
         "http://127.0.0.1:8080/",
         "https://app.betaflight.com/",
-        "https://betaflight-configurator.pages.dev/",
-        "https://pr.betaflight-configurator.pages.dev/",
-        "https://pr12abc.betaflight-configurator.pages.dev/",
-        "https://master-fork.betaflight-configurator.pages.dev/",
-        "https://notmaster.betaflight-configurator.pages.dev/",
+        "https://betaflight-app.pages.dev/",
+        "https://pr.betaflight-app.pages.dev/",
+        "https://pr12abc.betaflight-app.pages.dev/",
+        "https://master-fork.betaflight-app.pages.dev/",
+        "https://notmaster.betaflight-app.pages.dev/",
         "https://example.com/pr123/",
         "file:///C:/betaflight/index.html",
         "not a url",

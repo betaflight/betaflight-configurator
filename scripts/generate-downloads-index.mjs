@@ -245,7 +245,7 @@ function renderNightlySection(nightly) {
     }
     if (commitShort) {
         metaParts.push(
-            `commit <a href="https://github.com/betaflight/betaflight-configurator/commit/${escapeHtml(nightly.commit)}">${escapeHtml(commitShort)}</a>`,
+            `commit <a href="https://github.com/betaflight/betaflight-app/commit/${escapeHtml(nightly.commit)}">${escapeHtml(commitShort)}</a>`,
         );
     }
     if (nightly.version) {
@@ -363,7 +363,7 @@ function renderDownloadSection(latest) {
 
 const RECENT_RELEASE_YEARS = 4;
 const PRERELEASE_VISIBILITY_MONTHS = 9;
-const RELEASES_INDEX_URL = "https://github.com/betaflight/betaflight-configurator/releases";
+const RELEASES_INDEX_URL = "https://github.com/betaflight/betaflight-app/releases";
 
 function renderReleaseHistorySection(releases) {
     if (!releases?.length) {

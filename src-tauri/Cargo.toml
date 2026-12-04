@@ -4,7 +4,7 @@ version = "2027.6.0"
 description = "Betaflight"
 authors = ["The Betaflight open source project."]
 license = "GPL-3.0"
-repository = "https://github.com/betaflight/betaflight-configurator"
+repository = "https://github.com/betaflight/betaflight-app"
 edition = "2024"
 
 [lib]
