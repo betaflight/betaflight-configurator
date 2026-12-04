@@ -856,7 +856,11 @@ const motorParams = computed(() => {
     ].filter((p) => !p.missing);
 });
 
-const wingTpaSpeedTypeNames = computed(() => [t("pidTuningWingTpaSpeedBasic"), t("pidTuningWingTpaSpeedAdvanced")]);
+const wingTpaSpeedTypeNames = computed(() => [
+    t("pidTuningWingTpaSpeedBasic"),
+    t("pidTuningWingTpaSpeedAdvanced"),
+    t("pidTuningWingTpaSpeedPitot"),
+]);
 const wingYawTypeNames = computed(() => [t("pidTuningWingYawTypeRudder"), t("pidTuningWingYawTypeDiffThrust")]);
 
 const wingTpaParams = computed(() => {
@@ -883,13 +887,19 @@ const wingTpaParams = computed(() => {
             param(t("pidTuningWingTpaAdvSpeedDragK"), fmtVal(s.tpa_speed_adv_drag_k, 0)),
             param(t("pidTuningWingTpaAdvSpeedThrust"), fmtVal(s.tpa_speed_adv_thrust, 0)),
         );
+    } else if (mode.tpa_speed_type == 2) {
+        // Pitot mode
+        result.push(param(t("pidTuningWingTpaMaxPitotSpeed"), fmtVal(s.tpa_max_pitot_speed, 0)));
     }
 
-    result.push(
-        param(t("pidTuningWingTpaAdvSpeedMaxVoltage"), fmtVal(s.tpa_speed_max_voltage, 0)),
-        param(t("pidTuningWingTpaAdvSpeedPitchOffset"), fmtVal(s.tpa_speed_pitch_offset, 0)),
-        param(t("pidTuningWingMiscYawType"), selectVal(s.yaw_type, wingYawTypeNames.value)),
-    );
+    if (mode.tpa_speed_type == 0 || mode.tpa_speed_type == 1) {
+        result.push(
+            param(t("pidTuningWingTpaAdvSpeedMaxVoltage"), fmtVal(s.tpa_speed_max_voltage, 0)),
+            param(t("pidTuningWingTpaAdvSpeedPitchOffset"), fmtVal(s.tpa_speed_pitch_offset, 0)),
+        );
+    }
+
+    result.push(param(t("pidTuningWingMiscYawType"), selectVal(s.yaw_type, wingYawTypeNames.value)));
 
     return result.filter((p) => !p.missing);
 });
@@ -1412,6 +1422,7 @@ const EXPLICIT_GROUPS: Record<string, string | undefined> = {
     yaw_lpf_hz: "Gyro Filters",
     digitalIdleOffset: "Motor / ESC",
     yaw_type: "Wing TPA",
+    tpa_max_pitot_speed: "Wing TPA",
 };
 
 const PREFIX_GROUPS = [
