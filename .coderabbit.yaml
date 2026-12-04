@@ -15,5 +15,7 @@ reviews:
     enabled: true
     drafts: false
     auto_pause_after_reviewed_commits: 20
+    base_branches:
+      - ".*"
 chat:
   auto_reply: true
