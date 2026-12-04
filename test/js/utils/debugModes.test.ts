@@ -71,7 +71,7 @@ describe("debugModes helper", () => {
             expect(modes.indexOf("PITOT")).toBe(modes.length - 1);
         });
 
-        it("appends POSITION_EST, AUTOPILOT_HEADING, RX_REDPINE_SPI, LAUNCH, VELOCITY_EST, SAG_COMPENSATION, UPT1, FLIGHT_PLAN, AUTOPILOT_CLIMB, AUTOPILOT_GUIDANCE, AUTOPILOT_LANDING, PSAS at API 1.49", () => {
+        it("appends POSITION_EST, AUTOPILOT_HEADING, RX_REDPINE_SPI, LAUNCH, VELOCITY_EST, SAG_COMPENSATION, UPT1, FLIGHT_PLAN, AUTOPILOT_CLIMB, AUTOPILOT_GUIDANCE, AUTOPILOT_LANDING, UART_BIDIR, PB04, PSAS at API 1.49", () => {
             const modes = getDebugModes(API_VERSION_1_49);
             expect(getDebugModeIndex("POSITION_EST", API_VERSION_1_49)).toBe(103);
             expect(getDebugModeIndex("AUTOPILOT_HEADING", API_VERSION_1_49)).toBe(104);
@@ -84,7 +84,9 @@ describe("debugModes helper", () => {
             expect(getDebugModeIndex("AUTOPILOT_CLIMB", API_VERSION_1_49)).toBe(111);
             expect(getDebugModeIndex("AUTOPILOT_GUIDANCE", API_VERSION_1_49)).toBe(112);
             expect(getDebugModeIndex("AUTOPILOT_LANDING", API_VERSION_1_49)).toBe(113);
-            expect(getDebugModeIndex("PSAS", API_VERSION_1_49)).toBe(114);
+            expect(getDebugModeIndex("UART_BIDIR", API_VERSION_1_49)).toBe(114);
+            expect(getDebugModeIndex("PB04", API_VERSION_1_49)).toBe(115);
+            expect(getDebugModeIndex("PSAS", API_VERSION_1_49)).toBe(116);
 
             // PSAS is the last entry.
             expect(modes.indexOf("PSAS")).toBe(modes.length - 1);
