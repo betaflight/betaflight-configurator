@@ -612,6 +612,24 @@ describe("MavlinkGuidedPanel", () => {
         expect(startMission).toHaveBeenCalledWith(2);
     });
 
+    it("starts no mission when the vehicle reports none while the confirmation is open", async () => {
+        const startMission = accepted();
+        control.startMission = startMission;
+        const wrapper = shallowMount(MavlinkGuidedPanel, mountOptions);
+        const current = (total: number, state: number) =>
+            transport.receive(
+                vehicleFrame("MISSION_CURRENT", { seq: 0, total, mission_state: state, mission_mode: 0 }),
+            );
+        current(3, MISSION_STATE.NOT_STARTED);
+        await flushPromises();
+        await click(wrapper, "mavlink-mission");
+        current(0xffff, MISSION_STATE.NO_MISSION);
+        await flushPromises();
+        await click(wrapper, "mavlink-guided-confirm");
+        expect(startMission).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain("mavlinkGuidedNoMission");
+    });
+
     it("pauses at once, without a confirmation", async () => {
         const pause = accepted();
         control.pause = pause;
@@ -763,6 +781,22 @@ describe("MavlinkMissionPanel", () => {
         expect(report).toContain("mavlinkMissionUploaded");
         expect(report).toContain("mavlinkMissionLossFlyover");
         expect(report).toContain("mavlinkMissionDiffSpeed");
+    });
+
+    it("says a plan MAVLink can carry none of was not sent, not that the vehicle didn't answer", async () => {
+        mission.lastUpload = {
+            result: null,
+            empty: true,
+            losses: [{ waypoint: 0, kind: "yaw_rate" }],
+            differences: [],
+            verified: false,
+        };
+        const wrapper = shallowMount(MavlinkMissionPanel, mountOptions);
+        await flushPromises();
+        const report = wrapper.find('[data-testid="mavlink-mission-report"]').text();
+        expect(report).toContain("mavlinkMissionNothingToSend");
+        expect(report).toContain("mavlinkMissionLossYawRate");
+        expect(report).not.toContain("mavlinkResultNoAnswer");
     });
 
     it("warns when the vehicle's mission changed since it was read", async () => {

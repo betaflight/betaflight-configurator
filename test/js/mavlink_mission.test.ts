@@ -524,6 +524,17 @@ describe("useMavlinkMissionStore", () => {
         expect(missionTotal(0, MISSION_STATE.UNKNOWN)).toBeNull();
     });
 
+    it("sends nothing for a plan MAVLink can carry none of, and keeps the vehicle's mission", async () => {
+        await mission.uploadPlan(plan);
+        const stored = [...vehicle.mission];
+        const yawOnly = [wp({ type: "yaw_rate", speed: 30 })];
+        const report = await mission.uploadPlan(yawOnly);
+        expect(report).toMatchObject({ result: null, empty: true, verified: false });
+        expect(report?.losses).toEqual([{ waypoint: 0, kind: "yaw_rate" }]);
+        expect(mission.lastUpload).toBe(report);
+        expect(vehicle.mission).toEqual(stored);
+    });
+
     it("falls back to the item count for firmware without mission ids", async () => {
         vehicle.missionRoundTrip = false;
         vehicle.mission = planToMissionItems(plan, { speedItems: false }).items;

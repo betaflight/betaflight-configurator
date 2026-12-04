@@ -54,7 +54,7 @@ If not, see <http://www.gnu.org/licenses/>.
 
             <div v-if="report" class="text-sm flex flex-col gap-1" data-testid="mavlink-mission-report">
                 <output :class="['block', report.result === ACCEPTED ? 'text-muted' : 'text-error']">
-                    {{ resultText(report.result) }}
+                    {{ report.empty ? $t("mavlinkMissionNothingToSend") : resultText(report.result) }}
                 </output>
                 <UiBox v-if="(report.result === ACCEPTED && !report.verified) || notes.length" highlight>
                     <p v-if="report.result === ACCEPTED && !report.verified">{{ $t("mavlinkMissionUnverified") }}</p>

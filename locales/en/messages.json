@@ -9972,6 +9972,12 @@
     "mavlinkMissionRefused": {
         "message": "The flight controller refused the mission ({{reason}})."
     },
+    "mavlinkGuidedNoMission": {
+        "message": "Not started: the flight controller no longer reports a mission."
+    },
+    "mavlinkMissionNothingToSend": {
+        "message": "Not uploaded: MAVLink can carry none of the plan's waypoints. The mission on the flight controller is unchanged."
+    },
     "mavlinkMissionUnverified": {
         "message": "The mission could not be read back, so what the flight controller kept is unknown."
     },

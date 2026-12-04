@@ -38,8 +38,10 @@ import { useMavlinkParamsStore } from "./mavlinkParams";
 
 /** What happened to an uploaded plan. */
 export interface MissionUploadReport {
-    /** MAV_MISSION_RESULT, or null when the vehicle stopped answering. */
+    /** MAV_MISSION_RESULT, or null when nothing was sent (`empty`) or the vehicle stopped answering. */
     result: number | null;
+    /** Nothing in the plan could be sent, so nothing was: the vehicle's mission is unchanged. */
+    empty?: boolean;
     /** Known before sending: what MAVLink can't express. */
     losses: MissionLoss[];
     /** Found by reading the mission back: what the vehicle did not keep. */
@@ -174,8 +176,13 @@ export const useMavlinkMissionStore = defineStore("mavlinkMission", () => {
      * go first; firmware that refuses them as unsupported gets the plan without them.
      */
     async function uploadPlan(plan: readonly PlanWaypoint[]): Promise<MissionUploadReport | null> {
+        const intended = planToMissionItems(plan, { speedItems: true, orbit: orbitSettings() });
+        // A count of 0 clears the vehicle's mission: a plan MAVLink can carry none of is not sent.
+        if (client && intended.items.length === 0) {
+            lastUpload.value = { result: null, empty: true, losses: intended.losses, differences: [], verified: false };
+            return lastUpload.value;
+        }
         const report = await run(async (c) => {
-            const intended = planToMissionItems(plan, { speedItems: true, orbit: orbitSettings() });
             let upload = await c.upload(intended.items);
             if (
                 upload.result === MAV_MISSION_RESULT.MAV_MISSION_UNSUPPORTED &&

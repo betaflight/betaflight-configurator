@@ -243,8 +243,16 @@ const ACTIONS: Record<Action, { title: string; body: string; send: () => Promise
     startMission: {
         title: "mavlinkGuidedStartMission",
         body: "mavlinkGuidedStartMissionConfirm",
-        // The whole mission: MISSION_START's last item is the last one run.
-        send: () => run(() => control.startMission(mission.vehicleTotal! - 1)),
+        send: () => {
+            // The count may have changed while the confirmation was open.
+            const total = mission.vehicleTotal;
+            if (!total) {
+                outcome.value = { ok: false, text: t("mavlinkGuidedNoMission") };
+                return Promise.resolve();
+            }
+            // The whole mission: MISSION_START's last item is the last one run.
+            return run(() => control.startMission(total - 1));
+        },
     },
 };
 
