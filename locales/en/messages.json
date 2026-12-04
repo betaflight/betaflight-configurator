@@ -8672,6 +8672,14 @@
     "preflightStatusNoData": {
         "message": "No Data"
     },
+    "preflightStatusUnknown": {
+        "message": "Unknown",
+        "description": "Launch status when every check that ran could not reach a result"
+    },
+    "preflightLaunchCheckDetails": {
+        "message": "Launch check results",
+        "description": "Expandable list under the launch checks, showing each check's result as text"
+    },
     "preflightCheckWind": {
         "message": "Wind"
     },
@@ -8869,6 +8877,126 @@
     },
     "preflightCheckDensityAlt": {
         "message": "Density Alt"
+    },
+    "preflightCheckAirspace": {
+        "message": "Airspace"
+    },
+    "preflightAirspaceClear": {
+        "message": "No listed airspace reaches your planned flight height"
+    },
+    "preflightAirspaceOverlap": {
+        "message": "Your planned flight height reaches into this airspace"
+    },
+    "preflightAirspaceMayOverlap": {
+        "message": "Your planned flight height may reach into this airspace (its floor height is uncertain)"
+    },
+    "preflightAirspaceAbove": {
+        "message": "You are under this airspace; its floor is above your max flight height"
+    },
+    "preflightAirspaceNotChecked": {
+        "message": "Could not check whether your location is inside this airspace"
+    },
+    "preflightAirspaceNoKey": {
+        "message": "Airspace not checked: add an OpenAIP API key"
+    },
+    "preflightAirspacePending": {
+        "message": "Airspace not checked yet"
+    },
+    "preflightAirspaceIncomplete": {
+        "message": "Some nearby airspace could not be checked"
+    },
+    "preflightCheckObstacles": {
+        "message": "Obstacles"
+    },
+    "preflightObstacles": {
+        "message": "Nearby Obstacles"
+    },
+    "preflightObstaclesHelp": {
+        "message": "Power lines, masts and towers, wind turbines and overhead lifts mapped in OpenStreetMap near your location. The map may be incomplete, so always check the area yourself."
+    },
+    "preflightObstaclesLoading": {
+        "message": "Looking up obstacles..."
+    },
+    "preflightObstaclesEmpty": {
+        "message": "No obstacles mapped within {{distance}}",
+        "description": "{{distance}} is the search radius, e.g. 500 m"
+    },
+    "preflightObstaclesRetry": {
+        "message": "Retry"
+    },
+    "preflightObstaclesSource": {
+        "message": "Data:"
+    },
+    "preflightObstaclesNone": {
+        "message": "No obstacles mapped nearby"
+    },
+    "preflightObstaclesNearby": {
+        "message": "Obstacles mapped nearby"
+    },
+    "preflightObstaclesClose": {
+        "message": "Obstacle mapped within 100 m"
+    },
+    "preflightObstaclePowerLine": {
+        "message": "Power line"
+    },
+    "preflightObstacleWindTurbine": {
+        "message": "Wind turbine"
+    },
+    "preflightObstacleMast": {
+        "message": "Mast or tower"
+    },
+    "preflightObstacleAerialway": {
+        "message": "Cable car or lift"
+    },
+    "preflightCheckTerrain": {
+        "message": "Terrain"
+    },
+    "preflightTerrain": {
+        "message": "Terrain and Line of Sight"
+    },
+    "preflightTerrainHelp": {
+        "message": "Terrain within {{distance}} of your location, from the Copernicus GLO-90 elevation model (90 m grid). It partly includes forest and buildings, but not masts or wires. The chart shows, for each direction, how far an aircraft at your max flight height stays in line of sight from the launch point (green), and where hills block it (orange). The triangle marks the highest terrain.",
+        "description": "{{distance}} is the radius checked, e.g. 2000 m"
+    },
+    "preflightTerrainLoading": {
+        "message": "Loading terrain..."
+    },
+    "preflightTerrainChart": {
+        "message": "Line of sight around the launch point, north up"
+    },
+    "preflightTerrainHighest": {
+        "message": "Highest terrain: {{rise}} above launch, {{distance}} {{direction}}",
+        "description": "e.g. Highest terrain: 85 m above launch, 1333 m NE"
+    },
+    "preflightTerrainNoRise": {
+        "message": "No terrain within {{distance}} is higher than the launch point"
+    },
+    "preflightTerrainReturnAltitude": {
+        "message": "GPS Rescue return altitude: at least {{altitude}}",
+        "description": "Highest terrain above launch plus a 30 m margin, rounded up"
+    },
+    "preflightTerrainBlockedIn": {
+        "message": "Line of sight lost to the {{directions}}",
+        "description": "{{directions}} lists compass directions with the distance where sight is lost, e.g. NE (700 m), E (1000 m)"
+    },
+    "preflightTerrainVisible": {
+        "message": "In line of sight in every direction up to {{distance}}"
+    },
+    "preflightTerrainSource": {
+        "message": "Terrain: Copernicus GLO-90 via Open-Meteo.com"
+    },
+    "preflightTerrainClear": {
+        "message": "Terrain stays below your flight height and in line of sight"
+    },
+    "preflightTerrainBlocked": {
+        "message": "Hills block line of sight in some directions"
+    },
+    "preflightTerrainAboveFlight": {
+        "message": "Terrain nearby rises above your max flight height"
+    },
+    "preflightMaxFlightHeight": {
+        "message": "Max flight height",
+        "description": "Planned maximum height above the launch point, compared with nearby airspace and terrain"
     },
     "preflightFeelsLike": {
         "message": "Feels Like"
@@ -9217,6 +9345,20 @@
     },
     "preflightNotamOpenAipApiKeyLabel": {
         "message": "OpenAIP API Key"
+    },
+    "preflightOpenAipCountries": {
+        "message": "Extra countries"
+    },
+    "preflightOpenAipCountriesPlaceholder": {
+        "message": "e.g. CH, AT",
+        "description": "Placeholder of the OpenAIP extra countries field; two-letter country codes"
+    },
+    "preflightOpenAipCountriesHelp": {
+        "message": "Airspace is loaded for every country within the search radius. Add two-letter country codes here to load more, e.g. a neighbour whose airspace reaches across the border.",
+        "description": "Tooltip of the OpenAIP extra countries field"
+    },
+    "preflightNotamPrivacyNoteOpenAip": {
+        "message": "OpenAIP only receives country codes: those around your location and any you add. Airspace is matched to your location on this device."
     },
     "preflightNotamRadius": {
         "message": "Search Radius"

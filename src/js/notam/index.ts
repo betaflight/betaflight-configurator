@@ -45,6 +45,24 @@ export interface NotamItem {
     /** original raw NOTAM text */
     rawText: string | null;
     source: "faa" | "openaip";
+    /** Airspace only: whether the search location is inside the airspace; null when unknown. */
+    containsPoint?: boolean | null;
+    /** Airspace only: the lower limit; null when unknown. */
+    floor?: AirspaceFloor | null;
+    /** Airspace only: how serious it is to fly inside the airspace. */
+    severity?: AirspaceSeverity;
+}
+
+/** How serious it is to fly inside an airspace. */
+export type AirspaceSeverity = "danger" | "warning" | "moderate";
+
+/**
+ * An airspace limit in metres: above ground ("GND"), above mean sea level ("MSL"), or on the
+ * standard pressure surface ("STD", flight levels), converted as if it were MSL.
+ */
+export interface AirspaceFloor {
+    meters: number;
+    datum: "GND" | "MSL" | "STD";
 }
 
 // ICAO Q-code prefixes that map to specific airspace notice types

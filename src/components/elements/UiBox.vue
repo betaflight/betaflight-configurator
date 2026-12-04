@@ -29,6 +29,7 @@
                 :name="isOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
                 class="size-4"
             />
+            <UIcon v-if="icon" :name="icon" class="size-4" aria-hidden="true" />
             <span>{{ title }}</span>
             <slot name="title"></slot>
             <HelpIcon v-if="help" :text="help" />
@@ -49,6 +50,11 @@ import HelpIcon from "./HelpIcon.vue";
 const props = defineProps({
     title: {
         type: String,
+        required: false,
+    },
+    icon: {
+        type: String,
+        default: null,
         required: false,
     },
     help: {

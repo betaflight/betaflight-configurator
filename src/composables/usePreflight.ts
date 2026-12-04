@@ -27,6 +27,15 @@ import { IP_GEOLOCATION_CONSENT_KEY, hasIpGeolocationConsent } from "../js/utils
 import { sortNotams, kmToNm, type NotamItem } from "../js/notam/index";
 import { fetchFromFaa } from "../js/notam/faa";
 import { fetchFromOpenAip } from "../js/notam/openaip";
+import { parseCountryCodes } from "../js/notam/countries";
+import {
+    OBSTACLE_RADIUS_M,
+    fetchObstacleElements,
+    parseObstacles,
+    type Obstacle,
+    type OverpassElement,
+} from "../js/obstacles/overpass";
+import { analyseTerrain, fetchTerrain, type TerrainAnalysis, type TerrainProfile } from "../js/terrain/terrain";
 import { METERS_TO_FEET } from "../js/utils/common";
 
 export type StatusLevel = "unknown" | "good" | "moderate" | "warning" | "danger";
@@ -127,6 +136,10 @@ const NOTAM_FAA_API_KEY = "preflight_notam_faa_api_key";
 const NOTAM_OPENAIP_API_KEY = "preflight_notam_openaip_api_key";
 const NOTAM_RADIUS_KEY = "preflight_notam_radius";
 const NOTAM_RADIUS_UNIT_KEY = "preflight_notam_radius_unit";
+const MAX_FLIGHT_HEIGHT_KEY = "preflight_max_flight_height";
+const OPENAIP_COUNTRIES_KEY = "preflight_openaip_countries";
+/** Default planned maximum height above ground, in metres: the common 120 m / 400 ft drone limit. */
+const DEFAULT_MAX_FLIGHT_HEIGHT = 120;
 const MAX_SAVED_LOCATIONS = 5;
 const MAX_LABEL_LENGTH = 20;
 
@@ -181,6 +194,81 @@ const WIND_DIRECTION_LABELS = [
 ];
 
 export type Reading = number | null | undefined;
+
+const STATUS_CSS: Record<KnownLevel, string> = {
+    good: "status-good",
+    moderate: "status-moderate",
+    warning: "status-warning",
+    danger: "status-danger",
+};
+
+/**
+ * How far below its standard-atmosphere height a pressure-referenced floor (flight level) may
+ * really be: about 8.3 m per hPa, so 300 m covers a 36 hPa low plus cold-air error.
+ */
+const PRESSURE_FLOOR_MARGIN_M = 300;
+
+/**
+ * What an airspace means for a flight from the search location up to `maxHeight` metres above ground.
+ * @returns null when the location is outside the airspace, or the airspace has no position check at all
+ *          (e.g. FAA NOTAMs); an "unknown" status when the check was attempted but couldn't be made.
+ */
+function getAirspaceStatus(item: NotamItem, elevation: number | null, maxHeight: number): StatusResult | null {
+    if (item.containsPoint === undefined || item.containsPoint === false) {
+        return null;
+    }
+    if (item.containsPoint === null) {
+        return { level: "unknown", label: "preflightAirspaceNotChecked", cssClass: "status-unknown" };
+    }
+    const floor = item.floor;
+    let floorAgl: number | null = null;
+    if (floor?.datum === "GND") {
+        floorAgl = floor.meters;
+    } else if (floor && elevation !== null) {
+        floorAgl = floor.meters - elevation;
+    }
+    const level = item.severity ?? "moderate";
+    if (floorAgl === null) {
+        // An unknown floor may reach the ground.
+        return { level, label: "preflightAirspaceMayOverlap", cssClass: STATUS_CSS[level] };
+    }
+    // A pressure-referenced floor counts as above only with a margin for the day's pressure.
+    const margin = floor?.datum === "STD" ? PRESSURE_FLOOR_MARGIN_M : 0;
+    if (floorAgl > maxHeight + margin) {
+        return { level: "good", label: "preflightAirspaceAbove", cssClass: STATUS_CSS.good };
+    }
+    if (floorAgl > maxHeight) {
+        return { level, label: "preflightAirspaceMayOverlap", cssClass: STATUS_CSS[level] };
+    }
+    return { level, label: "preflightAirspaceOverlap", cssClass: STATUS_CSS[level] };
+}
+
+/** Closer than this, an obstacle is a warning rather than a caution. */
+export const OBSTACLE_CLOSE_M = 100;
+
+/** The obstacle launch check, from obstacles sorted nearest first. */
+function getObstacleStatus(items: Obstacle[]): StatusResult {
+    if (items.length === 0) {
+        return { level: "good", label: "preflightObstaclesNone", cssClass: STATUS_CSS.good };
+    }
+    if (items[0].distance <= OBSTACLE_CLOSE_M) {
+        return { level: "warning", label: "preflightObstaclesClose", cssClass: STATUS_CSS.warning };
+    }
+    return { level: "moderate", label: "preflightObstaclesNearby", cssClass: STATUS_CSS.moderate };
+}
+
+/**
+ * The terrain launch check for a flight up to `flightHeight` metres above the launch point.
+ */
+function getTerrainStatus(analysis: TerrainAnalysis, flightHeight: number): StatusResult {
+    if (analysis.highest.highestRise >= flightHeight) {
+        return { level: "warning", label: "preflightTerrainAboveFlight", cssClass: STATUS_CSS.warning };
+    }
+    if (analysis.rays.some((ray) => ray.blocked)) {
+        return { level: "moderate", label: "preflightTerrainBlocked", cssClass: STATUS_CSS.moderate };
+    }
+    return { level: "good", label: "preflightTerrainClear", cssClass: STATUS_CSS.good };
+}
 
 function getWindDirectionLabel(deg: Reading): string {
     if (deg === null || deg === undefined) {
@@ -452,13 +540,38 @@ const solar = reactive({
 const savedLocations = reactive<SavedLocation[]>([]);
 
 const notamSettings = reactive({
-    // A NotamProvider when set from the UI; loaded from storage unvalidated, as before.
+    // A NotamProvider; values from storage are checked when loaded.
     provider: null as string | null,
     faaApiKey: "",
     openAipApiKey: "",
+    /** Extra OpenAIP country codes, e.g. "CH, AT", fetched in addition to the countries near the location. */
+    openAipCountries: "",
     radius: 25,
     radiusUnit: "NM" as "NM" | "km",
+    /** Planned maximum height above ground, in metres. */
+    maxHeight: DEFAULT_MAX_FLIGHT_HEIGHT,
 });
+
+const obstacles = reactive({
+    loading: false,
+    error: null as string | null,
+    items: [] as Obstacle[],
+    lastFetched: null as Date | null,
+});
+
+// Obstacles rarely change, so each location is fetched once per session, keyed to ~10 m.
+const obstacleCache = new Map<string, CachedObstacles>();
+
+const terrain = reactive({
+    loading: false,
+    error: null as string | null,
+    profile: null as TerrainProfile | null,
+});
+
+// Terrain never changes, so each location is fetched once per session, keyed to ~10 m.
+const terrainCache = new Map<string, TerrainProfile>();
+// Lookups in flight, so a refresh while loading joins them instead of fetching again.
+const pendingTerrain = new Map<string, Promise<TerrainProfile>>();
 
 const notams = reactive({
     loading: false,
@@ -474,13 +587,21 @@ function loadNotamSettings() {
         NOTAM_OPENAIP_API_KEY,
         NOTAM_RADIUS_KEY,
         NOTAM_RADIUS_UNIT_KEY,
+        MAX_FLIGHT_HEIGHT_KEY,
+        OPENAIP_COUNTRIES_KEY,
     ]);
-    notamSettings.provider = stored[NOTAM_PROVIDER_KEY] ?? null;
-    notamSettings.faaApiKey = stored[NOTAM_FAA_API_KEY] ?? "";
-    notamSettings.openAipApiKey = stored[NOTAM_OPENAIP_API_KEY] ?? "";
+    // Storage can hold anything, so only values of the right type are used.
+    const text = (value: unknown) => (typeof value === "string" ? value : "");
+    const provider = stored[NOTAM_PROVIDER_KEY];
+    notamSettings.provider = provider === "faa" || provider === "openaip" ? provider : null;
+    notamSettings.faaApiKey = text(stored[NOTAM_FAA_API_KEY]);
+    notamSettings.openAipApiKey = text(stored[NOTAM_OPENAIP_API_KEY]);
+    notamSettings.openAipCountries = text(stored[OPENAIP_COUNTRIES_KEY]);
     const radius = Number(stored[NOTAM_RADIUS_KEY]);
     notamSettings.radius = Number.isFinite(radius) && radius > 0 ? radius : 25;
     notamSettings.radiusUnit = stored[NOTAM_RADIUS_UNIT_KEY] === "km" ? "km" : "NM";
+    const maxHeight = Number(stored[MAX_FLIGHT_HEIGHT_KEY]);
+    notamSettings.maxHeight = Number.isFinite(maxHeight) && maxHeight > 0 ? maxHeight : DEFAULT_MAX_FLIGHT_HEIGHT;
 }
 
 function persistNotamSettings() {
@@ -488,8 +609,10 @@ function persistNotamSettings() {
     obj[NOTAM_PROVIDER_KEY] = notamSettings.provider;
     obj[NOTAM_FAA_API_KEY] = notamSettings.faaApiKey;
     obj[NOTAM_OPENAIP_API_KEY] = notamSettings.openAipApiKey;
+    obj[OPENAIP_COUNTRIES_KEY] = notamSettings.openAipCountries;
     obj[NOTAM_RADIUS_KEY] = notamSettings.radius;
     obj[NOTAM_RADIUS_UNIT_KEY] = notamSettings.radiusUnit;
+    obj[MAX_FLIGHT_HEIGHT_KEY] = notamSettings.maxHeight;
     setConfig(obj);
 }
 
@@ -497,6 +620,8 @@ let weatherRequestId = 0;
 let solarRequestId = 0;
 let elevationRequestId = 0;
 let notamRequestId = 0;
+let obstacleRequestId = 0;
+let terrainRequestId = 0;
 
 function loadSavedLocations() {
     const stored = getConfig(SAVED_LOCATIONS_KEY);
@@ -801,19 +926,76 @@ async function fetchSolarActivity() {
     }
 }
 
-const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
-    if (!weather.current && solar.kpIndex === null) {
-        return { level: "unknown", label: "preflightStatusNoData", cssClass: "status-unknown", checks: [] };
+/**
+ * The airspace launch check: the worst status of the airspaces the planned flight may reach.
+ * Airspace that couldn't be checked never reads as clear, but doesn't hide a known problem.
+ * @returns null unless OpenAIP is the provider and a location is set; unknown while the airspace
+ *          isn't checked yet, has no API key, or the lookup failed.
+ */
+const airspaceCheck = computed((): StatusResult | null => {
+    if (notamSettings.provider !== "openaip" || location.latitude === null || location.longitude === null) {
+        return null;
     }
+    // Once OpenAIP is chosen for a location, airspace that isn't checked yet, or can't be, must not
+    // drop out of the launch status, which would let the rest read as go.
+    if (!notamSettings.openAipApiKey?.trim()) {
+        return { level: "unknown", label: "preflightAirspaceNoKey", cssClass: "status-unknown" };
+    }
+    if (notams.error) {
+        return { level: "unknown", label: "preflightAirspaceNotChecked", cssClass: "status-unknown" };
+    }
+    if (notams.loading || !notams.lastFetched) {
+        return { level: "unknown", label: "preflightAirspacePending", cssClass: "status-unknown" };
+    }
+    const LEVELS: Record<StatusLevel, number> = { unknown: -1, good: 0, moderate: 1, warning: 2, danger: 3 };
+    let worst: StatusResult = { level: "good", label: "preflightAirspaceClear", cssClass: STATUS_CSS.good };
+    let incomplete = false;
+    for (const item of notams.items) {
+        const status = getAirspaceStatus(item, location.elevation, notamSettings.maxHeight);
+        if (status?.level === "unknown") {
+            incomplete = true;
+        } else if (status && LEVELS[status.level] > LEVELS[worst.level]) {
+            worst = status;
+        }
+    }
+    if (incomplete && worst.level === "good") {
+        return { level: "unknown", label: "preflightAirspaceIncomplete", cssClass: "status-unknown" };
+    }
+    return worst;
+});
 
+/** The obstacle launch check; null until obstacles have been fetched for the location. */
+const obstacleCheck = computed((): StatusResult | null => {
+    if (obstacles.loading || obstacles.error || !obstacles.lastFetched) {
+        return null;
+    }
+    return getObstacleStatus(obstacles.items);
+});
+
+/** The terrain around the location, for the planned flight height; null until it has been fetched. */
+const terrainAnalysis = computed((): TerrainAnalysis | null =>
+    terrain.profile ? analyseTerrain(terrain.profile, notamSettings.maxHeight) : null,
+);
+
+const terrainCheck = computed((): StatusResult | null =>
+    terrainAnalysis.value ? getTerrainStatus(terrainAnalysis.value, notamSettings.maxHeight) : null,
+);
+
+const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
     const LEVELS: Partial<Record<StatusLevel, number>> = { good: 0, moderate: 1, warning: 2, danger: 3 };
     let worstLevel: KnownLevel = "good";
+    let anyKnown = false;
+    // Unknown weather values don't lower a go (as before); unchecked airspace may hide a no-go, so it does.
+    let airspaceUnknown = false;
     const checks: LaunchCheck[] = [];
 
     const track = (nameKey: string, status: StatusResult) => {
         checks.push({ nameKey, level: status.level, label: status.label, cssClass: status.cssClass });
-        // "unknown" ranks 0, so it can never be worse than the starting "good".
-        if (status.level !== "unknown" && (LEVELS[status.level] || 0) > (LEVELS[worstLevel] || 0)) {
+        if (status.level === "unknown") {
+            return;
+        }
+        anyKnown = true;
+        if ((LEVELS[status.level] || 0) > (LEVELS[worstLevel] || 0)) {
             worstLevel = status.level;
         }
     };
@@ -831,6 +1013,23 @@ const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
     if (solar.kpIndex !== null) {
         track("preflightCheckSolar", getKpStatus(solar.kpIndex));
     }
+    if (airspaceCheck.value) {
+        track("preflightCheckAirspace", airspaceCheck.value);
+        airspaceUnknown = airspaceCheck.value.level === "unknown";
+    }
+    if (obstacleCheck.value) {
+        track("preflightCheckObstacles", obstacleCheck.value);
+    }
+    if (terrainCheck.value) {
+        track("preflightCheckTerrain", terrainCheck.value);
+    }
+
+    // Unknown checks never raise the level, so with only unknown checks, or unchecked airspace and
+    // nothing worse than go, the result must stay unknown.
+    if (!anyKnown || (airspaceUnknown && worstLevel === "good")) {
+        const label = checks.length > 0 ? "preflightStatusUnknown" : "preflightStatusNoData";
+        return { level: "unknown", label, cssClass: "status-unknown", checks };
+    }
 
     const labels: Record<KnownLevel, string> = {
         good: "preflightStatusGo",
@@ -838,14 +1037,7 @@ const launchStatus = computed((): StatusResult & { checks: LaunchCheck[] } => {
         warning: "preflightStatusWarning",
         danger: "preflightStatusNoGo",
     };
-    const cssClasses: Record<KnownLevel, string> = {
-        good: "status-good",
-        moderate: "status-moderate",
-        warning: "status-warning",
-        danger: "status-danger",
-    };
-
-    return { level: worstLevel, label: labels[worstLevel], cssClass: cssClasses[worstLevel], checks };
+    return { level: worstLevel, label: labels[worstLevel], cssClass: STATUS_CSS[worstLevel], checks };
 });
 
 const IP_CONSENT_NEEDED = "IP_CONSENT_NEEDED";
@@ -961,6 +1153,9 @@ function getNotamRadiusNm() {
 }
 
 async function fetchNotams(lat: number, lon: number): Promise<void> {
+    // Every call invalidates the request in flight, including the early returns below, so results
+    // for an earlier provider or key can never land after the settings changed.
+    const requestId = ++notamRequestId;
     if (!notamSettings.provider) {
         notams.items = [];
         notams.error = null;
@@ -978,7 +1173,6 @@ async function fetchNotams(lat: number, lon: number): Promise<void> {
         notams.lastFetched = null;
         return;
     }
-    const requestId = ++notamRequestId;
     notams.loading = true;
     notams.error = null;
     notams.items = [];
@@ -990,7 +1184,13 @@ async function fetchNotams(lat: number, lon: number): Promise<void> {
                 items = await fetchFromFaa(lat, lon, radiusNm, notamSettings.faaApiKey);
                 break;
             case "openaip":
-                items = await fetchFromOpenAip(lat, lon, radiusNm, notamSettings.openAipApiKey);
+                items = await fetchFromOpenAip(
+                    lat,
+                    lon,
+                    radiusNm,
+                    notamSettings.openAipApiKey,
+                    parseCountryCodes(notamSettings.openAipCountries),
+                );
                 break;
             default:
                 break;
@@ -1011,6 +1211,147 @@ async function fetchNotams(lat: number, lon: number): Promise<void> {
     }
 }
 
+/** Raw OpenStreetMap elements, so distances are measured from each caller's own launch point. */
+type CachedObstacles = { elements: OverpassElement[]; fetchedAt: Date };
+
+/**
+ * Lookups are keyed, and queried, at the launch point rounded to 4 decimals, so any point with the
+ * same key is at most ~8 m from where the query was centred. The query reaches this much further,
+ * so it covers the full radius around every such point.
+ */
+const OBSTACLE_LOOKUP_MARGIN_M = 15;
+
+/** The Overpass request in flight, if any. */
+let pendingObstacleLookup: { key: string; promise: Promise<CachedObstacles> } | null = null;
+
+/**
+ * Run at most one Overpass request at a time, as its usage policy asks. A lookup for the location
+ * already being fetched joins that request; one for another location waits for it to finish, and
+ * is dropped if a newer lookup started meanwhile.
+ * @returns null when the lookup was superseded.
+ */
+async function lookupObstacles(
+    keyLat: number,
+    keyLon: number,
+    key: string,
+    requestId: number,
+): Promise<CachedObstacles | null> {
+    while (pendingObstacleLookup) {
+        if (pendingObstacleLookup.key === key) {
+            return pendingObstacleLookup.promise;
+        }
+        await pendingObstacleLookup.promise.catch(() => undefined);
+        if (requestId !== obstacleRequestId) {
+            return null;
+        }
+    }
+    const pending = {
+        key,
+        promise: fetchObstacleElements(keyLat, keyLon, OBSTACLE_RADIUS_M + OBSTACLE_LOOKUP_MARGIN_M)
+            .then((elements) => {
+                const entry = { elements, fetchedAt: new Date() };
+                obstacleCache.set(key, entry);
+                return entry;
+            })
+            .finally(() => {
+                if (pendingObstacleLookup === pending) {
+                    pendingObstacleLookup = null;
+                }
+            }),
+    };
+    pendingObstacleLookup = pending;
+    return pending.promise;
+}
+
+/**
+ * Fetch ground obstacles around a location from OpenStreetMap.
+ * @param force  query again even when the location is cached, e.g. for a retry.
+ */
+async function fetchObstacles(lat: number, lon: number, force = false): Promise<void> {
+    const requestId = ++obstacleRequestId;
+    const keyLat = Number(lat.toFixed(4));
+    const keyLon = Number(lon.toFixed(4));
+    const key = `${keyLat},${keyLon}`;
+    obstacles.error = null;
+    const cached = force ? undefined : obstacleCache.get(key);
+    if (cached) {
+        obstacles.items = parseObstacles(cached.elements, lat, lon, OBSTACLE_RADIUS_M);
+        obstacles.lastFetched = cached.fetchedAt;
+        obstacles.loading = false;
+        return;
+    }
+    obstacles.items = [];
+    obstacles.lastFetched = null;
+    obstacles.loading = true;
+    try {
+        const result = await lookupObstacles(keyLat, keyLon, key, requestId);
+        if (result && requestId === obstacleRequestId) {
+            obstacles.items = parseObstacles(result.elements, lat, lon, OBSTACLE_RADIUS_M);
+            obstacles.lastFetched = result.fetchedAt;
+        }
+    } catch (err) {
+        if (requestId === obstacleRequestId) {
+            obstacles.error = messageOf(err);
+        }
+    } finally {
+        if (requestId === obstacleRequestId) {
+            obstacles.loading = false;
+        }
+    }
+}
+
+/**
+ * Fetch the terrain around a location. A lookup already in flight for the same location is joined.
+ * @param force  query again even when the location is cached, e.g. for a retry.
+ */
+async function fetchTerrainAround(lat: number, lon: number, force = false): Promise<void> {
+    const requestId = ++terrainRequestId;
+    // Sampled around the rounded point, so the cached profile is the same whichever point asked first.
+    const keyLat = Number(lat.toFixed(4));
+    const keyLon = Number(lon.toFixed(4));
+    const key = `${keyLat},${keyLon}`;
+    terrain.error = null;
+    const cached = force ? undefined : terrainCache.get(key);
+    if (cached) {
+        terrain.profile = cached;
+        terrain.loading = false;
+        return;
+    }
+    terrain.profile = null;
+    terrain.loading = true;
+    try {
+        let pending = pendingTerrain.get(key);
+        if (!pending) {
+            pending = fetchTerrain(keyLat, keyLon).finally(() => pendingTerrain.delete(key));
+            pendingTerrain.set(key, pending);
+        }
+        const profile = await pending;
+        terrainCache.set(key, profile);
+        if (requestId === terrainRequestId) {
+            terrain.profile = profile;
+        }
+    } catch (err) {
+        if (requestId === terrainRequestId) {
+            terrain.error = messageOf(err);
+        }
+    } finally {
+        if (requestId === terrainRequestId) {
+            terrain.loading = false;
+        }
+    }
+}
+
+/**
+ * Save the NOTAM settings and fetch again for the current location. Always refetches, so results
+ * from the previous provider are cleared even when the new one can't be queried yet (no API key).
+ */
+async function applyNotamSettings(): Promise<void> {
+    persistNotamSettings();
+    if (location.latitude !== null && location.longitude !== null) {
+        await fetchNotams(location.latitude, location.longitude);
+    }
+}
+
 async function refreshAll() {
     if (location.latitude === null || location.longitude === null) {
         return;
@@ -1023,6 +1364,8 @@ async function refreshAll() {
         fetchSolarActivity(),
         fetchElevation(lat, lon),
         fetchNotams(lat, lon),
+        fetchObstacles(lat, lon),
+        fetchTerrainAround(lat, lon),
     ]);
 }
 
@@ -1041,12 +1384,18 @@ export function usePreflight() {
         savedLocations,
         notams,
         notamSettings,
+        obstacles,
+        terrain,
+        terrainAnalysis,
         isLoading,
         launchStatus,
         fetchWeather,
         fetchSolarActivity,
         fetchNotams,
+        fetchObstacles,
+        fetchTerrain: fetchTerrainAround,
         persistNotamSettings,
+        applyNotamSettings,
         useGeolocation,
         useIpGeolocationFallback,
         ipGeolocationConsent,
@@ -1060,6 +1409,9 @@ export function usePreflight() {
         refreshAll,
         formatTime,
         getKpStatus,
+        getAirspaceStatus,
+        getObstacleStatus,
+        getTerrainStatus,
         getWindStatus,
         getVisibilityStatus,
         getPrecipitationStatus,
