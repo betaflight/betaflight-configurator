@@ -19,7 +19,7 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import semver from "semver";
 import MspHelper from "../../../src/js/msp/MSPHelper";
 import MSPCodes, { MSP2TextType } from "../../../src/js/msp/MSPCodes";
@@ -27,7 +27,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { useFlightControllerStore } from "../../../src/stores/fc";
 import { API_VERSION_1_47 } from "../../../src/js/data_storage";
 import { MspBuffer, MspDataView } from "../../../src/js/msp/mspBytes";
-import type { MspRequest, MspResponse } from "../../../src/js/msp";
+import MSP, { type MspRequest, type MspResponse } from "../../../src/js/msp";
 
 describe("MspHelper", () => {
     let fcStore: ReturnType<typeof useFlightControllerStore>;
@@ -39,6 +39,42 @@ describe("MspHelper", () => {
         fcStore = useFlightControllerStore();
     });
     describe("process_data", () => {
+        const servoMixFrame = (bytes: number[]) => ({
+            code: MSPCodes.MSP_SERVO_MIX_RULES,
+            dataView: new MspDataView(new Uint8Array(bytes.map((v) => v & 0xff)).buffer),
+            crcError: false,
+            unsupported: 0,
+            callbacks: [],
+        });
+        it("handles MSP_SERVO_MIX_RULES with a valid payload", () => {
+            // Rate is signed (-50 round-trips); min/max are unsigned 0..100.
+            mspHelper.process_data(servoMixFrame([3, 0, 100, 5, 0, 100, 0, 4, 0, -50, 0, 20, 80, 1]));
+
+            expect(fcStore.servoRulesParseOk).toBe(true);
+            expect(fcStore.servoRules).toEqual([
+                { target: 3, input: 0, rate: 100, speed: 5, min: 0, max: 100, box: 0 },
+                { target: 4, input: 0, rate: -50, speed: 0, min: 20, max: 80, box: 1 },
+            ]);
+        });
+        it("reads MSP_SERVO_MIX_RULES min/max as unsigned bytes", () => {
+            // A stored 156 (a -100 written without validation) must read as
+            // 156, so it shows up as out of range instead of a valid -100.
+            mspHelper.process_data(servoMixFrame([3, 0, 100, 0, 156, 100, 0]));
+
+            expect(fcStore.servoRules[0].min).toBe(156);
+        });
+        it("handles an empty MSP_SERVO_MIX_RULES payload as zero rules", () => {
+            mspHelper.process_data(servoMixFrame([]));
+
+            expect(fcStore.servoRules).toEqual([]);
+            expect(fcStore.servoRulesParseOk).toBe(true);
+        });
+        it("flags a malformed MSP_SERVO_MIX_RULES payload so Save can't wipe the FC rules", () => {
+            mspHelper.process_data(servoMixFrame([1, 2, 3, 4, 5, 6, 7, 8, 9]));
+
+            expect(fcStore.servoRules).toEqual([]);
+            expect(fcStore.servoRulesParseOk).toBe(false);
+        });
         it("refuses to process data with crc-error", () => {
             let callbackCalled = false;
 
@@ -267,6 +303,61 @@ describe("MspHelper", () => {
             expect(q.x).toBeCloseTo(-1, 3);
             expect(q.y).toBeCloseTo(0, 3);
             expect(q.z).toBeCloseTo(16384 / 32767, 3);
+        });
+    });
+
+    describe("sendServoMixRules", () => {
+        const reply = (unsupported: number) => ({
+            command: MSPCodes.MSP_SET_SERVO_MIX_RULE,
+            data: new MspDataView(new ArrayBuffer(0)),
+            length: 0,
+            crcError: false,
+            unsupported,
+        });
+
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        it("stops at the first rule the flight controller rejects", async () => {
+            const promise = vi
+                .spyOn(MSP, "promise")
+                .mockResolvedValueOnce(reply(0))
+                .mockResolvedValueOnce(reply(1))
+                .mockResolvedValue(reply(0));
+
+            await expect(mspHelper.sendServoMixRules()).rejects.toThrow("rule 2");
+            expect(promise).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe("sendServoConfigurations", () => {
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        it("builds every payload from the config as it was when the send started", async () => {
+            const servo = (indexOfChannelToForward: number) => ({
+                min: 1000,
+                max: 2000,
+                middle: 1500,
+                rate: 100,
+                indexOfChannelToForward,
+                reversedInputSources: 0,
+            });
+            fcStore.servoConfig = [servo(2), servo(2)];
+            const sentForwarding: number[] = [];
+            vi.spyOn(MSP, "promise").mockImplementation(async (_code, data) => {
+                // payload: index, min16, max16, middle16, rate, then the forwarded channel at byte 8
+                sentForwarding.push((data as MspBuffer)[8]);
+                // a read-back reply landing between servos replaces the store
+                fcStore.servoConfig = [servo(255), servo(255)];
+                return undefined;
+            });
+
+            await mspHelper.sendServoConfigurations();
+
+            expect(sentForwarding).toEqual([2, 2]);
         });
     });
 
