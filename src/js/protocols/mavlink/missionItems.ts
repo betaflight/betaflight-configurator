@@ -90,7 +90,8 @@ function item(command: number, fields: Partial<MissionItem> = {}): MissionItem {
         param1: 0,
         param2: 0,
         param3: 0,
-        param4: 0,
+        // A positional item's param4 is its yaw (or loiter exit track): NaN keeps the vehicle's own, 0 would be north.
+        param4: isPositionalItem(command) ? Number.NaN : 0,
         x: 0,
         y: 0,
         z: 0,
@@ -161,7 +162,8 @@ export function planToMissionItems(
                 items.push(item(MAV_CMD.NAV_CONTINUE_AND_CHANGE_ALT, { z: position.z }));
                 break;
             case "delay":
-                items.push(item(MAV_CMD.NAV_DELAY, { param1: durationDs / 10 }));
+                // Hour, minute and second at -1: a delay in seconds, not a time of day.
+                items.push(item(MAV_CMD.NAV_DELAY, { param1: durationDs / 10, param2: -1, param3: -1, param4: -1 }));
                 break;
             case "yaw_rate":
                 items.push(item(MAV_CMD.NAV_SET_YAW_SPEED, { param2: Math.round(wp.speed) }));

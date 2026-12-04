@@ -126,7 +126,7 @@ If not, see <http://www.gnu.org/licenses/>.
                         {{ $t("mavlinkGuidedResume") }}
                     </UButton>
                     <UButton
-                        :disabled="!ready"
+                        :disabled="!ready || !mission.vehicleTotal"
                         variant="soft"
                         data-testid="mavlink-mission"
                         @click="ask('startMission')"
@@ -243,7 +243,8 @@ const ACTIONS: Record<Action, { title: string; body: string; send: () => Promise
     startMission: {
         title: "mavlinkGuidedStartMission",
         body: "mavlinkGuidedStartMissionConfirm",
-        send: () => run(control.startMission),
+        // The whole mission: MISSION_START's last item is the last one run.
+        send: () => run(() => control.startMission(mission.vehicleTotal! - 1)),
     },
 };
 

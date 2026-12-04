@@ -29,6 +29,7 @@ import {
     MAV_CMD,
     MAV_FRAME,
     MAV_MISSION_RESULT,
+    MISSION_STATE,
     SPEED_TYPE,
 } from "../../src/js/protocols/mavlink/definitions";
 import { MavlinkMissionClient } from "../../src/js/protocols/mavlink/mission";
@@ -40,7 +41,7 @@ import {
     type PlanWaypoint,
 } from "../../src/js/protocols/mavlink/missionItems";
 import { useMavlinkStore } from "../../src/stores/mavlink";
-import { useMavlinkMissionStore } from "../../src/stores/mavlinkMission";
+import { missionTotal, useMavlinkMissionStore } from "../../src/stores/mavlinkMission";
 import { FakeTransport, FakeVehicle, vehicleFrame, vehicleHeartbeat } from "./mavlinkFakes";
 
 /** A Flight Plan tab waypoint: feet AMSL, knots, minutes. */
@@ -159,9 +160,32 @@ describe("planToMissionItems", () => {
         );
         expect(items).toEqual([
             expect.objectContaining({ command: MAV_CMD.NAV_CONTINUE_AND_CHANGE_ALT, x: 0, y: 0, z: 30.48 }),
-            expect.objectContaining({ command: MAV_CMD.NAV_DELAY, param1: 15, x: 0, z: 0 }),
+            expect.objectContaining({
+                command: MAV_CMD.NAV_DELAY,
+                param1: 15,
+                param2: -1,
+                param3: -1,
+                param4: -1,
+                x: 0,
+                z: 0,
+            }),
             expect.objectContaining({ command: MAV_CMD.NAV_SET_YAW_SPEED, param2: 45 }),
         ]);
+    });
+
+    it("leaves a positional item's yaw to the vehicle (NaN), never north", () => {
+        const plan = [
+            wp({ type: "takeoff" }),
+            wp({}),
+            wp({ type: "hold", pattern: "orbit", duration: 1 }),
+            wp({ type: "hold", pattern: "figure8", duration: 1 }),
+            wp({ type: "land" }),
+        ];
+        const { items } = planToMissionItems(plan, { speedItems: true });
+        const positional = items.filter((it) => it.command !== MAV_CMD.DO_CHANGE_SPEED);
+        expect(positional).toHaveLength(5);
+        expect(positional.every((it) => Number.isNaN(it.param4))).toBe(true);
+        expect(items.find((it) => it.command === MAV_CMD.DO_CHANGE_SPEED)?.param4).toBe(0);
     });
 
     it("converts land and takeoff with their position", () => {
@@ -479,6 +503,14 @@ describe("useMavlinkMissionStore", () => {
         transport.receive(chunk);
         expect(await pending).toBeNull();
         expect(mission.items).toBeNull();
+    });
+
+    it("reads MISSION_CURRENT's total as the spec gives it", () => {
+        expect(missionTotal(5, MISSION_STATE.NOT_STARTED)).toBe(5);
+        expect(missionTotal(0xffff, MISSION_STATE.UNKNOWN)).toBe(0);
+        expect(missionTotal(0, MISSION_STATE.NO_MISSION)).toBe(0);
+        // 0 without a NO_MISSION state: the count is not reported.
+        expect(missionTotal(0, MISSION_STATE.UNKNOWN)).toBeNull();
     });
 
     it("falls back to the item count for firmware without mission ids", async () => {

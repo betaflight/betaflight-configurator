@@ -589,6 +589,29 @@ describe("MavlinkGuidedPanel", () => {
         expect(resume()).toBe("false");
     });
 
+    it("starts the whole mission, and only when the vehicle has one", async () => {
+        const startMission = accepted();
+        control.startMission = startMission;
+        const wrapper = shallowMount(MavlinkGuidedPanel, mountOptions);
+        const current = (total: number, state: number) =>
+            transport.receive(
+                vehicleFrame("MISSION_CURRENT", { seq: 0, total, mission_state: state, mission_mode: 0 }),
+            );
+        const start = () => wrapper.find('[data-testid="mavlink-mission"]').attributes("disabled");
+        await flushPromises();
+        expect(start()).toBe("true");
+        current(0, MISSION_STATE.NO_MISSION);
+        await flushPromises();
+        expect(start()).toBe("true");
+        current(3, MISSION_STATE.NOT_STARTED);
+        await flushPromises();
+        expect(start()).toBe("false");
+
+        await click(wrapper, "mavlink-mission");
+        await click(wrapper, "mavlink-guided-confirm");
+        expect(startMission).toHaveBeenCalledWith(2);
+    });
+
     it("pauses at once, without a confirmation", async () => {
         const pause = accepted();
         control.pause = pause;

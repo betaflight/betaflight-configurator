@@ -494,6 +494,8 @@ describe("guided commands", () => {
     it("orbits a point, the vehicle's default radius when none is given", async () => {
         await control.orbit({ lat: 1, lon: 2, alt: 30 }, 25, 3);
         expect(lastInt()).toMatchObject({ command: MAV_CMD.DO_ORBIT, param1: 25, param2: 3, param4: 0, z: 30 });
+        // Yaw behaviour: the vehicle's default.
+        expect(Number.isNaN(lastInt().param3)).toBe(true);
         await control.orbit({ lat: 1, lon: 2, alt: null }, null);
         expect(Number.isNaN(lastInt().param1)).toBe(true);
     });
@@ -503,8 +505,8 @@ describe("guided commands", () => {
         expect(lastLong()).toMatchObject({ command: MAV_CMD.DO_PAUSE_CONTINUE, param1: 0 });
         await control.resume();
         expect(lastLong()).toMatchObject({ command: MAV_CMD.DO_PAUSE_CONTINUE, param1: 1 });
-        await control.startMission();
-        expect(lastLong()).toMatchObject({ command: MAV_CMD.MISSION_START, param1: 0 });
+        await control.startMission(4);
+        expect(lastLong()).toMatchObject({ command: MAV_CMD.MISSION_START, param1: 0, param2: 4 });
         await control.changeSpeed(4.5);
         expect(lastLong()).toMatchObject({
             command: MAV_CMD.DO_CHANGE_SPEED,

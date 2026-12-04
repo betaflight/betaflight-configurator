@@ -21,7 +21,7 @@
 
 import { defineStore } from "pinia";
 import { computed, ref, shallowRef, watch } from "vue";
-import { MAV_CMD, MAV_MISSION_RESULT } from "../js/protocols/mavlink/definitions";
+import { MAV_CMD, MAV_MISSION_RESULT, MISSION_STATE } from "../js/protocols/mavlink/definitions";
 import { MavlinkMissionClient, type MissionClientOptions } from "../js/protocols/mavlink/mission";
 import {
     compareMissions,
@@ -46,6 +46,20 @@ export interface MissionUploadReport {
     differences: MissionDifference[];
     /** False when the read-back failed, so `differences` is unknown. */
     verified: boolean;
+}
+
+/** MISSION_CURRENT.total when the vehicle has no mission. */
+const TOTAL_NO_MISSION = 0xffff;
+
+/**
+ * The vehicle's mission item count from MISSION_CURRENT: UINT16_MAX or a NO_MISSION state is no mission,
+ * and 0 otherwise means the count is not reported (null).
+ */
+export function missionTotal(total: number, missionState: number): number | null {
+    if (total === TOTAL_NO_MISSION || missionState === MISSION_STATE.NO_MISSION) {
+        return 0;
+    }
+    return total === 0 ? null : total;
 }
 
 /** The vehicle's mission over the MAVLink mission protocol, and its progress. */
@@ -86,7 +100,7 @@ export const useMavlinkMissionStore = defineStore("mavlinkMission", () => {
         const vehicle = mavlink.vehicle;
         if (frame.name === "MISSION_CURRENT" && vehicle && frame.sysid === vehicle.sysid) {
             currentSeq.value = frame.fields.seq;
-            vehicleTotal.value = frame.fields.total;
+            vehicleTotal.value = missionTotal(frame.fields.total, frame.fields.mission_state);
             vehicleMissionId.value = frame.fields.mission_id;
         }
     });

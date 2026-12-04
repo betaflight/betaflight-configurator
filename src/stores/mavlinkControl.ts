@@ -268,7 +268,8 @@ export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
 
     /** Circles a point until told otherwise. A null radius or speed uses the vehicle's default. */
     function orbit(target: GuidedTarget, radius: number | null, speed: number | null = null): Promise<CommandResult> {
-        return guided(MAV_CMD.DO_ORBIT, [radius ?? Number.NaN, speed ?? Number.NaN, 0, 0], target);
+        // Yaw behaviour NaN: the vehicle's default. Orbits 0: until told otherwise.
+        return guided(MAV_CMD.DO_ORBIT, [radius ?? Number.NaN, speed ?? Number.NaN, Number.NaN, 0], target);
     }
 
     /** Stops and holds where the vehicle is. */
@@ -281,9 +282,9 @@ export const useMavlinkControlStore = defineStore("mavlinkControl", () => {
         return command(MAV_CMD.DO_PAUSE_CONTINUE, [1]);
     }
 
-    /** Starts the mission stored on the vehicle. */
-    function startMission(): Promise<CommandResult> {
-        return command(MAV_CMD.MISSION_START, [0, 0]);
+    /** Starts the mission stored on the vehicle, from its first item to `lastItem`. */
+    function startMission(lastItem: number): Promise<CommandResult> {
+        return command(MAV_CMD.MISSION_START, [0, lastItem]);
     }
 
     /** Overrides the guided and mission ground speed; null returns to the vehicle's default. */
