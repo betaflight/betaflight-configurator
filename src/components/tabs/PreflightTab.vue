@@ -224,9 +224,8 @@
                 <!-- Left Column: Weather -->
                 <div class="flex flex-col gap-4 md:col-span-3">
                     <!-- Current Weather -->
-                    <UiBox :title="$t('preflightCurrentWeather')" type="neutral" collapsible>
+                    <UiBox :title="$t('preflightCurrentWeather')" type="neutral" collapsible icon="i-lucide-cloud-sun">
                         <template #title>
-                            <UIcon name="i-lucide-cloud-sun" class="size-4" />
                             <div v-if="preflight.weather.loading" class="text-primary">
                                 <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
                             </div>
@@ -308,10 +307,8 @@
                         :help="$t('preflightTimelineHelp')"
                         type="neutral"
                         collapsible
+                        icon="i-lucide-clock"
                     >
-                        <template #title>
-                            <UIcon name="i-lucide-clock" class="size-4" />
-                        </template>
                         <fieldset
                             v-if="flightWindow && activeLightWindows.length"
                             class="flight-window-chart"
@@ -465,10 +462,8 @@
                         type="neutral"
                         collapsible
                         :help="$t('preflightWindForecastHelp')"
+                        icon="i-lucide-wind"
                     >
-                        <template #title>
-                            <UIcon name="i-lucide-wind" class="size-4" />
-                        </template>
                         <UTable
                             :data="preflight.weather.hourly ?? []"
                             :columns="hourlyColumns"
@@ -597,10 +592,8 @@
                         type="neutral"
                         collapsible
                         :help="$t('preflightSolarHelp')"
+                        icon="i-lucide-sun"
                     >
-                        <template #title>
-                            <UIcon name="i-lucide-sun" class="size-4" />
-                        </template>
                         <div v-if="preflight.solar.error" class="error-message">
                             <UIcon name="i-lucide-circle-alert" class="size-4" /> {{ preflight.solar.error }}
                         </div>
@@ -654,10 +647,13 @@
                     </UiBox>
 
                     <!-- GNSS Info -->
-                    <UiBox :title="$t('preflightGNSS')" type="neutral" collapsible :help="$t('preflightGNSSHelp')">
-                        <template #title>
-                            <UIcon name="i-lucide-satellite" class="size-4" />
-                        </template>
+                    <UiBox
+                        :title="$t('preflightGNSS')"
+                        type="neutral"
+                        collapsible
+                        :help="$t('preflightGNSSHelp')"
+                        icon="i-lucide-satellite"
+                    >
                         <div class="gnss-info">
                             <p>{{ $t("preflightGNSSNote") }}</p>
                             <UTable
@@ -681,10 +677,7 @@
                     </UiBox>
 
                     <!-- Airspace / No-Fly Zones -->
-                    <UiBox :title="$t('preflightAirspace')" type="neutral" collapsible>
-                        <template #title>
-                            <UIcon name="i-lucide-circle-off" class="size-4" />
-                        </template>
+                    <UiBox :title="$t('preflightAirspace')" type="neutral" collapsible icon="i-lucide-circle-off">
                         <div class="airspace-info">
                             <p>{{ $t("preflightAirspaceNote") }}</p>
                             <div class="airspace-links">
@@ -929,10 +922,8 @@
                         type="neutral"
                         collapsible
                         :help="$t('preflightObstaclesHelp')"
+                        icon="i-lucide-utility-pole"
                     >
-                        <template #title>
-                            <UIcon name="i-lucide-utility-pole" class="size-4" />
-                        </template>
                         <div class="obstacles-info">
                             <div v-if="preflight.obstacles.loading" class="obstacles-state">
                                 <em class="fas fa-spinner fa-spin"></em> {{ $t("preflightObstaclesLoading") }}
@@ -980,10 +971,8 @@
                         type="neutral"
                         collapsible
                         :help="$t('preflightTerrainHelp', { distance: formatElevation(terrainRadius) })"
+                        icon="i-lucide-mountain"
                     >
-                        <template #title>
-                            <UIcon name="i-lucide-mountain" class="size-4" />
-                        </template>
                         <div class="terrain-info">
                             <div class="terrain-height-row">
                                 <label for="terrain-flight-height">{{ $t("preflightMaxFlightHeight") }}</label>
@@ -1085,10 +1074,13 @@
                     </UiBox>
 
                     <!-- Map -->
-                    <UiBox :title="$t('preflightMap')" type="neutral" collapsible class="preflight-map-box">
-                        <template #title>
-                            <UIcon name="i-lucide-map-pinned" class="size-4" />
-                        </template>
+                    <UiBox
+                        :title="$t('preflightMap')"
+                        type="neutral"
+                        collapsible
+                        class="preflight-map-box"
+                        icon="i-lucide-map-pinned"
+                    >
                         <div class="preflight-map-container" ref="mapContainerRef">
                             <div id="preflight-map" class="preflight-map" ref="mapRef"></div>
                             <div class="controls">
@@ -2300,11 +2292,12 @@ export default defineComponent({
             float: none;
             margin-bottom: 0;
             a {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 4px;
                 padding: 0.35rem 0.75rem;
                 white-space: nowrap;
-                em {
-                    margin-inline-end: 4px;
-                }
             }
         }
 
