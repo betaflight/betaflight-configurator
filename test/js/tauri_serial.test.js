@@ -48,10 +48,15 @@ const PORT = "/dev/ttyACM0";
  * the port-poll a write's result. The last outcome repeats.
  */
 function mockWrites(...outcomes) {
+    mockWritesWithPorts({ [PORT]: { type: "Usb", vid: "1155", pid: "22336" } }, ...outcomes);
+}
+
+/** mockWrites with an explicit `available_ports` map, e.g. {} for a port that left the bus. */
+function mockWritesWithPorts(ports, ...outcomes) {
     let call = 0;
     invoke.mockImplementation((cmd) => {
         if (cmd !== "plugin:serialplugin|write_binary") {
-            return Promise.resolve(cmd === "plugin:serialplugin|available_ports" ? {} : undefined);
+            return Promise.resolve(cmd === "plugin:serialplugin|available_ports" ? ports : undefined);
         }
         const outcome = outcomes[Math.min(call++, outcomes.length - 1)];
         return typeof outcome === "string" ? Promise.reject(outcome) : Promise.resolve(outcome);
@@ -172,6 +177,19 @@ describe("TauriSerial write lock timeout", () => {
         const result = await serial.send(new Uint8Array([1, 2, 3]));
 
         expect(result).toEqual({ bytesSent: 0 });
+        expect(serial.connected).toBe(false);
+    });
+
+    it("tears the connection down on an unrecognised write error once the port is no longer listed", async () => {
+        // Windows reports a USB CDC device that left the bus (e.g. rebooted into
+        // DFU) with errors no message match covers (#5862). Enumeration decides.
+        mockWritesWithPorts({}, "Failed to write binary data: Access is denied. (os error 5)");
+        const serial = connectedSerial();
+
+        const result = await serial.send(new Uint8Array([1, 2, 3]));
+
+        expect(result).toEqual({ bytesSent: 0 });
+        expect(commands()).toContain("plugin:serialplugin|available_ports");
         expect(serial.connected).toBe(false);
     });
 
@@ -455,9 +473,74 @@ describe("TauriSerial receive", () => {
 
     it("keeps the connection on a transient read error", async () => {
         const { serial, channel } = await watched();
+        invoke.mockClear();
 
         channel.onmessage({ kind: "error", path: PORT, message: "Serial read error: temporary" });
 
+        // The port is still listed, so the error is not a removal.
+        await vi.waitFor(() => expect(commands()).toContain("plugin:serialplugin|available_ports"));
+        expect(commands()).not.toContain("plugin:serialplugin|close");
+        expect(serial.connected).toBe(true);
+    });
+
+    it("tears the connection down on a read error once the port is no longer listed", async () => {
+        // The plugin only turns the read errors it recognises into a disconnect
+        // event; a removed device on Windows can fail with others (#5862).
+        const { serial, channel } = await watched();
+        invoke.mockImplementation((cmd) =>
+            Promise.resolve(cmd === "plugin:serialplugin|available_ports" ? {} : undefined),
+        );
+
+        channel.onmessage({ kind: "error", path: PORT, message: "Serial read error: Access is denied. (os error 5)" });
+
+        await vi.waitFor(() => expect(commands()).toContain("plugin:serialplugin|close"));
+        expect(serial.connected).toBe(false);
+    });
+
+    it("checks for the port once while a check is outstanding", async () => {
+        const { channel } = await watched();
+        let resolvePorts;
+        invoke.mockClear();
+        invoke.mockImplementation((cmd) =>
+            cmd === "plugin:serialplugin|available_ports"
+                ? new Promise((resolve) => {
+                      resolvePorts = resolve;
+                  })
+                : Promise.resolve(undefined),
+        );
+
+        channel.onmessage({ kind: "error", path: PORT, message: "Serial read error: one" });
+        channel.onmessage({ kind: "error", path: PORT, message: "Serial read error: two" });
+
+        expect(commands().filter((cmd) => cmd === "plugin:serialplugin|available_ports")).toHaveLength(1);
+        resolvePorts({ [PORT]: {} });
+    });
+
+    it("ignores a port check that finishes after the session ended", async () => {
+        // The check outlived the session it was about: a fresh connection to
+        // the same path must not be torn down by the stale answer.
+        const { serial, channel } = await watched();
+        let resolvePorts;
+        invoke.mockImplementation((cmd) => {
+            if (cmd === "plugin:serialplugin|available_ports") {
+                return new Promise((resolve) => {
+                    resolvePorts = resolve;
+                });
+            }
+            return Promise.resolve(cmd === "plugin:serialplugin|watch" ? 1 : undefined);
+        });
+        channel.onmessage({ kind: "error", path: PORT, message: "Serial read error: stale" });
+        const staleCheck = resolvePorts;
+
+        await serial.disconnect();
+        serial.connected = true;
+        serial.connectionId = PORT;
+        serial.connectionInfo = { connectionId: PORT, bitrate: 115200 };
+        invoke.mockClear();
+        staleCheck({});
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(commands()).not.toContain("plugin:serialplugin|close");
         expect(serial.connected).toBe(true);
     });
 
