@@ -481,7 +481,7 @@ class MspHelper {
 
     /**
      * Send a request to read a block of data from the dataflash at the given address and pass that address and a dataview
-     * of the returned data to the given callback (or null for the data if an error occured).
+     * of the returned data to the given callback (or null for the data if an error occurred).
      */
     dataflashRead(address: number, blockSize: number, onDataCallback: DataflashReadCallback) {
         let outData = [address & 0xff, (address >> 8) & 0xff, (address >> 16) & 0xff, (address >> 24) & 0xff];
