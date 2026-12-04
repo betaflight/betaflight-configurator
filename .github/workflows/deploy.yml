@@ -10,6 +10,7 @@ on:
       - master
       - language
       - '*-maintenance'
+  workflow_dispatch:
 
 jobs:
   commit_reference:
@@ -21,7 +22,7 @@ jobs:
       - name: Set Commit Reference
         id: set_commit_ref
         run: |
-          if [[ "${{ github.event_name }}" == "push" ]]; then
+          if [[ "${{ github.event_name }}" != "pull_request_target" ]]; then
             COMMIT_REF=${{ github.sha }}
           else
             COMMIT_REF=${{ github.event.pull_request.head.sha }}
@@ -57,7 +58,7 @@ jobs:
       - name: Set alias branch name for Cloudflare
         id: branch_name
         run: |
-          if [[ "${{ github.event_name }}" == "push" ]]; then
+          if [[ "${{ github.event_name }}" != "pull_request_target" ]]; then
             BRANCH=${{ github.ref_name }}
           else
             BRANCH=PR${{ github.event.pull_request.number }}

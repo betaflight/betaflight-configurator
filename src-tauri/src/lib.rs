@@ -1,3 +1,4 @@
+mod dfu;
 mod mdns;
 mod tcp;
 
@@ -89,6 +90,15 @@ pub fn run() {
             tcp::tcp_send,
             tcp::tcp_disconnect,
             mdns::mdns_browse,
+            dfu::dfu_list_devices,
+            dfu::dfu_open,
+            dfu::dfu_claim_interface,
+            dfu::dfu_select_alternate_interface,
+            dfu::dfu_release_interface,
+            dfu::dfu_close,
+            dfu::dfu_reset,
+            dfu::dfu_control_transfer_in,
+            dfu::dfu_control_transfer_out,
             ble::ble_scan,
             ble::ble_connect,
             ble::ble_send,
@@ -99,7 +109,16 @@ pub fn run() {
         tcp::tcp_connect,
         tcp::tcp_send,
         tcp::tcp_disconnect,
-        mdns::mdns_browse
+        mdns::mdns_browse,
+        dfu::dfu_list_devices,
+        dfu::dfu_open,
+        dfu::dfu_claim_interface,
+        dfu::dfu_select_alternate_interface,
+        dfu::dfu_release_interface,
+        dfu::dfu_close,
+        dfu::dfu_reset,
+        dfu::dfu_control_transfer_in,
+        dfu::dfu_control_transfer_out
     ]);
 
     builder

@@ -59,6 +59,10 @@ const MEMORIES = [
     { start: QSPI_BASE, size: 512 * 1024, page: 4 * 1024 },
     { start: 0x5200201c, size: 128, page: 128 }, // option bytes
 ];
+/** Index of the option bytes in MEMORIES. */
+const OPTION_BYTES = 2;
+/** The settle time the boot loader needs before an option-bytes UPLOAD. */
+const OPTION_BYTES_SETTLE_MS = 10;
 
 interface Layout {
     name: string;
@@ -139,7 +143,21 @@ class FakeUm324xfBootloader extends FakeDfuDevice {
         });
     }
 
+    /** Fake-timer time of the previous request, for the option-bytes settle time. */
+    lastRequestAt = 0;
+    /** UPLOADs that came too soon after the previous request and were never answered. */
+    hungUploads = 0;
+
+    /** Stamps the request time; returns the time since the previous request. */
+    private sinceLastRequest(): number {
+        const now = Date.now();
+        const elapsed = now - this.lastRequestAt;
+        this.lastRequestAt = now;
+        return elapsed;
+    }
+
     controlTransferOut(setup: Setup, data: number[] | Uint8Array | 0) {
+        this.sinceLastRequest();
         if (setup.request === REQ.CLRSTATUS || setup.request === REQ.ABORT) {
             this.state = STATE.dfuIDLE;
             this.statusCode = 0;
@@ -189,6 +207,7 @@ class FakeUm324xfBootloader extends FakeDfuDevice {
     }
 
     controlTransferIn(setup: Setup, length: number) {
+        const elapsed = this.sinceLastRequest();
         if (setup.request === REQ.GETSTATUS) {
             if (this.busy) {
                 this.busy = false;
@@ -200,6 +219,13 @@ class FakeUm324xfBootloader extends FakeDfuDevice {
         }
         if (setup.request === REQ.UPLOAD) {
             const address = this.pointer + (setup.value - 2) * TRANSFER_SIZE;
+            // Measured on a BF_UM3241F_V01: an option-bytes UPLOAD sent straight after the
+            // GETSTATUS that follows ABORT is never answered and wedges the ROM; 10 ms later
+            // it reads fine. Flash reads have no such settle time.
+            if (this.memoryInAlt(address) === OPTION_BYTES && elapsed < OPTION_BYTES_SETTLE_MS) {
+                this.hungUploads++;
+                return new Promise<never>(() => {});
+            }
             if (!this.reaches(address, length)) {
                 return Promise.reject(new Error("stall: read outside the selected alternate setting"));
             }
@@ -277,6 +303,8 @@ describe.each(LAYOUTS)("DFU flashing on the UM324xF boot loader: $name", (layout
         await vi.advanceTimersByTimeAsync(10000);
 
         expect(messages.at(-1)).toEqual({ msg: "stm32ProgrammingSuccessful", type: "VALID" });
+        // The read-protection check waited out the option-bytes settle time
+        expect(bootloader.hungUploads).toBe(0);
         expect(contents(vectors)).toEqual(vectors.data);
         expect(contents(code)).toEqual(code.data);
         expect(contents(qspi)).toEqual(qspi.data);
