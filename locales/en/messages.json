@@ -2413,7 +2413,7 @@
         "message": "Pitch pilot gain"
     },
     "psasYawPilotHelp": {
-        "message": "Pitch pilot gain"
+        "message": "Yaw pilot gain"
     },
     "psasRollDampingHelp": {
         "message": "Roll damping gain"
