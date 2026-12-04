@@ -49,6 +49,20 @@ Formatting (indentation, semicolons, trailing commas, quotes) is owned by Pretti
 | No hard-coded colors — theme via CSS custom properties | ✅ | ESLint `betaflight/no-hex-colours` (`scripts/eslint/no-hex-colours.mjs`): no hex colour in a `.vue` file's `<style>` blocks or `style` attributes. Canvas drawing in `.ts` takes its colours from the theme too (`ThemeColors` in the blackbox viewer), as a review call |
 | Respect light/dark (`.dark`) and color themes (`data-theme`) | 📐 | Visual review |
 
+### MAVLink — betaflight/betaflight#16166
+
+The MAVLink tab talks to QGroundControl-compatible firmware, so it follows the [MAVLink specification](https://mavlink.io/en/) exactly, as the firmware must (see the firmware `AGENTS.md`).
+
+| Rule | Status | Enforced by |
+|---|---|---|
+| Encode and decode messages, commands, enums and microservices (mission, parameter, command) as `common.xml` defines them. Do not give a field a meaning the specification does not give it, and do not add custom messages | 📐 | Review call |
+| Do not use a message, command or enum value that `common.xml` marks `deprecated`; use its replacement | 📐 | Review call |
+| MAVLink definitions match the `common.xml` of the firmware's `lib/modules/mavlink` submodule | 🚧 | Review call; a check against the firmware, like `scripts/check-msp-codes.mjs`, is planned |
+| Something the firmware does not carry or support (a lost mission field, `MAV_RESULT_UNSUPPORTED`, `MAV_MISSION_UNSUPPORTED`) is shown to the user. Do not drop it silently or work around it with a non-standard encoding | 📐 | Review call |
+| Use only behaviour that firmware `master` has; link the firmware pull request when the tab needs one | 📐 | Review call |
+| Files use their standard formats: QGroundControl `.plan`, `.tlog` (an 8-byte big-endian microsecond Unix timestamp before each raw frame) | 📐 | Review call |
+| The pull request links the part of the specification it implements | 📐 | Review call |
+
 ### Always-on
 
 | Rule | Status | Enforced by |
