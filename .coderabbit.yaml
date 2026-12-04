@@ -8,9 +8,19 @@ reviews:
   poem: false
   review_status: true
   collapse_walkthrough: false
-  disable_placeholder_comment_notifications: true
   auto_review:
     enabled: true
     drafts: false
+    base_branches:
+      - ".*"
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
 chat:
   auto_reply: true
