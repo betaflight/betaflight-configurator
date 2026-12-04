@@ -123,3 +123,47 @@ describe("Failsafe channel badges", () => {
         ]);
     });
 });
+
+describe("Failsafe GPS Rescue return speed", () => {
+    let wrapper: ReturnType<typeof mountTab>;
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+        setActivePinia(createPinia());
+        vi.mocked(MSP.promise).mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+        wrapper.unmount();
+    });
+
+    async function mountAt(apiVersion: string) {
+        useFlightControllerStore().config.apiVersion = apiVersion;
+        wrapper = mountTab();
+        await flushPromises();
+        return wrapper.vm as unknown as {
+            limits: { groundSpeed: { min: number; max: number } };
+            gpsRescueGroundSpeed: number;
+        };
+    }
+
+    it("allows 0 m/s up to API 1.48", async () => {
+        const vm = await mountAt("1.48.0");
+
+        expect(vm.limits.groundSpeed).toEqual({ min: 0, max: 30 });
+    });
+
+    it("requires at least 2 m/s from API 1.49, matching the firmware's 200 cm/s", async () => {
+        const vm = await mountAt("1.49.0");
+
+        expect(vm.limits.groundSpeed).toEqual({ min: 2, max: 30 });
+    });
+
+    it("stores the return speed in cm/s", async () => {
+        const vm = await mountAt("1.49.0");
+
+        vm.gpsRescueGroundSpeed = 2;
+
+        expect(useFlightControllerStore().gpsRescue.groundSpeed).toBe(200);
+    });
+});

@@ -398,7 +398,13 @@ import WikiButton from "@/components/elements/WikiButton.vue";
 import { i18n } from "@/js/localization";
 import adjustBoxNameIfPeripheralWithModeID from "@/js/peripherals";
 import semver from "semver";
-import { API_VERSION_1_45, API_VERSION_1_46, API_VERSION_1_47, API_VERSION_1_48 } from "@/js/data_storage";
+import {
+    API_VERSION_1_45,
+    API_VERSION_1_46,
+    API_VERSION_1_47,
+    API_VERSION_1_48,
+    API_VERSION_1_49,
+} from "@/js/data_storage";
 
 // Procedure illustration images (same pattern as GpsTab's loadingBarsUrl)
 const procedureDropImage = new URL("../../images/icons/cf_failsafe_procedure1.svg", import.meta.url).href;
@@ -693,6 +699,14 @@ const limits = computed(() => {
             descentDistance: { min: 5, max: 500 },
             throttleHover: { min: 0, max: 1700 },
             minStartDist: { min: 5, max: 30 },
+        });
+    }
+
+    // 2026.12. A zero return speed can never reach home, so the firmware now
+    // requires at least 200 cm/s (betaflight#16033).
+    if (gte(API_VERSION_1_49)) {
+        Object.assign(l, {
+            groundSpeed: { min: 2, max: 30 },
         });
     }
 
