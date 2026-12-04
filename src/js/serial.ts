@@ -48,6 +48,12 @@ const TCP_URL = urlPattern("tcp");
 export type SerialProtocolName = "serial" | "bluetooth" | "tcp" | "websocket" | "virtual";
 
 /**
+ * The kind of link a connection uses, whatever transport implements it on this platform.
+ * The "websocket" slot is a network link like "tcp", so it reports as "tcp".
+ */
+export type SerialConnectionType = "serial" | "bluetooth" | "tcp" | "virtual";
+
+/**
  * What a caller connects to: a port path, a URL, "manual" or "virtual". A function also
  * selects the virtual transport.
  */
@@ -84,12 +90,13 @@ type ListedDevice = SerialDevice | VirtualDevice;
 
 /**
  * The part of a transport this facade calls. The transports differ in the rest: some have
- * no `send` (virtual), no permission prompt (TCP, WebSocket), or no `connectionId` (TCP,
- * WebSocket), and those members are optional here.
+ * no `send` (virtual) or no permission prompt (TCP, WebSocket), and those members are
+ * optional here.
  */
 export interface SerialProtocol extends EventTarget {
     /** Unset on Android when the native plugin is missing: the constructor returns early. */
     connected?: boolean;
+    /** The path the transport is connected to; false or null when it is not connected. */
     connectionId?: string | false | null;
     /** Traffic counters, read by port_usage. */
     bitrate?: number;
@@ -427,17 +434,25 @@ class Serial extends EventTarget {
     }
 
     /**
-     * Get connectionId
+     * The id of the connected device. Every transport sets it to the path it was connected with,
+     * so it matches the device's entry in the device lists.
      */
     get connectionId(): string | null {
         return this._protocol?.connectionId || null;
     }
 
     /**
-     * Get protocol
+     * The kind of link the current transport provides: "serial", "bluetooth", "tcp" or "virtual".
+     * The value comes from the slot the transport is registered in, not from its class name, so
+     * it is the same on every platform and survives minification.
+     * @returns null before the first connect, or when the path has no transport on this platform.
      */
-    get protocol(): string | null {
-        return this._protocol ? this._protocol.constructor.name.toLowerCase() : null;
+    get protocol(): SerialConnectionType | null {
+        const name = this._protocols.find((p) => p.instance === this._protocol)?.name;
+        if (!name) {
+            return null;
+        }
+        return name === "websocket" ? "tcp" : name;
     }
 }
 

@@ -40,6 +40,7 @@ const { serial, dfuProtocol, isExpertModeEnabled, isAndroid, CapacitorDfuTranspo
         serial: {
             connected: false,
             connectionId: null as string | null,
+            protocol: null as "serial" | "bluetooth" | "tcp" | "virtual" | null,
             // Transport-specific: a raw port, a native handle or a string.
             getConnectedDevice: vi.fn((): unknown => null),
             addEventListener: vi.fn(),
@@ -134,6 +135,7 @@ function resetPortHandler() {
     __resetConnectionStateForTests();
     serial.connected = false;
     serial.connectionId = null;
+    serial.protocol = null;
     dfuProtocol.usbDevice = null;
     isExpertModeEnabled.mockReturnValue(true);
     isAndroid.mockReturnValue(false);
@@ -246,6 +248,7 @@ describe("DeviceHandler.selectActivePort — preset/reboot -> virtual regression
         DeviceHandler.currentSerialPorts = [{ path: "/dev/ttyUSB9", displayName: "other" }, connected];
         serial.connected = true;
         serial.connectionId = "/dev/ttyACM0";
+        serial.protocol = "serial";
         // Transport returns something that is NOT the wrapper object held in the list.
         serial.getConnectedDevice.mockReturnValue({ rawHandle: true });
 
@@ -255,12 +258,13 @@ describe("DeviceHandler.selectActivePort — preset/reboot -> virtual regression
     });
 
     // BLE-connected devices live in currentBluetoothPorts, not currentSerialPorts, but
-    // still carry connectionId == path. The connected lookup must search both lists.
+    // still carry connectionId == path. The connection type picks the list.
     it("selects the connected Bluetooth device by connectionId", () => {
         const connected = { path: "bluetooth_ab12", displayName: "Betaflight BLE" };
         DeviceHandler.currentBluetoothPorts = [connected];
         serial.connected = true;
         serial.connectionId = "bluetooth_ab12";
+        serial.protocol = "bluetooth";
         serial.getConnectedDevice.mockReturnValue({ rawBleHandle: true });
 
         const selected = DeviceHandler.selectActivePort();
@@ -274,6 +278,7 @@ describe("DeviceHandler.selectActivePort — preset/reboot -> virtual regression
         DeviceHandler.currentTcpPorts = [connected];
         serial.connected = true;
         serial.connectionId = "tcp://10.1.1.208:5761";
+        serial.protocol = "tcp";
         serial.getConnectedDevice.mockReturnValue({ rawSocket: true });
 
         const selected = DeviceHandler.selectActivePort();

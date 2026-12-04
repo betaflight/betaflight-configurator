@@ -131,6 +131,52 @@ describe("serial protocol slots — Tauri desktop (Linux/Windows)", () => {
     });
 });
 
+describe("serial.protocol — the connection type, not the transport class", () => {
+    /** Makes the transport a path routes to the active one, as connect() does. */
+    const activate = (path: string): void => {
+        serial._protocol = serial.selectProtocol(path);
+    };
+
+    describe("in a Tauri shell", () => {
+        usePlatform();
+
+        it("is null before any connection", () => {
+            expect(serial.protocol).toBeNull();
+        });
+
+        it.each([
+            ["/dev/ttyACM0", "serial"],
+            ["bluetooth_AA:BB:CC:DD:EE:FF", "bluetooth"],
+            ["tcp://10.1.1.208:5761", "tcp"],
+            ["virtual", "virtual"],
+        ])("reports %s as %s", (path, expected) => {
+            activate(path);
+            expect(serial.protocol).toBe(expected);
+        });
+
+        // Tauri registers WebSocket in its own slot; it is still a network link.
+        it("reports a ws:// connection as tcp", () => {
+            activate("ws://localhost:5761");
+            expect(serial._protocol?.constructor.name).toBe("Websocket");
+            expect(serial.protocol).toBe("tcp");
+        });
+    });
+
+    describe("in a browser", () => {
+        usePlatform({ tauri: false });
+
+        it("reports the WebSocket transport in the tcp slot as tcp", () => {
+            activate("ws://localhost:5761");
+            expect(serial.protocol).toBe("tcp");
+        });
+
+        it("reports Web Bluetooth as bluetooth", () => {
+            activate("bluetooth_1");
+            expect(serial.protocol).toBe("bluetooth");
+        });
+    });
+});
+
 describe("serial.canOpen — which manual targets a platform understands", () => {
     describe("in a browser", () => {
         usePlatform({ tauri: false });

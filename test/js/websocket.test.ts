@@ -132,10 +132,15 @@ describe("Websocket protocol — superseded socket guard (manual/SITL reconnect)
         socket.addEventListener("connect", (e) => connected((e as CustomEvent<WebsocketConnectDetail>).detail));
 
         await socket.connect("ws://sitl.local:5761");
+        expect(socket.connectionId).toBeNull();
         open(currentSocket(socket));
 
         expect(socket.connected).toBe(true);
+        expect(socket.connectionId).toBe("ws://sitl.local:5761");
         expect(connected).toHaveBeenCalledWith({ socketId: "ws://sitl.local:5761" });
+
+        await socket.disconnect();
+        expect(socket.connectionId).toBeNull();
     });
 
     it("onmessage forwards and counts the frame, but drops it if superseded while the blob decoded", async () => {

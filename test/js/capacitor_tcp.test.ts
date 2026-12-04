@@ -69,6 +69,16 @@ describe("CapacitorTcp", () => {
         expect(connected.mock.calls[0][0].detail).toBe("[fe80::1]:23");
     });
 
+    it("sets connectionId to the URL it was given, and clears it on disconnect", async () => {
+        expect(tcp.connectionId).toBeNull();
+
+        await tcp.connect("tcp://10.0.0.1");
+        expect(tcp.connectionId).toBe("tcp://10.0.0.1");
+
+        await tcp.disconnect();
+        expect(tcp.connectionId).toBeNull();
+    });
+
     it("defaults to the bridge port", async () => {
         await tcp.connect("tcp://10.0.0.1");
 
@@ -83,6 +93,7 @@ describe("CapacitorTcp", () => {
         await tcp.connect("tcp://10.0.0.1:5761");
 
         expect(tcp.connected).toBe(false);
+        expect(tcp.connectionId).toBeNull();
         expect(connected.mock.calls[0][0].detail).toBe(false);
     });
 

@@ -226,9 +226,9 @@ const MSP = {
             )?.shouldBypassCrc?.(expectedChecksum, this.message_checksum)
         ) {
             // Capability check: only the Bluetooth protocols implement shouldBypassCrc,
-            // for BT-11/CC2541 bridges that corrupt the MSP checksum to 0xff. Not gated
-            // on serial.protocol — that getter returns the lowercased constructor name,
-            // never "bluetooth".
+            // for BT-11/CC2541 bridges that corrupt the MSP checksum to 0xff. The
+            // transport owns that rule, so this asks it rather than checking
+            // serial.protocol === "bluetooth".
             this.dataView = new MspDataView(this.message_buffer, 0, this.message_length_expected);
             this.crcError = false; // Override the CRC error for this specific case
         } else {
@@ -559,7 +559,7 @@ const MSP = {
         if ((obj.attempts ?? 1) < this.MAX_RETRIES) {
             obj.attempts = (obj.attempts ?? 1) + 1;
             console.warn(
-                `MSP: data request timed-out: ${obj.code} ID: ${serial.connectionId} TAB: ${useNavigationStore().activeTab} QUEUE: ${this.callbacks.length} (${this.callbacks.map((e) => e.code)})`,
+                `MSP: data request timed-out: ${obj.code} ID: ${serial.protocol}:${serial.connectionId} TAB: ${useNavigationStore().activeTab} QUEUE: ${this.callbacks.length} (${this.callbacks.map((e) => e.code)})`,
             );
             void serial.send(obj.requestBuffer);
             this._arm_timer(obj);

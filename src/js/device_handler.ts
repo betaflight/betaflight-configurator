@@ -21,7 +21,7 @@
 
 import { get as getConfig } from "./ConfigStorage";
 import { EventBus } from "../components/eventBus";
-import { serial } from "./serial";
+import { serial, type SerialConnectionType } from "./serial";
 import { getConnectionState } from "./connection_state";
 import defaultDfu, { UsbDfuProtocol } from "./protocols/usbdfu";
 import CapacitorDfuTransport from "./protocols/CapacitorDfuTransport";
@@ -390,16 +390,18 @@ class DeviceHandler {
     private connectedDevice(): PortDevice | undefined {
         let device: PortDevice | undefined;
 
-        // Match on the stable connectionId (which every serial/BLE transport sets to the device
-        // path on connect) rather than object identity — getConnectedDevice() returns
-        // transport-specific values (raw handles, strings) that never equal the wrapper objects
-        // held in the device lists. Search both the serial and Bluetooth lists so a BLE-connected
-        // device is selected too (BLE paths live in currentBluetoothPorts).
-        if (serial.connected) {
-            device =
-                this.currentSerialPorts.find((port) => port.path === serial.connectionId) ||
-                this.currentBluetoothPorts.find((port) => port.path === serial.connectionId) ||
-                this.currentTcpPorts.find((port) => port.path === serial.connectionId);
+        // Match on the stable connectionId (which every transport sets to the device path on
+        // connect) rather than object identity — getConnectedDevice() returns transport-specific
+        // values (raw handles, strings) that never equal the wrapper objects held in the device
+        // lists. The connection type says which list the device is in.
+        const protocol = serial.protocol;
+        if (serial.connected && protocol) {
+            const lists: Partial<Record<SerialConnectionType, PortDevice[]>> = {
+                serial: this.currentSerialPorts,
+                bluetooth: this.currentBluetoothPorts,
+                tcp: this.currentTcpPorts,
+            };
+            device = lists[protocol]?.find((port) => port.path === serial.connectionId);
         }
 
         if (dfuProtocol.usbDevice) {

@@ -82,6 +82,18 @@ describe("TauriTcp", () => {
         expect(connected.mock.calls[0][0].detail).toBe("tcp://[fe80::1]:23");
     });
 
+    // The device lists know a bridge by the path it was listed under, so the id is that path,
+    // not the canonical address.
+    it("sets connectionId to the path it was given, and clears it on disconnect", async () => {
+        expect(tcp.connectionId).toBeNull();
+
+        await tcp.connect("bridge.local");
+        expect(tcp.connectionId).toBe("bridge.local");
+
+        await tcp.disconnect();
+        expect(tcp.connectionId).toBeNull();
+    });
+
     it("forwards tcp-data as receive bytes and counts them", async () => {
         await tcp.connect("tcp://10.0.0.1:5761");
         const received = vi.fn();
@@ -101,6 +113,7 @@ describe("TauriTcp", () => {
         expect(await tcp.connect("tcp://10.0.0.1:5761")).toBe(false);
 
         expect(tcp.connected).toBe(false);
+        expect(tcp.connectionId).toBeNull();
         expect(connected.mock.calls[0][0].detail).toBe(false);
         expect(unlisten).toHaveBeenCalledTimes(2);
     });
