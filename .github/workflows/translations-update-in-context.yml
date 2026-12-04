@@ -10,6 +10,7 @@ on:
     branches: [master]
 
 permissions:
+  actions: write
   contents: write
 
 jobs:
@@ -49,3 +50,8 @@ jobs:
         git add locales/ach/messages.json
         git commit --amend --no-edit
         git push --force-with-lease
+
+    - name: Deploy language
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh workflow run deploy.yml --repo "${{ github.repository }}" --ref language
