@@ -1,0 +1,51 @@
+name: Translations update in-context
+
+concurrency: update-in-context-translations
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Translations upload to Crowdin']
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: write
+
+jobs:
+  update-language:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout language branch
+      uses: actions/checkout@v5
+      with:
+        ref: language
+        fetch-depth: 0
+
+    - name: Rebase language onto master
+      id: rebase
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+        git rebase origin/master
+
+    - name: Download Acholi translations from Crowdin
+      uses: crowdin/github-action@v3
+      with:
+        project_id: ${{ secrets.CROWDIN_PROJECT_ID }}
+        token: ${{ secrets.CROWDIN_PERSONAL_TOKEN }}
+        config: 'crowdin.yml'
+        crowdin_branch_name: master
+        upload_sources: false
+        upload_translations: false
+        download_translations: true
+        download_translations_args: '-l ach'
+        push_translations: false
+        create_pull_request: false
+
+    - name: Amend and push language
+      run: |
+        git add locales/ach/messages.json
+        git commit --amend --no-edit
+        git push --force-with-lease
