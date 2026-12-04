@@ -122,7 +122,7 @@
                 <!-- Each save write encodes the live store when it is sent, so an edit made while
                      the writes are in flight (e.g. a filter slider switched ON) would partly reach
                      the FC. Lock the sub-tabs until the save is done. -->
-                <form name="pid-tuning" id="pid-tuning" :inert="isSaving">
+                <form name="pid-tuning" id="pid-tuning" :inert="isSaving || isLoading">
                     <PidSubTab
                         ref="pidSubTab"
                         v-if="activeSubtab === 'pid'"
@@ -568,6 +568,7 @@ async function resetPsasProfile() {
     if (pidTuningStore.hasEdits) {
         return;
     }
+    isLoading.value = true;
     try {
         await sendResetPsasProfile();
         // The reset rewrote the profile in RAM only, and the reload below adopts those defaults as
@@ -578,6 +579,8 @@ async function resetPsasProfile() {
         gui_log(t("pidTuningPsasProfileReset"));
     } catch (error) {
         console.error("[PsasTuningTab] Failed to reset profile:", error);
+    } finally {
+        isLoading.value = false;
     }
 }
 
