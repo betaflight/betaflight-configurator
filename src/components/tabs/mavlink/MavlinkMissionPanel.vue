@@ -141,7 +141,6 @@ const LABELS: Record<number, string> = {
     [MAV_CMD.NAV_TAKEOFF]: "flightPlanTypeTakeoff",
     [MAV_CMD.NAV_CONTINUE_AND_CHANGE_ALT]: "flightPlanTypeAltChange",
     [MAV_CMD.NAV_DELAY]: "flightPlanTypeDelay",
-    [MAV_CMD.NAV_SET_YAW_SPEED]: "flightPlanTypeYawRate",
     [MAV_CMD.DO_CHANGE_SPEED]: "mavlinkMissionSpeed",
 };
 
@@ -159,12 +158,12 @@ function itemLabel(item: MissionItem): string {
 
 function itemValue(item: MissionItem): string {
     switch (item.command) {
+        // NAV_SET_YAW_SPEED's param2 is a vehicle speed too.
         case MAV_CMD.DO_CHANGE_SPEED:
+        case MAV_CMD.NAV_SET_YAW_SPEED:
             return t("mavlinkMissionSpeedValue", { speed: item.param2.toFixed(1) });
         case MAV_CMD.NAV_DELAY:
             return t("mavlinkMissionSeconds", { seconds: item.param1.toFixed(0) });
-        case MAV_CMD.NAV_SET_YAW_SPEED:
-            return t("mavlinkMissionYawRate", { rate: item.param2.toFixed(0) });
         default:
             return t("mavlinkMissionAltitude", { altitude: item.z.toFixed(1) });
     }
@@ -188,12 +187,12 @@ function resultText(result: number | null): string {
 const NOTE_KEYS: Record<string, string> = {
     figure8: "mavlinkMissionLossFigure8",
     flyover: "mavlinkMissionLossFlyover",
+    yaw_rate: "mavlinkMissionLossYawRate",
     speed: "mavlinkMissionDiffSpeed",
     duration: "mavlinkMissionDiffDuration",
     missing: "mavlinkMissionDiffMissing",
     position: "mavlinkMissionDiffPosition",
     altitude: "mavlinkMissionDiffAltitude",
-    value: "mavlinkMissionDiffValue",
     extra: "mavlinkMissionDiffExtra",
 };
 

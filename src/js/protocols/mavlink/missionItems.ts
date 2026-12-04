@@ -61,7 +61,7 @@ export const DEFAULT_ORBIT_SETTINGS: OrbitSettings = { holdRadiusCm: 200, maxVel
 /** Something the conversion could not carry, by the plan's waypoint position (0-based). */
 export interface MissionLoss {
     waypoint: number;
-    kind: "figure8" | "flyover";
+    kind: "figure8" | "flyover" | "yaw_rate";
 }
 
 // The firmware's units: the Flight Plan tab rounds to these when it writes the CLI.
@@ -73,7 +73,7 @@ const MINUTES_TO_DECISECONDS = 600;
 const FP_MIN_CRUISE_MPS = 1;
 const FP_PATTERN_MAX_RATE_RADS = 0.25;
 
-const MODIFIERS = new Set(["alt_change", "delay", "yaw_rate"]);
+const MODIFIERS = new Set(["alt_change", "delay"]);
 
 /** The firmware's orbit period in deciseconds, which converts a hold's duration to turns and back. */
 export function orbitPeriodDs(speedCmS: number, settings: OrbitSettings): number {
@@ -102,18 +102,26 @@ function item(command: number, fields: Partial<MissionItem> = {}): MissionItem {
 /**
  * Converts the Flight Plan tab's waypoints to mission items as the firmware's mission protocol reads
  * them (telemetry/mavlink_mission.c). Altitudes stay AMSL. A positional waypoint whose speed differs
- * from the one before it is preceded by a DO_CHANGE_SPEED item when `speedItems` is set.
+ * from the one before it is preceded by a DO_CHANGE_SPEED item when `speedItems` is set. `waypoints`
+ * gives the plan position of each item that is not a speed item.
  */
 export function planToMissionItems(
     plan: readonly PlanWaypoint[],
     options: { speedItems: boolean; orbit?: OrbitSettings },
-): { items: MissionItem[]; losses: MissionLoss[] } {
+): { items: MissionItem[]; losses: MissionLoss[]; waypoints: number[] } {
     const orbit = options.orbit ?? DEFAULT_ORBIT_SETTINGS;
     const items: MissionItem[] = [];
     const losses: MissionLoss[] = [];
+    const waypoints: number[] = [];
     let speedInEffect = 0;
 
     plan.forEach((wp, index) => {
+        if (wp.type === "yaw_rate") {
+            // MAVLink has no yaw rate limit: NAV_SET_YAW_SPEED's param2 is a vehicle speed.
+            losses.push({ waypoint: index, kind: "yaw_rate" });
+            return;
+        }
+        waypoints.push(index);
         const durationDs = Math.round(wp.duration * MINUTES_TO_DECISECONDS);
         const speedCmS = Math.round(wp.speed * KNOTS_TO_CMS);
         const position = {
@@ -165,9 +173,6 @@ export function planToMissionItems(
                 // Hour, minute and second at -1: a delay in seconds, not a time of day.
                 items.push(item(MAV_CMD.NAV_DELAY, { param1: durationDs / 10, param2: -1, param3: -1, param4: -1 }));
                 break;
-            case "yaw_rate":
-                items.push(item(MAV_CMD.NAV_SET_YAW_SPEED, { param2: Math.round(wp.speed) }));
-                break;
             default:
                 // NAV_WAYPOINT param3 is the pass radius: 0 passes through (flyover), more passes by.
                 items.push(
@@ -179,7 +184,7 @@ export function planToMissionItems(
                 );
         }
     });
-    return { items, losses };
+    return { items, losses, waypoints };
 }
 
 /** Mission items that have a position on the map. */
@@ -197,7 +202,7 @@ export function isPositionalItem(command: number): boolean {
 /** What changed between the items sent and the items the vehicle kept, by the plan's waypoint position. */
 export interface MissionDifference {
     waypoint: number;
-    kind: "speed" | "flyover" | "duration" | "position" | "altitude" | "value" | "missing" | "extra";
+    kind: "speed" | "flyover" | "duration" | "position" | "altitude" | "missing" | "extra";
 }
 
 /** Metres: altitudes cross the wire as float32. */
@@ -210,12 +215,13 @@ const DURATION_TOLERANCE_DS = 1.5;
  * rounding the wire and the firmware's units allow. Speed items the vehicle dropped show as a speed
  * difference on the waypoints they applied to. Set `passRadiusKept` only for firmware that stores
  * NAV_WAYPOINT's pass radius: older Betaflight reads every waypoint back with a pass radius of 0 whatever
- * it stored, so the read-back says nothing about flyover or fly-by.
+ * it stored, so the read-back says nothing about flyover or fly-by. `waypoints` numbers the differences
+ * as in the plan (from planToMissionItems), since waypoints MAVLink can't carry are not sent.
  */
 export function compareMissions(
     sent: readonly MissionItem[],
     kept: readonly MissionItem[],
-    options: { passRadiusKept: boolean; orbit?: OrbitSettings },
+    options: { passRadiusKept: boolean; orbit?: OrbitSettings; waypoints?: readonly number[] },
 ): MissionDifference[] {
     const orbit = options.orbit ?? DEFAULT_ORBIT_SETTINGS;
     const differences: MissionDifference[] = [];
@@ -223,27 +229,28 @@ export function compareMissions(
     const keptWaypoints = withSpeeds(kept);
     sentWaypoints.forEach((wanted, index) => {
         const got = keptWaypoints[index];
+        const waypoint = options.waypoints?.[index] ?? index;
         if (got?.item.command !== wanted.item.command) {
-            differences.push({ waypoint: index, kind: "missing" });
+            differences.push({ waypoint, kind: "missing" });
             return;
         }
         const positional = isPositionalItem(wanted.item.command);
         if (positional && (got.item.x !== wanted.item.x || got.item.y !== wanted.item.y)) {
-            differences.push({ waypoint: index, kind: "position" });
+            differences.push({ waypoint, kind: "position" });
         }
         const hasAltitude = positional || wanted.item.command === MAV_CMD.NAV_CONTINUE_AND_CHANGE_ALT;
         if (hasAltitude && Math.abs(got.item.z - wanted.item.z) > ALTITUDE_TOLERANCE_M) {
-            differences.push({ waypoint: index, kind: "altitude" });
+            differences.push({ waypoint, kind: "altitude" });
         }
         if (positional && Math.abs(got.speed - wanted.speed) > 0.01) {
-            differences.push({ waypoint: index, kind: "speed" });
+            differences.push({ waypoint, kind: "speed" });
         }
         if (
             options.passRadiusKept &&
             wanted.item.command === MAV_CMD.NAV_WAYPOINT &&
             wanted.item.param3 > 0 !== got.item.param3 > 0
         ) {
-            differences.push({ waypoint: index, kind: "flyover" });
+            differences.push({ waypoint, kind: "flyover" });
         }
         const wantedDuration = durationDs(wanted, orbit);
         const keptDuration = durationDs(got, orbit);
@@ -252,10 +259,7 @@ export function compareMissions(
             keptDuration !== null &&
             Math.abs(keptDuration - wantedDuration) > DURATION_TOLERANCE_DS
         ) {
-            differences.push({ waypoint: index, kind: "duration" });
-        }
-        if (wanted.item.command === MAV_CMD.NAV_SET_YAW_SPEED && got.item.param2 !== wanted.item.param2) {
-            differences.push({ waypoint: index, kind: "value" });
+            differences.push({ waypoint, kind: "duration" });
         }
     });
     for (let index = sentWaypoints.length; index < keptWaypoints.length; index++) {

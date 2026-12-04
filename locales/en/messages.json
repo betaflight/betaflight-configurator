@@ -9942,9 +9942,6 @@
     "mavlinkMissionSeconds": {
         "message": "{{seconds}} s"
     },
-    "mavlinkMissionYawRate": {
-        "message": "{{rate}} °/s"
-    },
     "mavlinkMissionAltitude": {
         "message": "{{altitude}} m AMSL"
     },
@@ -9981,6 +9978,9 @@
     "mavlinkMissionLossFigure8": {
         "message": "Waypoint {{waypoint}}: MAVLink has no figure 8; it holds in place instead."
     },
+    "mavlinkMissionLossYawRate": {
+        "message": "Waypoint {{waypoint}}: MAVLink has no yaw rate limit, so it is not sent."
+    },
     "mavlinkMissionLossFlyover": {
         "message": "Waypoint {{waypoint}}: this firmware flies every waypoint as fly-by."
     },
@@ -9998,9 +9998,6 @@
     },
     "mavlinkMissionDiffAltitude": {
         "message": "Waypoint {{waypoint}}: its altitude was not kept."
-    },
-    "mavlinkMissionDiffValue": {
-        "message": "Waypoint {{waypoint}}: its yaw rate was not kept."
     },
     "mavlinkMissionDiffExtra": {
         "message": "Item {{waypoint}}: the flight controller has an item that wasn't sent."

@@ -149,8 +149,8 @@ describe("planToMissionItems", () => {
         expect(result.items[1]).toMatchObject({ command: MAV_CMD.NAV_LOITER_TIME, param1: 120 });
     });
 
-    it("converts the modifiers, which have no position", () => {
-        const { items } = planToMissionItems(
+    it("converts the modifiers, which have no position, and reports the yaw rate MAVLink can't carry", () => {
+        const { items, losses, waypoints } = planToMissionItems(
             [
                 wp({ type: "alt_change", altitude: 100 }),
                 wp({ type: "delay", duration: 0.25 }),
@@ -169,8 +169,10 @@ describe("planToMissionItems", () => {
                 x: 0,
                 z: 0,
             }),
-            expect.objectContaining({ command: MAV_CMD.NAV_SET_YAW_SPEED, param2: 45 }),
         ]);
+        // NAV_SET_YAW_SPEED's param2 is a vehicle speed, not a yaw rate: nothing is sent for it.
+        expect(losses).toEqual([{ waypoint: 2, kind: "yaw_rate" }]);
+        expect(waypoints).toEqual([0, 1]);
     });
 
     it("leaves a positional item's yaw to the vehicle (NaN), never north", () => {
@@ -242,14 +244,23 @@ describe("compareMissions", () => {
         });
     });
 
-    it("reports changed positions, altitudes and yaw rates, but not the wire's rounding", () => {
-        const plan = planToMissionItems([wp({}), wp({ type: "yaw_rate", speed: 30 })], { speedItems: false }).items;
+    it("reports changed positions and altitudes, but not the wire's rounding", () => {
+        const plan = planToMissionItems([wp({}), wp({ latitude: -33.86 })], { speedItems: false }).items;
         expect(compareMissions(plan, asWire(plan), { passRadiusKept: true })).toEqual([]);
-        const moved = plan.map((it, i) => (i === 0 ? { ...it, x: it.x + 10, z: it.z + 1 } : { ...it, param2: 20 }));
+        const moved = plan.map((it, i) => (i === 1 ? { ...it, x: it.x + 10, z: it.z + 1 } : it));
         expect(compareMissions(plan, moved, { passRadiusKept: true })).toEqual([
-            { waypoint: 0, kind: "position" },
-            { waypoint: 0, kind: "altitude" },
-            { waypoint: 1, kind: "value" },
+            { waypoint: 1, kind: "position" },
+            { waypoint: 1, kind: "altitude" },
+        ]);
+    });
+
+    it("numbers differences as in the plan when a yaw rate is left out", () => {
+        const sent = planToMissionItems([wp({ type: "yaw_rate", speed: 30 }), wp({}), wp({ latitude: -33.86 })], {
+            speedItems: false,
+        });
+        const moved = sent.items.map((it, i) => (i === 1 ? { ...it, x: it.x + 10 } : it));
+        expect(compareMissions(sent.items, moved, { passRadiusKept: true, waypoints: sent.waypoints })).toEqual([
+            { waypoint: 2, kind: "position" },
         ]);
     });
 
