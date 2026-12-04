@@ -1,6 +1,6 @@
 Format: http://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Betaflight App
-Source: https://github.com/betaflight/betaflight-configurator
+Source: https://github.com/betaflight/betaflight-app
 
 Files: *
 Copyright: Copyright 2018 The Betaflight open source project

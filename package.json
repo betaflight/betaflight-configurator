@@ -41,7 +41,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "github.com/betaflight/betaflight-configurator"
+    "url": "github.com/betaflight/betaflight-app"
   },
   "author": "The Betaflight open source project.",
   "license": "GPL-3.0",
