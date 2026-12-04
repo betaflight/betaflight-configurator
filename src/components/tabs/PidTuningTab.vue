@@ -365,6 +365,16 @@ async function loadData() {
                 // left alone: a switch made here is unsaved until it reaches EEPROM.
                 pidTuningStore.markEditsClean();
 
+                // The FC can change the active profile while loadData() is running (the status
+                // poller rewrites fcStore.config.psasProfile, but the watcher bails on isLoading).
+                // Re-sync the selectors afterwards so they match what the FC is actually running.
+                // Skip when the user has unsaved edits or a pending switch, so their choice wins.
+                if (!pidTuningStore.hasEdits && !syncingFromFc) {
+                    currentProfile.value = fcStore.config.profile;
+                    currentRateProfile.value = fcStore.config.rateProfile;
+                    currentPsasProfile.value = fcStore.config.psasProfile;
+                }
+
                 return true;
             },
             (e) => {
