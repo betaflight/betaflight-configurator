@@ -13,25 +13,30 @@
 
 Betaflight App is a crossplatform configuration and management application for the Betaflight flight control system.
 
-The Betaflight App is a Progressive Web Application (PWA). The most recent release of the Betaflight App is available at [app.betaflight.com](https://app.betaflight.com)
-
-NOTE: If you are considering testing the latest unstable release then it is at [master.app.betaflight.com](https://master.app.betaflight.com)
-
 Various types of aircraft are supported by the tool and by Betaflight, e.g. quadcopters, hexacopters, octocopters and fixed-wing aircraft.
-
-## Historical Releases
-
-These are still available under different operating systems and allows you to configure the Betaflight software running on any supported Betaflight target. [Downloads are available in Releases.](https://github.com/betaflight/betaflight-app/releases)
 
 ## Installation
 
+### PWA application
+
+The Betaflight App is a Progressive Web Application (PWA) that can be used in a browser without installation. After opening it, you can optionally install it using your browser's install option, if available.
+
+The most recent release of the Betaflight App is always available at [app.betaflight.com](https://app.betaflight.com)
+
+#### Unstable Testing Versions
+
+The latest PWA master snapshot of the App is available at [master.app.betaflight.com](https://master.app.betaflight.com/)
+
+**Be aware that this version is intended for testing / feedback only, and may be buggy or broken, and can cause flight controller settings to be corrupted. Caution is advised when using this version.**
+
 ### Standalone
 
-We provide a standalone program for Windows, Linux, Mac and Android.
+In general, we recommend the PWA version, but we also provide a standalone version for Windows, Linux, Mac and Android. It is useful if you:
+- You can't access to an online environment to install the PWA App
+- Need hardware access not available to the PWA on your browser or operating system, such as on Android.
+- Are looking for an older or historical version
 
 Download the installer from [Releases.](https://github.com/betaflight/betaflight-app/releases)
-
-### Notes
 
 #### Windows users
 
@@ -43,9 +48,9 @@ Changes to the security model used in the latest versions of MacOS X 10.14 (Moja
 
 #### Linux users
 
-First step is to download the installer and keep it in your working directory, which can be done with the following command:
+First step is to download the installer and keep it in your working directory, which can be done with the following command (change accordingly to the version you want):
 ```
-wget https://github.com/betaflight/betaflight-app/releases/download/10.10.0/betaflight-configurator_10.10.0_amd64.deb
+wget https://github.com/betaflight/betaflight-app/releases/download/2026.12.1/betaflight-2026.12.1-amd64.deb
 ```
 
 In most Linux distributions your user won't have access to serial interfaces by default. To add this access right type the following command in a terminal, log out your user and log in again:
@@ -66,37 +71,10 @@ The `libatomic` library must also be installed before installing Betaflight App.
 sudo apt install libatomic1
 ```
 
-On Ubuntu 23.10 please follow these alternative steps for installation:
-
+On Debian or Ubuntu, install the downloaded package and its dependencies with:
 ```
-sudo echo "deb http://archive.ubuntu.com/ubuntu/ lunar universe" > /etc/apt/sources.list.d/lunar-repos-old.list
-sudo apt update
-sudo dpkg -i betaflight-configurator_10.10.0_amd64.deb
-sudo apt-get -f install
+sudo apt install ./betaflight-2026.12.1-amd64.deb
 ```
-
-On Ubuntu 24.10 and above, please follow these steps, as some deprecated modules are no longer available through apt on this distro:
-```
-sudo apt update
-wget http://archive.ubuntu.com/ubuntu/pool/universe/g/gconf/libgconf-2-4_3.2.6-4ubuntu1_amd64.deb
-wget http://archive.ubuntu.com/ubuntu/pool/universe/g/gconf/gconf2-common_3.2.6-4ubuntu1_all.deb
-sudo dpkg -i gconf2-common_3.2.6-4ubuntu1_all.deb
-sudo dpkg -i libgconf-2-4_3.2.6-4ubuntu1_amd64.deb
-sudo dpkg -i betaflight-configurator_10.10.0_amd64.deb
-sudo apt-get -f install
-```
-
-#### Graphics Issues
-
-If you experience graphics display problems or smudged/dithered fonts display issues in Betaflight App, try invoking the `betaflight-configurator` executable file with the `--disable-gpu` command line switch. This will switch off hardware graphics acceleration. Likewise, setting your graphics card antialiasing option to OFF (e.g. FXAA parameter on NVidia graphics cards) might be a remedy as well.
-
-### Unstable Testing Versions
-
-The future of the Betaflight App is moving to a PWA (Progressive Web Application). In this way it will be easier to maintain specially to support different devices like phones, tablets. etc. Is a work in progress but you can have access to the latest snapshot in PWA way without installing anything (take into account that some things don't work and are in development).
-
-- Latest PWA master snapshot of the App: [https://master.app.betaflight.com/](https://master.app.betaflight.com/)
-
-**Be aware that this version is intended for testing / feedback only, and may be buggy or broken, and can cause flight controller settings to be corrupted. Caution is advised when using this version.**
 
 ## Languages
 
@@ -110,7 +88,7 @@ If you prefer to have the application in English or any other language, you can 
 
 ### Technical details
 
-The next versions of the App will be a modern tool that based on PWA (Progressive Web Application) and uses principally Node, npm, Vite, Vue and TypeScript for development and building. For Android we use Capacitor as wrapper over the PWA. To build and develop over it, follow the instructions below.
+The App is a modern tool based on a PWA (Progressive Web Application) and uses primarily Node, npm, Vite, Vue and TypeScript for development and building. For Android we use Capacitor as a wrapper around the PWA. To build and develop it, follow the instructions below.
 
 ### Prepare your environment
 
@@ -145,6 +123,32 @@ The no-matches message appears only after mode data has loaded successfully.
 Alternatively you can run `npm run review` to build and preview in one step.
 
 The web app should behave directly as in production, available at http://localhost:8080.
+
+### Desktop standalone version
+
+The Windows, macOS and Linux versions use Tauri. Build on the operating system you want to target.
+
+#### Prerequisites
+
+Install [Rust with rustup](https://rustup.rs/) and the platform dependencies described in the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). The Rust toolchain is pinned in `src-tauri/rust-toolchain.toml`.
+
+On Debian or Ubuntu, install the additional Linux dependencies used by this project:
+
+```
+sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libsoup-3.0-dev librsvg2-dev libssl-dev libudev-dev rpm
+```
+
+#### Run development version
+
+1. Change to the project folder and run `npm install`.
+2. Run `npm run tauri:dev`.
+
+#### Build standalone packages
+
+1. Change to the project folder and run `npm install`.
+2. Run `npm run tauri:build`.
+
+The generated packages are in `src-tauri/target/release/bundle/`: NSIS for Windows, DMG for macOS, and DEB, RPM and AppImage for Linux. Local macOS builds are unsigned unless signing credentials are configured.
 
 ### Android version
 
