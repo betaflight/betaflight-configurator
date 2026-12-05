@@ -4334,10 +4334,10 @@
         "message": "STATUT"
     },
     "ledStripProfileRaceCmsWarning": {
-        "message": "Pour la couleur Course via CMS/CLI et le mode auto VTX (BLACK), ne programmez pas de LED — laissez le profil vide."
+        "message": "Pour la couleur Course via CMS/CLI et le mode auto VTX (BLACK), ne programmez pas de LED - laissez le profil vide."
     },
     "ledStripProfileBeaconCmsWarning": {
-        "message": "Pour la couleur Balise via CMS/CLI, ne programmez pas de LED — laissez le profil vide."
+        "message": "Pour la couleur Balise via CMS/CLI, ne programmez pas de LED - laissez le profil vide."
     },
     "ledStripProfileName": {
         "message": "Nom du profil LED"

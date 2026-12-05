@@ -228,11 +228,6 @@ export function useLedStrip() {
             for (let i = 0; i < fcStore.ledStripProfileCount; i++) {
                 await mspHelper.sendLedStripProfileName(i, fcStore.ledStripProfileNames[i] ?? "");
             }
-            await mspHelper.sendLedStripConfig(fcStore.ledStripProfile ?? LED_PROFILE_STATUS);
-            if (fcStore.ledStripAdvanced !== false) {
-                await mspHelper.sendLedStripColors();
-                await mspHelper.sendLedStripModeColors();
-            }
         } else {
             await mspHelper.sendLedStripConfig();
             if (fcStore.ledStripAdvanced !== false) {

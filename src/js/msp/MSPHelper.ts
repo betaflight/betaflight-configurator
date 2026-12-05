@@ -708,7 +708,8 @@ class MspHelper {
             .push8(profile.blinkPattern)
             .push16(profile.blinkFlashMs)
             .push16(profile.blinkGapMs)
-            .push16(profile.blinkPauseMs);
+            .push16(profile.blinkPauseMs)
+            .push8(fcStore.ledStripProfile ?? 2);
         await MSP.promise(MSPCodes.MSP2_SET_LED_STRIP_PROFILE_CONFIG, buffer);
     }
 

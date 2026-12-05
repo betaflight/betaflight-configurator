@@ -10,23 +10,37 @@
             </UiBox>
 
             <UiBox v-if="multiProfileSupported" class="mb-3">
-                <SettingRow :label="$t('ledStripProfileTitle')" :help="$t('ledStripProfileTip')">
-                    <USelect
-                        size="xs"
-                        class="min-w-40"
-                        :items="profileSelectItems"
-                        :disabled="dirty"
-                        v-model="editProfileIndex"
-                    />
-                </SettingRow>
-                <SettingRow :label="$t('ledStripProfileName')" :help="$t('ledStripProfileNameHelp')">
-                    <UInput size="xs" class="max-w-40" maxlength="8" v-model="editProfileName" />
-                </SettingRow>
-                <SettingRow :label="$t('ledStripActiveProfileTitle')" :help="$t('ledStripActiveProfileTip')">
-                    <USelect size="xs" class="min-w-40" :items="profileSelectItems" :disabled="dirty" v-model="activeFlightProfile" />
-                </SettingRow>
-                <p v-if="editProfileIndex === 0" class="text-sm mt-2" v-html="$t('ledStripProfileRaceCmsWarning')"></p>
-                <p v-else-if="editProfileIndex === 1" class="text-sm mt-2" v-html="$t('ledStripProfileBeaconCmsWarning')"></p>
+                <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+                    <SettingRow :label="$t('ledStripProfileTitle')" :help="$t('ledStripProfileTip')">
+                        <USelect
+                            size="xs"
+                            class="min-w-20"
+                            :items="profileSelectItems"
+                            :disabled="dirty"
+                            v-model="editProfileIndex"
+                        />
+                    </SettingRow>
+                    <SettingRow :label="$t('ledStripProfileName')" :help="$t('ledStripProfileNameHelp')">
+                        <UInput size="xs" class="w-28" maxlength="8" v-model="editProfileName" />
+                    </SettingRow>
+                    <SettingRow :label="$t('ledStripActiveProfileTitle')" :help="$t('ledStripActiveProfileTip')">
+                        <USelect
+                            size="xs"
+                            class="min-w-20"
+                            :items="profileSelectItems"
+                            :disabled="dirty"
+                            v-model="activeFlightProfile"
+                        />
+                    </SettingRow>
+                </div>
+                <div
+                    v-if="editProfileCmsWarningKey"
+                    class="flex items-center gap-2 text-xs px-2 py-1.5 rounded bg-[var(--warning-500)]/15 text-[var(--warning-700)] w-full"
+                    role="alert"
+                >
+                    <UIcon name="i-lucide-alert-triangle" class="size-4 shrink-0" />
+                    <span>{{ $t(editProfileCmsWarningKey) }}</span>
+                </div>
             </UiBox>
 
             <!-- LED Grid Container -->
@@ -391,7 +405,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, onBeforeUnmount } from "vue";
+import { ref, reactive, computed, watch, onBeforeUnmount, nextTick } from "vue";
 import BaseTab from "./BaseTab.vue";
 import WikiButton from "../elements/WikiButton.vue";
 import LedGrid from "./led_strip/LedGrid.vue";
@@ -598,8 +612,18 @@ const editProfileIndex = computed({
         loadConfigValues();
         initializeGrid();
         selectedIndices.value = new Set();
-        takeSnapshot();
+        markClean();
     },
+});
+
+const editProfileCmsWarningKey = computed(() => {
+    if (editProfileIndex.value === LED_PROFILE_RACE) {
+        return "ledStripProfileRaceCmsWarning";
+    }
+    if (editProfileIndex.value === LED_PROFILE_BEACON) {
+        return "ledStripProfileBeaconCmsWarning";
+    }
+    return null;
 });
 
 const editProfileName = computed({
@@ -710,8 +734,10 @@ const onTabMounted = async () => {
             await loadData();
             initializeGrid();
             loadConfigValues();
-            markClean();
+            auxChannelValue.value = String(getModeColor(7, 0));
             dataLoaded.value = true;
+            await nextTick();
+            markClean();
         },
         (error) => {
             loadFailed.value = true;
@@ -823,6 +849,7 @@ function handleSelectionComplete() {
                 }
             }
         });
+        buildLedStripFromGrid(gridLeds);
     }
 
     // Update UI state from last selected LED
@@ -858,9 +885,6 @@ function handleSelectionComplete() {
 
     // Update color sliders
     updateColorSliders(led.colorIndex);
-
-    // Update LED strip
-    buildLedStripFromGrid(gridLeds);
 }
 
 // Clear functions
@@ -1301,6 +1325,9 @@ function removeOverlayFromSelected(overlay: string) {
 
 // Watch aux channel
 watch(auxChannelValue, (newVal) => {
+    if (!dataLoaded.value) {
+        return;
+    }
     setModeColor(7, 0, Number.parseInt(newVal, 10));
 });
 </script>
