@@ -26,6 +26,7 @@ import { getConnectionState } from "./connection_state";
 import defaultDfu, { UsbDfuProtocol } from "./protocols/usbdfu";
 import CapacitorDfuTransport from "./protocols/CapacitorDfuTransport";
 import TauriDfuTransport from "./protocols/TauriDfuTransport";
+import { isFlightControllerUsbDevice } from "./protocols/devices";
 import { isExpertModeEnabled } from "./utils/isExpertModeEnabled";
 import { reactive } from "vue";
 import {
@@ -91,11 +92,26 @@ function deviceTypeForPath(path: string): DeviceType {
     return "serial";
 }
 
-// Names of the USB-serial bridges and MCUs a flight controller usually enumerates as.
+// Names a flight controller shows up under where the port carries no USB ids to check, such as
+// a Bluetooth module, which has its own name.
 const DEVICE_FILTER = ["AT32", "CP210", "SPR", "STM"];
 
+// Transports mark a port without USB ids differently: undefined (Tauri), "unknown" (Bluetooth)
+// or 0 (TCP, WebSocket, Capacitor BLE).
+function hasUsbIds(device: PortDevice): boolean {
+    return typeof device.vendorId === "number" && device.vendorId !== 0;
+}
+
+/** Whether a port is recognisably a flight controller: by its USB ids, or by name where it has none. */
+function isRecognisedDevice(device: PortDevice): boolean {
+    if (hasUsbIds(device)) {
+        return isFlightControllerUsbDevice(device.vendorId, device.productId);
+    }
+    return DEVICE_FILTER.some((filter) => device.displayName.includes(filter));
+}
+
 function firstRecognisedPath(ports: PortDevice[]): string | undefined {
-    return ports.find((device) => DEVICE_FILTER.some((filter) => device.displayName.includes(filter)))?.path;
+    return ports.find(isRecognisedDevice)?.path;
 }
 
 // The serial facade and the DFU protocol announce devices as CustomEvents carrying the device.
