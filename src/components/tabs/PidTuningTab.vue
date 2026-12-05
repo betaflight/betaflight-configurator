@@ -370,9 +370,51 @@ async function loadData() {
                 // Re-sync the selectors afterwards so they match what the FC is actually running.
                 // Skip when the user has unsaved edits or a pending switch, so their choice wins.
                 if (!pidTuningStore.hasEdits && !syncingFromFc) {
-                    currentProfile.value = fcStore.config.profile;
-                    currentRateProfile.value = fcStore.config.rateProfile;
-                    currentPsasProfile.value = fcStore.config.psasProfile;
+                    const fcProfile = fcStore.config.profile;
+                    const fcRateProfile = fcStore.config.rateProfile;
+                    const fcPsasProfile = fcStore.config.psasProfile;
+
+                    const profileChanged =
+                        fcProfile !== currentProfile.value ||
+                        fcRateProfile !== currentRateProfile.value ||
+                        fcPsasProfile !== currentPsasProfile.value;
+
+                    if (profileChanged) {
+                        // The settings we just loaded belong to the profile that was active at the
+                        // start of loadData(). If the FC switched profiles mid-load, those settings
+                        // are stale — reload so the form and the selector show the same profile.
+                        currentProfile.value = fcProfile;
+                        currentRateProfile.value = fcRateProfile;
+                        currentPsasProfile.value = fcPsasProfile;
+                        pidTuningStore.setDisplayedProfiles({
+                            profile: fcProfile,
+                            rateProfile: fcRateProfile,
+                            psasProfile: fcPsasProfile,
+                        });
+
+                        // Re-read all tuning data for the now-active profiles. This is the same
+                        // sequence used on a normal load and keeps selector and form values aligned.
+                        await loadPidTuningData();
+
+                        // Re-init names for the active profiles.
+                        if (semver.gte(fcStore.config.apiVersion, API_VERSION_1_45)) {
+                            pidProfileName.value = fcStore.config.pidProfileNames?.[fcStore.config.profile] || "";
+                            rateProfileName.value = fcStore.config.rateProfileNames?.[fcStore.config.rateProfile] || "";
+                        }
+                        if (hasPSAS()) {
+                            psasProfileName.value = fcStore.config.psasProfileNames?.[fcStore.config.psasProfile] || "";
+                        }
+
+                        // Re-baseline against the freshly loaded values.
+                        await validateTuningSliders();
+                        if (pidSubTab.value?.forceUpdateSliders) {
+                            pidSubTab.value.forceUpdateSliders();
+                        }
+                        if (filterSubTab.value?.forceUpdateSliders) {
+                            filterSubTab.value.forceUpdateSliders();
+                        }
+                        pidTuningStore.markEditsClean();
+                    }
                 }
 
                 return true;
