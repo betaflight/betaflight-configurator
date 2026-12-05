@@ -385,10 +385,26 @@ describe("DeviceHandler.selectActivePort — recognising a flight controller", (
     });
 
     it("still recognises a port by name where it carries no USB ids", () => {
-        // The Android app names a port by its USB product string.
-        DeviceHandler.currentSerialPorts = [{ path: "capacitor-1", displayName: "Betaflight STM32 Virtual ComPort" }];
+        // A Bluetooth module has its own name and no USB ids.
+        DeviceHandler.currentSerialPorts = [
+            { path: "bluetooth_1", displayName: "SPRacing BLE", vendorId: "unknown", productId: "1" },
+        ];
 
-        expect(DeviceHandler.selectActivePort()).toBe("capacitor-1");
+        expect(DeviceHandler.selectActivePort()).toBe("bluetooth_1");
+    });
+
+    it("does not recognise a port by name when its USB ids are not a flight controller's", () => {
+        // Android names a port by its USB product string, which may contain a filter name.
+        DeviceHandler.currentSerialPorts = [
+            {
+                path: "capacitor-1027:24577:1",
+                displayName: "Betaflight STM32 UART",
+                vendorId: 0x0403,
+                productId: 0x6001,
+            },
+        ];
+
+        expect(DeviceHandler.selectActivePort()).toBeUndefined();
     });
 });
 

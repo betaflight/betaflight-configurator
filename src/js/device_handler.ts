@@ -92,16 +92,22 @@ function deviceTypeForPath(path: string): DeviceType {
     return "serial";
 }
 
-// Names a flight controller shows up under where the port carries no USB ids to check: the
-// Android app names a port by its USB product string, and a Bluetooth module has its own name.
+// Names a flight controller shows up under where the port carries no USB ids to check, such as
+// a Bluetooth module, which has its own name.
 const DEVICE_FILTER = ["AT32", "CP210", "SPR", "STM"];
 
-/** Whether a port is recognisably a flight controller, by its USB ids or else by its name. */
+// Transports mark a port without USB ids differently: undefined (Tauri), "unknown" (Bluetooth)
+// or 0 (TCP, WebSocket, Capacitor BLE).
+function hasUsbIds(device: PortDevice): boolean {
+    return typeof device.vendorId === "number" && device.vendorId !== 0;
+}
+
+/** Whether a port is recognisably a flight controller: by its USB ids, or by name where it has none. */
 function isRecognisedDevice(device: PortDevice): boolean {
-    return (
-        isFlightControllerUsbDevice(device.vendorId, device.productId) ||
-        DEVICE_FILTER.some((filter) => device.displayName.includes(filter))
-    );
+    if (hasUsbIds(device)) {
+        return isFlightControllerUsbDevice(device.vendorId, device.productId);
+    }
+    return DEVICE_FILTER.some((filter) => device.displayName.includes(filter));
 }
 
 function firstRecognisedPath(ports: PortDevice[]): string | undefined {
