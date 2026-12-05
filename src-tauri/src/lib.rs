@@ -24,13 +24,15 @@ fn remove_wbem_from_path() {
     };
     let wbem_dir = std::path::PathBuf::from(windows_dir)
         .join("System32")
-        .join("Wbem");
+        .join("Wbem")
+        .to_string_lossy()
+        .replace('/', "\\");
     let filtered = std::env::split_paths(&path)
         .filter(|entry| {
+            let entry = entry.to_string_lossy().replace('/', "\\");
             !entry
-                .to_string_lossy()
-                .trim_end_matches(['\\', '/'])
-                .eq_ignore_ascii_case(&wbem_dir.to_string_lossy())
+                .trim_end_matches('\\')
+                .eq_ignore_ascii_case(wbem_dir.trim_end_matches('\\'))
         })
         .collect::<Vec<_>>();
     let Ok(filtered_path) = std::env::join_paths(filtered) else {
