@@ -44,7 +44,7 @@ import { showErrorDialog } from "../utils/showErrorDialog";
 import { OSD } from "../../components/tabs/osd/osd";
 import { reinitializeConnection } from "../serial_backend";
 import type { MspCallback, MspFrame, MspResponse } from "../msp";
-import type { CurrentMeterConfig, LedStripEntry } from "../../stores/fc.types";
+import type { CurrentMeterConfig, LedColor, LedModeColor, LedStripEntry, LedStripProfile } from "../../stores/fc.types";
 import type Features from "../Features";
 import type Beepers from "../Beepers";
 import { TABS, tabSwitchCleanup } from "../tab_adapters";
@@ -154,6 +154,13 @@ interface LedMaskLayout {
     directionShift: number;
     hasParameters: boolean;
 }
+
+const LED_CONFIGURABLE_COLOR_COUNT = 16;
+const LED_MODE_COUNT = 6;
+const LED_DIRECTION_COUNT = 6;
+const LED_SPECIAL_COLOR_COUNT = 11;
+const LED_MODE_COLOR_ENTRY_COUNT = LED_MODE_COUNT * LED_DIRECTION_COUNT + LED_SPECIAL_COLOR_COUNT + 1;
+const EMPTY_LED_STRIP_LED: LedStripEntry = { x: 0, y: 0, functions: ["c"], color: 0, directions: [] };
 
 const LED_MASK_LAYOUT: LedMaskLayout = { overlayMask: 0x3ff, colorShift: 22, directionShift: 26, hasParameters: false };
 const LED_MASK_LAYOUT_PRE_1_46: LedMaskLayout = {
@@ -648,21 +655,72 @@ class MspHelper {
         }
     }
 
-    async sendLedStripConfig() {
+    private ledStripMaskOffsets() {
         const fcStore = useFlightControllerStore();
-        // API 1.46 shifted the colour (18 -> 22) and direction (22 -> 26) fields up in the mask.
         const isNewLayout = semver.gte(fcStore.config.apiVersion, API_VERSION_1_46);
-        const colorOffset = isNewLayout ? 22 : 18;
-        const directionOffset = isNewLayout ? 26 : 22;
+        return {
+            colorOffset: isNewLayout ? 22 : 18,
+            directionOffset: isNewLayout ? 26 : 22,
+        };
+    }
+
+    async sendLedStripConfig(activeProfileIndex?: number) {
+        const fcStore = useFlightControllerStore();
+        const { colorOffset, directionOffset } = this.ledStripMaskOffsets();
 
         for (let ledIndex = 0; ledIndex < fcStore.ledStrip.length; ledIndex++) {
             const buffer = new MspBuffer();
 
             buffer.push(ledIndex);
             buffer.push32(buildLedStripMask(fcStore.ledStrip[ledIndex], colorOffset, directionOffset));
+            if (ledIndex === fcStore.ledStrip.length - 1 && activeProfileIndex != null) {
+                buffer.push8(activeProfileIndex);
+            }
 
             await MSP.promise(MSPCodes.MSP_SET_LED_STRIP_CONFIG, buffer);
         }
+    }
+
+    async sendLedStripProfileConfig(profileIndex: number, profile: LedStripProfile) {
+        const fcStore = useFlightControllerStore();
+        const { colorOffset, directionOffset } = this.ledStripMaskOffsets();
+        const buffer = new MspBuffer();
+        buffer.push8(profileIndex);
+        const ledCount = fcStore.ledStrip.length;
+        for (let i = 0; i < ledCount; i++) {
+            buffer.push32(buildLedStripMask(profile.strip[i] ?? EMPTY_LED_STRIP_LED, colorOffset, directionOffset));
+        }
+        for (let i = 0; i < LED_CONFIGURABLE_COLOR_COUNT; i++) {
+            const color = profile.colors[i] ?? { h: 0, s: 0, v: 0 };
+            buffer.push16(color.h).push8(color.s).push8(color.v);
+        }
+        for (let i = 0; i < LED_MODE_COLOR_ENTRY_COUNT; i++) {
+            const modeColor = profile.modeColors[i] ?? { mode: 0, direction: 0, color: 0 };
+            buffer.push8(modeColor.mode).push8(modeColor.direction).push8(modeColor.color);
+        }
+        buffer
+            .push8(profile.brightness)
+            .push16(profile.larsonFreq)
+            .push16(profile.rainbowDelta)
+            .push16(profile.rainbowFreq)
+            .push16(profile.blinkPeriod)
+            .push16(profile.blinkOnMs)
+            .push8(profile.blinkPattern)
+            .push16(profile.blinkFlashMs)
+            .push16(profile.blinkGapMs)
+            .push16(profile.blinkPauseMs)
+            .push8(fcStore.ledStripProfile ?? 2);
+        await MSP.promise(MSPCodes.MSP2_SET_LED_STRIP_PROFILE_CONFIG, buffer);
+    }
+
+    async sendLedStripProfileName(profileIndex: number, name: string) {
+        const buffer = new MspBuffer();
+        const trimmed = (name ?? "").slice(0, 8);
+        buffer.push8(MSP2TextType.LED_STRIP_PROFILE_NAME).push8(profileIndex).push8(trimmed.length);
+        for (let i = 0; i < trimmed.length; i++) {
+            buffer.push8(trimmed.codePointAt(i)!);
+        }
+        await MSP.promise(MSPCodes.MSP2_SET_TEXT, buffer);
     }
 
     async sendLedStripColors() {
@@ -716,6 +774,27 @@ class MspHelper {
             return null;
         const buffer = new MspBuffer();
         buffer.push8(brightness).push16(rainbow_delta).push16(rainbow_freq);
+        if (ledConfigValues.larson_freq !== undefined) {
+            buffer.push16(ledConfigValues.larson_freq);
+        }
+        if (ledConfigValues.blink_period_ms !== undefined) {
+            buffer.push16(ledConfigValues.blink_period_ms);
+        }
+        if (ledConfigValues.blink_on_ms !== undefined) {
+            buffer.push16(ledConfigValues.blink_on_ms);
+        }
+        if (ledConfigValues.blink_pattern !== undefined) {
+            buffer.push8(ledConfigValues.blink_pattern);
+        }
+        if (ledConfigValues.blink_flash_ms !== undefined) {
+            buffer.push16(ledConfigValues.blink_flash_ms);
+        }
+        if (ledConfigValues.blink_gap_ms !== undefined) {
+            buffer.push16(ledConfigValues.blink_gap_ms);
+        }
+        if (ledConfigValues.blink_pause_ms !== undefined) {
+            buffer.push16(ledConfigValues.blink_pause_ms);
+        }
         return buffer;
     }
 
@@ -1717,6 +1796,9 @@ const DECODERS: Partial<Record<number, Decoder>> = {
             case MSP2TextType.BATTERY_PROFILE_NAME:
                 fcStore.config.batteryProfileNames[fcStore.config.batteryProfile] = this.getText(data);
                 break;
+            case MSP2TextType.LED_STRIP_PROFILE_NAME:
+                fcStore.ledStripProfileNames[fcStore.ledStripProfileNameRequest] = this.getText(data);
+                break;
             default:
                 console.log("Unsupport text type");
                 break;
@@ -1732,7 +1814,91 @@ const DECODERS: Partial<Record<number, Decoder>> = {
             rainbow_delta: data.readU16(),
             rainbow_freq: data.readU16(),
         };
+        if (data.remaining() >= 2) {
+            fcStore.ledConfigValues.larson_freq = data.readU16();
+        }
+        if (data.remaining() >= 2) {
+            fcStore.ledConfigValues.blink_period_ms = data.readU16();
+        }
+        if (data.remaining() >= 2) {
+            fcStore.ledConfigValues.blink_on_ms = data.readU16();
+        } else if (data.remaining() >= 1) {
+            const percent = data.readU8();
+            const period = fcStore.ledConfigValues.blink_period_ms ?? 500;
+            fcStore.ledConfigValues.blink_on_ms = Math.round((percent * period) / 100);
+        }
+        if (data.remaining() >= 1) {
+            fcStore.ledConfigValues.blink_pattern = data.readU8();
+        }
+        if (data.remaining() >= 2) {
+            fcStore.ledConfigValues.blink_flash_ms = data.readU16();
+        }
+        if (data.remaining() >= 2) {
+            fcStore.ledConfigValues.blink_gap_ms = data.readU16();
+        }
+        if (data.remaining() >= 2) {
+            fcStore.ledConfigValues.blink_pause_ms = data.readU16();
+        }
         fcStore.ledConfigValuesLoaded = true;
+    },
+
+    [MSPCodes.MSP2_GET_LED_STRIP_PROFILE_COUNT](data) {
+        const fcStore = useFlightControllerStore();
+        fcStore.ledStripProfileCount = data.readU8();
+        fcStore.ledStripMultiProfileSupported = fcStore.ledStripProfileCount >= 3;
+    },
+
+    [MSPCodes.MSP2_GET_LED_STRIP_PROFILE_CONFIG](data) {
+        const fcStore = useFlightControllerStore();
+        const profileIndex = data.readU8();
+        const layout = semver.gte(fcStore.config.apiVersion, API_VERSION_1_46)
+            ? LED_MASK_LAYOUT
+            : LED_MASK_LAYOUT_PRE_1_46;
+        const strip: LedStripEntry[] = [];
+        const ledCount = fcStore.ledStrip.length;
+        for (let i = 0; i < ledCount; i++) {
+            strip.push(decodeLedMask(data.readU32(), layout));
+        }
+        const colors: LedColor[] = [];
+        for (let i = 0; i < LED_CONFIGURABLE_COLOR_COUNT; i++) {
+            colors.push({ h: data.readU16(), s: data.readU8(), v: data.readU8() });
+        }
+        const modeColors: LedModeColor[] = [];
+        for (let i = 0; i < LED_MODE_COLOR_ENTRY_COUNT; i++) {
+            modeColors.push({ mode: data.readU8(), direction: data.readU8(), color: data.readU8() });
+        }
+        const brightness = data.remaining() >= 1 ? data.readU8() : 0;
+        const larsonFreq = data.remaining() >= 2 ? data.readU16() : 0;
+        const rainbowDelta = data.remaining() >= 2 ? data.readU16() : 0;
+        const rainbowFreq = data.remaining() >= 2 ? data.readU16() : 0;
+        const blinkPeriod = data.remaining() >= 2 ? data.readU16() : 0;
+        let blinkOnMs = 0;
+        if (data.remaining() >= 2) {
+            blinkOnMs = data.readU16();
+        } else if (data.remaining() >= 1) {
+            const blinkPercent = data.readU8();
+            blinkOnMs =
+                blinkPercent > 0 && blinkPeriod > 0 ? Math.max(1, Math.round((blinkPeriod * blinkPercent) / 100)) : 0;
+        }
+        fcStore.ledStripProfiles[profileIndex] = {
+            strip,
+            colors,
+            modeColors,
+            brightness,
+            larsonFreq,
+            rainbowDelta,
+            rainbowFreq,
+            blinkPeriod,
+            blinkOnMs,
+            blinkPattern: data.remaining() >= 1 ? data.readU8() : 0,
+            blinkFlashMs: data.remaining() >= 2 ? data.readU16() : 0,
+            blinkGapMs: data.remaining() >= 2 ? data.readU16() : 0,
+            blinkPauseMs: data.remaining() >= 2 ? data.readU16() : 0,
+        };
+    },
+
+    [MSPCodes.MSP2_SET_LED_STRIP_PROFILE_CONFIG]() {
+        console.log("Led strip profile config saved");
     },
 
     [MSPCodes.MSP_CF_SERIAL_CONFIG](data) {
@@ -3137,6 +3303,7 @@ const ENCODERS: Partial<Record<number, Encoder>> = {
     },
 
     [MSPCodes.MSP2_SET_LED_STRIP_CONFIG_VALUES]: NOTHING_TO_DO,
+    [MSPCodes.MSP2_SET_LED_STRIP_PROFILE_CONFIG]: NOTHING_TO_DO,
 
     [MSPCodes.MSP_SET_BLACKBOX_CONFIG](buffer) {
         const fcStore = useFlightControllerStore();

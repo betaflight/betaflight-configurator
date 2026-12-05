@@ -9,6 +9,40 @@
                 <p v-html="$t('ledStripHelp')"></p>
             </UiBox>
 
+            <UiBox v-if="multiProfileSupported" class="mb-3">
+                <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+                    <SettingRow :label="$t('ledStripProfileTitle')" :help="$t('ledStripProfileTip')">
+                        <USelect
+                            size="xs"
+                            class="min-w-20"
+                            :items="profileSelectItems"
+                            :disabled="dirty"
+                            v-model="editProfileIndex"
+                        />
+                    </SettingRow>
+                    <SettingRow :label="$t('ledStripProfileName')" :help="$t('ledStripProfileNameHelp')">
+                        <UInput size="xs" class="w-28" maxlength="8" v-model="editProfileName" />
+                    </SettingRow>
+                    <SettingRow :label="$t('ledStripActiveProfileTitle')" :help="$t('ledStripActiveProfileTip')">
+                        <USelect
+                            size="xs"
+                            class="min-w-20"
+                            :items="profileSelectItems"
+                            :disabled="dirty"
+                            v-model="activeFlightProfile"
+                        />
+                    </SettingRow>
+                </div>
+                <div
+                    v-if="editProfileCmsWarningKey"
+                    class="flex items-center gap-2 text-xs px-2 py-1.5 rounded bg-[var(--warning-500)]/15 text-[var(--warning-700)] w-full"
+                    role="alert"
+                >
+                    <UIcon name="i-lucide-alert-triangle" class="size-4 shrink-0" />
+                    <span>{{ $t(editProfileCmsWarningKey) }}</span>
+                </div>
+            </UiBox>
+
             <!-- LED Grid Container -->
             <div class="grid-container" :inert="!dataLoaded">
                 <!-- LED Grid with custom selection -->
@@ -100,6 +134,14 @@
                             :label="$t('ledStripLarsonOverlay')"
                         />
                     </div>
+                    <div class="slider-container" v-show="modifiers.larsonScanner">
+                        <span v-html="$t('ledStripLarsonFreqSliderTitle')"></span>
+                        <div class="slider-control">
+                            <span class="slider-value">{{ larsonFreq }}</span>
+                            <USlider v-model="larsonFreq" :min="1" :max="255" class="w-40" />
+                            <HelpIcon :text="$t('ledStripLarsonFreqSliderHelp')" />
+                        </div>
+                    </div>
 
                     <div class="modifier-row">
                         <USwitch
@@ -108,6 +150,42 @@
                             @update:model-value="onModifierChange('b')"
                             :label="$t('ledStripBlinkAlwaysOverlay')"
                         />
+                    </div>
+                    <div v-show="modifiers.blink">
+                        <div class="select mb-2">
+                            <span v-html="$t('ledStripBlinkPatternTitle')"></span>
+                            <USelect size="xs" class="min-w-40" :items="blinkPatternItems" v-model="blinkPattern" />
+                        </div>
+                        <div class="slider-container">
+                            <span v-html="$t('ledStripBlinkFlashSliderTitle')"></span>
+                            <div class="slider-control">
+                                <span class="slider-value">{{ blinkFlashMs }}</span>
+                                <USlider v-model="blinkFlashMs" :min="20" :max="300" :step="10" class="w-40" />
+                                <HelpIcon :text="$t('ledStripBlinkFlashSliderHelp')" />
+                            </div>
+                        </div>
+                        <div class="slider-container" v-show="blinkPattern === LED_BLINK_PATTERN_BEACON">
+                            <span v-html="$t('ledStripBlinkGapSliderTitle')"></span>
+                            <div class="slider-control">
+                                <span class="slider-value">{{ blinkGapMs }}</span>
+                                <USlider v-model="blinkGapMs" :min="20" :max="300" :step="10" class="w-40" />
+                                <HelpIcon :text="$t('ledStripBlinkGapSliderHelp')" />
+                            </div>
+                        </div>
+                        <div class="slider-container">
+                            <span v-html="$t('ledStripBlinkPauseSliderTitle')"></span>
+                            <div class="slider-control">
+                                <span class="slider-value">{{ blinkPauseMs }}</span>
+                                <USlider
+                                    v-model="blinkPauseMs"
+                                    :min="blinkPattern === LED_BLINK_PATTERN_ALTERNATE ? 100 : 200"
+                                    :max="5000"
+                                    :step="50"
+                                    class="w-40"
+                                />
+                                <HelpIcon :text="$t('ledStripBlinkPauseSliderHelp')" />
+                            </div>
+                        </div>
                     </div>
 
                     <div class="modifier-row rainbowOverlay" v-show="showRainbow">
@@ -327,13 +405,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, onBeforeUnmount } from "vue";
+import { ref, reactive, computed, watch, onBeforeUnmount, nextTick } from "vue";
 import BaseTab from "./BaseTab.vue";
 import WikiButton from "../elements/WikiButton.vue";
 import LedGrid from "./led_strip/LedGrid.vue";
 import { isEmptyLed } from "@/composables/ledStripUtils";
 import HelpIcon from "../elements/HelpIcon.vue";
-import { useLedStrip, type LedGridCell, type LedModeColorSelection } from "@/composables/useLedStrip";
+import SettingRow from "../elements/SettingRow.vue";
+import {
+    useLedStrip,
+    LED_PROFILE_RACE,
+    LED_PROFILE_BEACON,
+    LED_PROFILE_STATUS,
+    LED_BLINK_PATTERN_ALTERNATE,
+    LED_BLINK_PATTERN_BEACON,
+    type LedGridCell,
+    type LedModeColorSelection,
+} from "@/composables/useLedStrip";
 import { useSaving } from "@/composables/useSaving";
 import { useDirtyState } from "@/composables/useDirtyState";
 import { runTabLoad } from "@/composables/useTabLoad";
@@ -379,6 +467,29 @@ const {
     isWarningActive,
     isVtxActive,
     updateLedConfigValue,
+    multiProfileSupported,
+    activeFlightProfile,
+    editProfile,
+    getProfileSelectLabel,
+    getProfileName,
+    setProfileName,
+    getProfileBrightnessForDisplay,
+    getProfileEffectiveLarsonFreq,
+    getProfileEffectiveRainbowDelta,
+    getProfileEffectiveRainbowFreq,
+    getProfileEffectiveBlinkPattern,
+    getProfileEffectiveBlinkFlashMs,
+    getProfileEffectiveBlinkGapMs,
+    getProfileEffectiveBlinkPauseMs,
+    setProfileBrightness,
+    setProfileLarsonFreq,
+    setProfileRainbowDelta,
+    setProfileRainbowFreq,
+    setProfileBlinkPattern,
+    setProfileBlinkFlashMs,
+    setProfileBlinkGapMs,
+    setProfileBlinkPauseMs,
+    switchEditProfile,
 } = useLedStrip();
 
 // Grid state (256 LEDs in 16x16 grid)
@@ -428,6 +539,12 @@ const isColorSlidersOpen = ref(false);
 const brightness = ref(50);
 const rainbowDelta = ref(0);
 const rainbowFreq = ref(1);
+const larsonFreq = ref(15);
+const blinkPattern = ref(LED_BLINK_PATTERN_ALTERNATE);
+const blinkFlashMs = ref(120);
+const blinkGapMs = ref(120);
+const blinkPauseMs = ref(2000);
+const applyingConfigValues = ref(false);
 
 // Snapshot the grid, not fcStore.ledStrip: the strip is rebuilt from the grid on every edit, and
 // initializeGrid drops placeholder LEDs that the rebuild writes back differently, so a
@@ -447,6 +564,14 @@ const serializeLedState = () =>
         brightness: brightness.value,
         rainbowDelta: rainbowDelta.value,
         rainbowFreq: rainbowFreq.value,
+        larsonFreq: larsonFreq.value,
+        blinkPattern: blinkPattern.value,
+        blinkFlashMs: blinkFlashMs.value,
+        blinkGapMs: blinkGapMs.value,
+        blinkPauseMs: blinkPauseMs.value,
+        editProfile: editProfile.value,
+        activeFlightProfile: activeFlightProfile.value,
+        profileNames: [...(fcStore.ledStripProfileNames || [])],
     });
 
 const { dirty, markClean, takeSnapshot } = useDirtyState(serializeLedState);
@@ -466,6 +591,45 @@ const showWarning = computed(() => isWarningActive(selectedFunction.value));
 const showVtx = computed(() => isVtxActive(selectedFunction.value));
 const showModeColors = computed(() => selectedFunction.value === "function-f");
 const showBrightness = computed(() => semver.gte(fcStore.config.apiVersion, API_VERSION_1_46));
+
+const profileSelectItems = computed(() =>
+    [LED_PROFILE_RACE, LED_PROFILE_BEACON, LED_PROFILE_STATUS].map((value) => ({
+        label: getProfileSelectLabel(value, t),
+        value,
+    })),
+);
+
+const blinkPatternItems = computed(() => [
+    { label: t("ledStripBlinkPatternAlternate"), value: LED_BLINK_PATTERN_ALTERNATE },
+    { label: t("ledStripBlinkPatternBeacon"), value: LED_BLINK_PATTERN_BEACON },
+]);
+
+const editProfileIndex = computed({
+    get: () => editProfile.value,
+    set: (value: number) => {
+        if (value === editProfile.value) return;
+        switchEditProfile(value);
+        loadConfigValues();
+        initializeGrid();
+        selectedIndices.value = new Set();
+        markClean();
+    },
+});
+
+const editProfileCmsWarningKey = computed(() => {
+    if (editProfileIndex.value === LED_PROFILE_RACE) {
+        return "ledStripProfileRaceCmsWarning";
+    }
+    if (editProfileIndex.value === LED_PROFILE_BEACON) {
+        return "ledStripProfileBeaconCmsWarning";
+    }
+    return null;
+});
+
+const editProfileName = computed({
+    get: () => getProfileName(editProfile.value),
+    set: (value: string) => setProfileName(editProfile.value, value),
+});
 
 const showSpecialColors = computed(() => {
     const func = selectedFunction.value;
@@ -570,8 +734,10 @@ const onTabMounted = async () => {
             await loadData();
             initializeGrid();
             loadConfigValues();
-            markClean();
+            auxChannelValue.value = String(getModeColor(7, 0));
             dataLoaded.value = true;
+            await nextTick();
+            markClean();
         },
         (error) => {
             loadFailed.value = true;
@@ -635,9 +801,27 @@ function initializeGrid() {
 
 // Load config values
 function loadConfigValues() {
-    brightness.value = ledConfigValues.value?.brightness ?? 50;
-    rainbowDelta.value = ledConfigValues.value?.rainbow_delta ?? 0;
-    rainbowFreq.value = ledConfigValues.value?.rainbow_freq ?? 1;
+    applyingConfigValues.value = true;
+    if (multiProfileSupported.value) {
+        brightness.value = getProfileBrightnessForDisplay();
+        rainbowDelta.value = getProfileEffectiveRainbowDelta();
+        rainbowFreq.value = getProfileEffectiveRainbowFreq();
+        larsonFreq.value = getProfileEffectiveLarsonFreq();
+        blinkPattern.value = getProfileEffectiveBlinkPattern();
+        blinkFlashMs.value = getProfileEffectiveBlinkFlashMs();
+        blinkGapMs.value = getProfileEffectiveBlinkGapMs();
+        blinkPauseMs.value = getProfileEffectiveBlinkPauseMs();
+    } else {
+        brightness.value = ledConfigValues.value?.brightness ?? 50;
+        rainbowDelta.value = ledConfigValues.value?.rainbow_delta ?? 0;
+        rainbowFreq.value = ledConfigValues.value?.rainbow_freq ?? 1;
+        larsonFreq.value = ledConfigValues.value?.larson_freq ?? 15;
+        blinkPattern.value = ledConfigValues.value?.blink_pattern ?? LED_BLINK_PATTERN_ALTERNATE;
+        blinkFlashMs.value = ledConfigValues.value?.blink_flash_ms ?? 120;
+        blinkGapMs.value = ledConfigValues.value?.blink_gap_ms ?? 120;
+        blinkPauseMs.value = ledConfigValues.value?.blink_pause_ms ?? 2000;
+    }
+    applyingConfigValues.value = false;
 }
 
 // Selection handlers for custom grid
@@ -665,6 +849,7 @@ function handleSelectionComplete() {
                 }
             }
         });
+        buildLedStripFromGrid(gridLeds);
     }
 
     // Update UI state from last selected LED
@@ -700,9 +885,6 @@ function handleSelectionComplete() {
 
     // Update color sliders
     updateColorSliders(led.colorIndex);
-
-    // Update LED strip
-    buildLedStripFromGrid(gridLeds);
 }
 
 // Clear functions
@@ -987,14 +1169,74 @@ function clearWiresAll() {
 
 // Watch slider changes and update LED config values
 watch(brightness, (newValue) => {
+    if (applyingConfigValues.value) return;
+    if (multiProfileSupported.value) {
+        setProfileBrightness(newValue);
+        return;
+    }
     if (newValue !== ledConfigValues.value.brightness) updateLedConfigValue("brightness", newValue);
 });
 
 watch(rainbowDelta, (newValue) => {
+    if (applyingConfigValues.value) return;
+    if (multiProfileSupported.value) {
+        setProfileRainbowDelta(newValue);
+        return;
+    }
     if (newValue !== ledConfigValues.value.rainbow_delta) updateLedConfigValue("rainbow_delta", newValue);
 });
 
+watch(larsonFreq, (newValue) => {
+    if (applyingConfigValues.value) return;
+    if (multiProfileSupported.value) {
+        setProfileLarsonFreq(newValue);
+        return;
+    }
+    if (newValue !== ledConfigValues.value.larson_freq) updateLedConfigValue("larson_freq", newValue);
+});
+
+watch(blinkPattern, (newValue) => {
+    if (applyingConfigValues.value) return;
+    if (multiProfileSupported.value) {
+        setProfileBlinkPattern(newValue);
+        return;
+    }
+    if (newValue !== ledConfigValues.value.blink_pattern) updateLedConfigValue("blink_pattern", newValue);
+});
+
+watch(blinkFlashMs, (newValue) => {
+    if (applyingConfigValues.value) return;
+    if (multiProfileSupported.value) {
+        setProfileBlinkFlashMs(newValue);
+        return;
+    }
+    if (newValue !== ledConfigValues.value.blink_flash_ms) updateLedConfigValue("blink_flash_ms", newValue);
+});
+
+watch(blinkGapMs, (newValue) => {
+    if (applyingConfigValues.value) return;
+    if (multiProfileSupported.value) {
+        setProfileBlinkGapMs(newValue);
+        return;
+    }
+    if (newValue !== ledConfigValues.value.blink_gap_ms) updateLedConfigValue("blink_gap_ms", newValue);
+});
+
+watch(blinkPauseMs, (newValue) => {
+    if (applyingConfigValues.value) return;
+    if (multiProfileSupported.value) {
+        setProfileBlinkPauseMs(newValue);
+        return;
+    }
+    if (newValue !== ledConfigValues.value.blink_pause_ms) updateLedConfigValue("blink_pause_ms", newValue);
+});
+
 watch(rainbowFreq, (newValue) => {
+    if (applyingConfigValues.value) return;
+    if (multiProfileSupported.value) {
+        setProfileRainbowFreq(newValue);
+        return;
+    }
     if (newValue !== ledConfigValues.value.rainbow_freq) updateLedConfigValue("rainbow_freq", newValue);
 });
 
@@ -1083,6 +1325,9 @@ function removeOverlayFromSelected(overlay: string) {
 
 // Watch aux channel
 watch(auxChannelValue, (newVal) => {
+    if (!dataLoaded.value) {
+        return;
+    }
     setModeColor(7, 0, Number.parseInt(newVal, 10));
 });
 </script>

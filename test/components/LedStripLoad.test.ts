@@ -83,6 +83,33 @@ describe("LED tab load failure", () => {
     });
 });
 
+describe("LED tab dirty state", () => {
+    it("keeps Save disabled after a successful load until the user edits", async () => {
+        setupLedStore();
+        const wrapper = shallowMount(LedStripTab, {
+            global: {
+                renderStubDefaultSlot: true,
+                mocks: { $t: (key: string) => key },
+                stubs: {
+                    Button: {
+                        props: ["label", "disabled", "loading"],
+                        template: '<button :disabled="disabled || loading">{{ label }}</button>',
+                    },
+                },
+            },
+        });
+        try {
+            wrapper.getComponent(BaseTab).vm.$emit("mounted");
+            await flushPromises();
+            const save = wrapper.findAll("button").find((button) => button.text() === "save");
+            expect(save).toBeDefined();
+            expect(save!.attributes("disabled")).toBeDefined();
+        } finally {
+            wrapper.unmount();
+        }
+    });
+});
+
 describe("LED color sliders", () => {
     async function loadTabAndSelectColor(index: number) {
         const errorHandler = vi.fn();

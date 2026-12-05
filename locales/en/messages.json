@@ -4328,6 +4328,72 @@
     "ledStripHelp": {
         "message": "The flight controller can control colors and effects of individual LEDs on a strip.<br />Configure LEDs on the grid, configure wiring order then attach LEDs on your aircraft according to grid positions. LEDs without wire ordering number will not be saved.<br />Double-click on a color to edit the HSV values."
     },
+    "ledStripProfileTitle": {
+        "message": "Edit profile"
+    },
+    "ledStripProfileTip": {
+        "message": "Select the LED profile to edit."
+    },
+    "ledStripActiveProfileTitle": {
+        "message": "Active profile in flight"
+    },
+    "ledStripActiveProfileTip": {
+        "message": "LED profile used in flight. Can be changed via ledstrip_profile, CMS, or an aux range."
+    },
+    "ledStripProfileRace": {
+        "message": "RACE"
+    },
+    "ledStripProfileBeacon": {
+        "message": "BEACON"
+    },
+    "ledStripProfileStatus": {
+        "message": "STATUS"
+    },
+    "ledStripProfileRaceCmsWarning": {
+        "message": "To use Race color via CMS/CLI and VTX auto mode (BLACK), do not program individual LEDs - keep the profile empty."
+    },
+    "ledStripProfileBeaconCmsWarning": {
+        "message": "To use Beacon color via CMS/CLI, do not program individual LEDs - keep the profile empty."
+    },
+    "ledStripProfileName": {
+        "message": "LED profile name"
+    },
+    "ledStripProfileNameHelp": {
+        "message": "Name for this LED profile (8 characters max)."
+    },
+    "ledStripLarsonFreqSliderTitle": {
+        "message": "Frequency"
+    },
+    "ledStripLarsonFreqSliderHelp": {
+        "message": "Speed of the Larson scanner."
+    },
+    "ledStripBlinkPatternTitle": {
+        "message": "Pattern"
+    },
+    "ledStripBlinkPatternAlternate": {
+        "message": "Flash"
+    },
+    "ledStripBlinkPatternBeacon": {
+        "message": "Double flash"
+    },
+    "ledStripBlinkFlashSliderTitle": {
+        "message": "Flash duration (ms)"
+    },
+    "ledStripBlinkFlashSliderHelp": {
+        "message": "How long each flash stays on."
+    },
+    "ledStripBlinkGapSliderTitle": {
+        "message": "Gap between flashes (ms)"
+    },
+    "ledStripBlinkGapSliderHelp": {
+        "message": "Pause between the two flashes."
+    },
+    "ledStripBlinkPauseSliderTitle": {
+        "message": "Pause after burst (ms)"
+    },
+    "ledStripBlinkPauseSliderHelp": {
+        "message": "How long the LED stays off before the next burst."
+    },
     "ledStripColorSetupTitle": {
         "message": "Color setup",
         "description": "Color setup title of the led strip"
