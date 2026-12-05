@@ -29,6 +29,7 @@ import {
     API_VERSION_1_47,
     API_VERSION_1_48,
     API_VERSION_1_49,
+    API_VERSION_1_50,
 } from "../../../js/data_storage";
 import semver from "semver";
 import { have_sensor } from "../../../js/sensor_helpers";
@@ -1608,6 +1609,15 @@ OSD.loadDisplayFields = function () {
             positionable: true,
             preview: "BAT1",
         },
+        USER_MODES: {
+            name: "USER_MODES",
+            text: "osdTextElementUserModes",
+            desc: "osdDescElementUserModes",
+            defaultPosition: -1,
+            draw_order: 625,
+            positionable: true,
+            preview: "LED CAM",
+        },
         WP_NUMBER: {
             name: "WP_NUMBER",
             text: "osdTextElementWpNumber",
@@ -1989,6 +1999,11 @@ function chooseDisplayFields(fcStore: FcStore) {
         ]);
 
         OSD.constants.DISPLAY_FIELDS = OSD.constants.DISPLAY_FIELDS.concat(buildGatedDisplayFields(fcStore, F));
+    }
+
+    // Appended at the end of the firmware's osd_items_e, after the build-gated elements
+    if (semver.gte(fcStore.config.apiVersion, API_VERSION_1_50)) {
+        OSD.constants.DISPLAY_FIELDS = OSD.constants.DISPLAY_FIELDS.concat([F.USER_MODES]);
     }
 }
 
