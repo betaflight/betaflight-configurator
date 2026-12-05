@@ -41,12 +41,34 @@
         </UTooltip>
         <UserSession :is-compact="isCompact" />
     </div>
+    <Teleport defer to="#mobile_menu_target">
+        <UDropdownMenu
+            @update:open="updateMobileMenuHeight"
+            :items="mobileMenuItems"
+            :content="{
+                side: 'top',
+                align: 'start',
+                sideOffset: 8,
+                reference: mobileStatusBar ?? undefined,
+                avoidCollisions: false,
+            }"
+            :ui="{ content: 'z-3001 max-h-[var(--mobile-menu-available-height)] overflow-y-auto' }"
+        >
+            <UButton
+                icon="i-lucide-ellipsis"
+                variant="ghost"
+                color="neutral"
+                square
+                :aria-label="t('sidebarSettingsMenu')"
+            />
+        </UDropdownMenu>
+    </Teleport>
     <SettingsSearch v-model="settingsSearchOpen" :expert-mode="expertModeOn" @select="onSettingSelected" />
     <OptionsDialog v-model="optionsOpen" />
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useTranslation } from "i18next-vue";
 import UserSession from "@/components/user-session/UserSession.vue";
 import type { DropdownMenuItem } from "@nuxt/ui";
@@ -66,6 +88,15 @@ import type { SettingsSearchEntry } from "virtual:settings-search-index";
 
 const { t } = useTranslation();
 const settingsSearchOpen = ref(false);
+const mobileStatusBar = ref<HTMLElement | null>(null);
+let mobileBarObserver: ResizeObserver | undefined;
+function updateMobileMenuHeight() {
+    const scale = Number.parseFloat(getComputedStyle(document.body).getPropertyValue("--ui-scale")) || 1;
+    document.documentElement.style.setProperty(
+        "--mobile-menu-available-height",
+        `${Math.max(0, (mobileStatusBar.value?.getBoundingClientRect().top ?? 0) / scale - 16)}px`,
+    );
+}
 
 function onSettingsSearchShortcut(event: KeyboardEvent) {
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.code === "KeyK") {
@@ -140,6 +171,11 @@ const settingsMenuItems = computed<DropdownMenuItem[][]>(() => [
             },
         },
     ],
+]);
+
+const mobileMenuItems = computed<DropdownMenuItem[][]>(() => [
+    [{ label: t("settingsSearchTitle"), icon: "i-lucide-search", onSelect: () => (settingsSearchOpen.value = true) }],
+    ...settingsMenuItems.value,
 ]);
 
 // Re-sync isDark when the options dialog closes (user may have changed dark theme there).
@@ -261,7 +297,15 @@ function toggleExpertMode() {
     applyExpertMode(!expertModeOn.value);
 }
 
-onMounted(() => {
+onMounted(async () => {
+    await nextTick();
+    mobileStatusBar.value = document.getElementById("status-bar");
+    if (mobileStatusBar.value) {
+        mobileBarObserver = new ResizeObserver(updateMobileMenuHeight);
+        mobileBarObserver.observe(mobileStatusBar.value);
+    }
+    window.addEventListener("resize", updateMobileMenuHeight);
+    updateMobileMenuHeight();
     expertModeOn.value = isExpertModeEnabled();
     isDark.value = DarkTheme.enabled;
     EventBus.$on("expert-mode-change", onExpertModeChange);
@@ -269,6 +313,9 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    mobileBarObserver?.disconnect();
+    document.documentElement.style.removeProperty("--mobile-menu-available-height");
+    window.removeEventListener("resize", updateMobileMenuHeight);
     EventBus.$off("expert-mode-change", onExpertModeChange);
     window.removeEventListener("keydown", onSettingsSearchShortcut);
 });

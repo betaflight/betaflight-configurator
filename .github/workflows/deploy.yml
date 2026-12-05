@@ -1,4 +1,4 @@
-name: 'Deployment (PR and Push to master/maintenance)'
+name: 'Deployment (PR and Push to master/language/maintenance)'
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
@@ -8,7 +8,9 @@ on:
   push:
     branches:
       - master
+      - language
       - '*-maintenance'
+  workflow_dispatch:
 
 jobs:
   commit_reference:
@@ -20,7 +22,7 @@ jobs:
       - name: Set Commit Reference
         id: set_commit_ref
         run: |
-          if [[ "${{ github.event_name }}" == "push" ]]; then
+          if [[ "${{ github.event_name }}" != "pull_request_target" ]]; then
             COMMIT_REF=${{ github.sha }}
           else
             COMMIT_REF=${{ github.event.pull_request.head.sha }}
@@ -31,18 +33,18 @@ jobs:
           echo "EVENT: ${{ github.event_name }}, COMMIT_REF=$COMMIT_REF"
 
   # Debug builds only. This runs on pull_request_target (checking out untrusted
-  # PR code) and on pushes to master and maintenance branches, so it is always a
+  # PR code) and on pushes to master, language and maintenance branches, so it is always a
   # debug build and is never passed the release signing secrets. Signed release
   # APKs are produced by build-release.yml (release) and manual-build.yml
-  # (workflow_dispatch). PRs (including those targeting maintenance) and master
-  # are previews that default the development options on; maintenance pushes are not.
+  # (workflow_dispatch). PRs (including those targeting maintenance), master and
+  # language are previews that default the development options on; maintenance pushes are not.
   build:
     name: Build
     needs: commit_reference
     uses: ./.github/workflows/build.yml
     with:
       debug_build: true
-      preview_build: ${{ github.event_name == 'pull_request_target' || github.ref == 'refs/heads/master' }}
+      preview_build: ${{ github.event_name == 'pull_request_target' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/language' }}
       commit_ref: ${{ needs.commit_reference.outputs.COMMIT_REF }}
 
   # Prepare branch name for deployment
@@ -56,7 +58,7 @@ jobs:
       - name: Set alias branch name for Cloudflare
         id: branch_name
         run: |
-          if [[ "${{ github.event_name }}" == "push" ]]; then
+          if [[ "${{ github.event_name }}" != "pull_request_target" ]]; then
             BRANCH=${{ github.ref_name }}
           else
             BRANCH=PR${{ github.event.pull_request.number }}
@@ -69,7 +71,7 @@ jobs:
   # Deploy with secrets (no PR code checkout)
   deploy:
     name: Deploy
-    needs: [build, prepare_branch]
+    needs: [commit_reference, build, prepare_branch]
     permissions:
       actions: read
       contents: read
@@ -78,6 +80,7 @@ jobs:
     with:
       branch_name: ${{ needs.prepare_branch.outputs.branch_name }}
       environment_name: ${{ github.ref_name }}
+      commit_ref: ${{ needs.commit_reference.outputs.COMMIT_REF }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

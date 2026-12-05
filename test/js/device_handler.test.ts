@@ -34,31 +34,33 @@ import { computed, toRaw } from "vue";
 // getConnectionState().isReconnecting being false — see the tests below.
 // ---------------------------------------------------------------------------
 
-const { serial, dfuProtocol, isExpertModeEnabled, isAndroid, CapacitorDfuTransportMock } = vi.hoisted(() => {
-    return {
-        CapacitorDfuTransportMock: class {},
-        serial: {
-            connected: false,
-            connectionId: null as string | null,
-            // Transport-specific: a raw port, a native handle or a string.
-            getConnectedDevice: vi.fn((): unknown => null),
-            addEventListener: vi.fn(),
-            removeEventListener: vi.fn(),
-            getDevices: vi.fn(async (): Promise<Array<{ path: string; displayName: string }>> => []),
-            requestPermissionDevice: vi.fn(),
-        },
-        dfuProtocol: {
-            usbDevice: null,
-            getConnectedDevice: vi.fn(() => null),
-            getDevices: vi.fn(async () => []),
-            requestPermission: vi.fn(),
-            addEventListener: vi.fn(),
-            removeEventListener: vi.fn(),
-        },
-        isExpertModeEnabled: vi.fn(() => true),
-        isAndroid: vi.fn(() => false),
-    };
-});
+const { serial, dfuProtocol, isExpertModeEnabled, isAndroid, CapacitorDfuTransportMock, TauriDfuTransportMock } =
+    vi.hoisted(() => {
+        return {
+            CapacitorDfuTransportMock: class {},
+            TauriDfuTransportMock: class {},
+            serial: {
+                connected: false,
+                connectionId: null as string | null,
+                // Transport-specific: a raw port, a native handle or a string.
+                getConnectedDevice: vi.fn((): unknown => null),
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+                getDevices: vi.fn(async (): Promise<Array<{ path: string; displayName: string }>> => []),
+                requestPermissionDevice: vi.fn(),
+            },
+            dfuProtocol: {
+                usbDevice: null,
+                getConnectedDevice: vi.fn(() => null),
+                getDevices: vi.fn(async () => []),
+                requestPermission: vi.fn(),
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+            },
+            isExpertModeEnabled: vi.fn(() => true),
+            isAndroid: vi.fn(() => false),
+        };
+    });
 
 vi.mock("../../src/js/serial", () => ({
     __esModule: true,
@@ -91,6 +93,11 @@ vi.mock("../../src/js/protocols/CapacitorDfuTransport", () => ({
     default: CapacitorDfuTransportMock,
 }));
 
+vi.mock("../../src/js/protocols/TauriDfuTransport", () => ({
+    __esModule: true,
+    default: TauriDfuTransportMock,
+}));
+
 vi.mock("../../src/js/utils/isExpertModeEnabled", () => ({
     __esModule: true,
     isExpertModeEnabled,
@@ -115,6 +122,7 @@ vi.mock("../../src/js/utils/checkCompatibility", () => ({
     isAndroid,
     isNetworkOnlyBrowser: () => false,
     isTauri: () => true,
+    usesNativeDfu: () => false,
 }));
 
 import DeviceHandler from "../../src/js/device_handler";
@@ -384,6 +392,37 @@ describe("DeviceHandler.selectActivePort — recognising a flight controller", (
     });
 });
 
+// Each serial transport names its ports its own way, so "is this a serial port?" is asked of the
+// list, not read from a path prefix.
+describe("DeviceHandler.isSerialDevicePath", () => {
+    beforeEach(() => {
+        resetPortHandler();
+    });
+
+    it("accepts every listed serial port, whatever the transport calls it", () => {
+        DeviceHandler.currentSerialPorts = [
+            { path: "serial_1", displayName: "Betaflight STM Electronics" },
+            { path: "/dev/ttyACM0", displayName: "Betaflight STM Electronics" },
+            { path: "COM8", displayName: "Betaflight STM Electronics" },
+            { path: "capacitor-1155:22336:2002", displayName: "Betaflight STM32" },
+        ];
+
+        for (const path of ["serial_1", "/dev/ttyACM0", "COM8", "capacitor-1155:22336:2002"]) {
+            expect(DeviceHandler.isSerialDevicePath(path)).toBe(true);
+        }
+    });
+
+    it("rejects a port that is not listed as serial, and no selection", () => {
+        DeviceHandler.currentSerialPorts = [{ path: "/dev/ttyACM0", displayName: "Betaflight STM Electronics" }];
+        DeviceHandler.currentUsbPorts = [{ path: "usb_316B387E3331", displayName: "Betaflight DFU" }];
+
+        expect(DeviceHandler.isSerialDevicePath("usb_316B387E3331")).toBe(false);
+        expect(DeviceHandler.isSerialDevicePath("/dev/ttyACM1")).toBe(false);
+        expect(DeviceHandler.isSerialDevicePath("noselection")).toBe(false);
+        expect(DeviceHandler.isSerialDevicePath(null)).toBe(false);
+    });
+});
+
 // A rebooting device usually comes back under a NEW path — the browser mints a fresh
 // SerialPort object — so "is it back?" cannot be a path comparison, and it must not degrade
 // into "is anything back?" either.
@@ -490,6 +529,7 @@ describe("createDfuProtocol routing", () => {
             isAndroid: () => true,
             isNetworkOnlyBrowser: () => false,
             isTauri: () => false,
+            usesNativeDfu: () => false,
         }));
 
         try {
@@ -497,6 +537,32 @@ describe("createDfuProtocol routing", () => {
 
             expect(handler.dfuProtocol).not.toBe(dfuProtocol);
             expect(handler.dfuProtocol.transport).toBeInstanceOf(CapacitorDfuTransportMock);
+        } finally {
+            vi.doUnmock("../../src/js/utils/checkCompatibility");
+            vi.resetModules();
+        }
+    });
+
+    // Tauri on Linux and macOS: the webview has no WebUSB (#5863).
+    it("wraps the native Tauri transport where the webview has no WebUSB", async () => {
+        vi.resetModules();
+        vi.doMock("../../src/js/utils/checkCompatibility", () => ({
+            __esModule: true,
+            checkCompatibility: vi.fn(),
+            checkBluetoothSupport: () => true,
+            checkSerialSupport: () => true,
+            checkUsbSupport: () => true,
+            isAndroid: () => false,
+            isNetworkOnlyBrowser: () => false,
+            isTauri: () => true,
+            usesNativeDfu: () => true,
+        }));
+
+        try {
+            const { default: handler } = await import("../../src/js/device_handler");
+
+            expect(handler.dfuProtocol).not.toBe(dfuProtocol);
+            expect(handler.dfuProtocol.transport).toBeInstanceOf(TauriDfuTransportMock);
         } finally {
             vi.doUnmock("../../src/js/utils/checkCompatibility");
             vi.resetModules();

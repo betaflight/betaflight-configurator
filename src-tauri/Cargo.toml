@@ -4,7 +4,7 @@ version = "2027.6.0"
 description = "Betaflight"
 authors = ["The Betaflight open source project."]
 license = "GPL-3.0"
-repository = "https://github.com/betaflight/betaflight-configurator"
+repository = "https://github.com/betaflight/betaflight-app"
 edition = "2024"
 
 [lib]
@@ -44,6 +44,12 @@ tauri-plugin-fs = "2"
 # without typing an IP. macOS goes through the system mDNSResponder instead (src/mdns/apple.rs).
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 mdns-sd = "0.21"
+
+# Native USB DFU for the webviews without WebUSB, WebKitGTK and WKWebView (src/dfu.rs). Talks to
+# usbfs on Linux and IOKit on macOS, so it needs neither libusb nor libudev. Windows keeps WebView2's
+# WebUSB, and nusb has no device-level control transfers there.
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+nusb = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # poll(2) for the dns_sd resolve socket in src/mdns/apple.rs.

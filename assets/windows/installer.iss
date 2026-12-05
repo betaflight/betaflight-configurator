@@ -17,7 +17,7 @@
 #define InstallerFileName "betaflight-app_" + version + "_" + archName + "-installer"
 #define SourcePath "..\..\" + sourceFolder + "\betaflight-app\" + archName
 #define TargetFolderName "Betaflight-App"
-#define UpdatesUrl "https://github.com/betaflight/betaflight-configurator/releases"
+#define UpdatesUrl "https://github.com/betaflight/betaflight-app/releases"
 
 [CustomMessages]
 AppName=betaflight-app

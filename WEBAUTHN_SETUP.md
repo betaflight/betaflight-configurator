@@ -103,7 +103,7 @@ No hosts file changes are needed for this option.
 
 ### 4. Generate SSL Certificates
 
-In the root directory of betaflight-configurator, generate certificates and write them to the filenames the dev server expects.
+In the root directory of betaflight-app, generate certificates and write them to the filenames the dev server expects.
 
 #### Default local hostname
 

@@ -1,6 +1,6 @@
 # Using Devcontainers
 
-NOTE: Unless otherwise specified all commands below should be run from the main workspace folder of the betaflight-configurator repository.
+NOTE: Unless otherwise specified all commands below should be run from the main workspace folder of the betaflight-app repository.
 
 ## Why use devcontainers?
 

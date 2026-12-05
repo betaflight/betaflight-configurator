@@ -238,6 +238,8 @@ class TauriSerial extends EventTarget {
     portListChannel: Channel<PortListEvent> | null;
     monitoringDevices: boolean;
     portListSubscription: Promise<void> | null;
+    /** A _disconnectIfPortGone enumeration is outstanding. */
+    portCheckInFlight: boolean;
 
     constructor() {
         super();
@@ -271,6 +273,7 @@ class TauriSerial extends EventTarget {
         this.portListChannel = null;
         this.monitoringDevices = false;
         this.portListSubscription = null;
+        this.portCheckInFlight = false;
 
         // Fire-and-forget init; wrapped in a sync helper so the constructor
         // body contains no async operation (Sonar S7059). The promise
@@ -493,6 +496,45 @@ class TauriSerial extends EventTarget {
         }
     }
 
+    /**
+     * Disconnect when a read or write error the plugin could not classify turns
+     * out to mean the device is gone.
+     *
+     * The plugin only reports a `disconnect` for the read errors it recognises
+     * (broken pipe, not connected, connection reset/aborted, EOF), and the write
+     * path only for the messages isBrokenPipeError and isPortGoneError match. On
+     * Windows a USB CDC device that left the bus, e.g. one that rebooted into its
+     * DFU bootloader, can fail with errors outside both sets ("Access is denied",
+     * "The device does not recognize the command"). Those arrive as a plain
+     * `error` or a failed write, the port stays open, and the MSP watchdog
+     * eventually reports a live board as unresponsive (#5862).
+     *
+     * Rather than guess at OS error codes, ask enumeration: a port that is no
+     * longer listed is gone, whatever the error said. One check runs at a time;
+     * the plugin throttles read errors to one a second, and MSP writes are
+     * sequential, so this does not pile up.
+     */
+    private async _disconnectIfPortGone(): Promise<void> {
+        const path = this.connectionId;
+        const session = this.connectionInfo;
+        if (!this.connected || !path || this.portCheckInFlight) {
+            return;
+        }
+
+        this.portCheckInFlight = true;
+        try {
+            const present = await this._portExists(path);
+            // A disconnect, or a disconnect and reconnect, during the check means
+            // the answer is about a session that no longer exists.
+            if (!present && this.connected && this.connectionInfo === session) {
+                console.warn(`${logHead} Port ${path} is no longer listed, treating the error as a disconnect`);
+                this.handleFatalSerialError();
+            }
+        } finally {
+            this.portCheckInFlight = false;
+        }
+    }
+
     getDisplayName(path: string, vendorId: number | undefined, productId: number | undefined): string {
         if (vendorId && productId) {
             const vendorName = vendorIdNames[vendorId] || `VID:${vendorId} PID:${productId}`;
@@ -572,7 +614,8 @@ class TauriSerial extends EventTarget {
             this.addEventListener("receive", this.handleReceiveBytes);
 
             // Enumeration has no job while a port is open. Loss of the device is
-            // noticed by the read and write paths instead, which is quicker.
+            // noticed by the read and write paths instead, which is quicker (see
+            // _disconnectIfPortGone for the errors they cannot classify).
             await this.stopDeviceMonitoring();
 
             // Nothing reads the port without the watch, so a failure here is a
@@ -712,6 +755,7 @@ class TauriSerial extends EventTarget {
                 break;
             case "error":
                 console.warn(`${logHead} Read error on ${this.connectionId}: ${event.message}`);
+                void this._disconnectIfPortGone();
                 break;
             default:
                 console.warn(`${logHead} Unknown serial event:`, event);
@@ -792,6 +836,8 @@ class TauriSerial extends EventTarget {
             this.transmitting = false;
             if (isBrokenPipeError(error) || isPortGoneError(error)) {
                 this.handleFatalSerialError();
+            } else {
+                await this._disconnectIfPortGone();
             }
             const res = { bytesSent: 0 };
             callback?.(res);

@@ -27,7 +27,11 @@ const { dfuConnect } = vi.hoisted(() => ({ dfuConnect: vi.fn() }));
 vi.mock("../../src/composables/useDialog", () => ({ useDialog: () => ({}) }));
 vi.mock("../../src/js/Analytics", () => ({ getTracking: () => null }));
 vi.mock("../../src/js/device_handler", () => ({
-    default: { devicePicker: { selectedDevice: "usb_1" }, dfuProtocol: { connect: dfuConnect } },
+    default: {
+        devicePicker: { selectedDevice: "usb_1" },
+        dfuProtocol: { connect: dfuConnect },
+        isSerialDevicePath: () => false,
+    },
 }));
 
 import { useFirmwareFlashing } from "../../src/composables/useFirmwareFlashing";

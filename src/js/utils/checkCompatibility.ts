@@ -145,6 +145,17 @@ export function isTauriMacOS(): boolean {
 }
 
 /**
+ * Tauri on Linux or macOS: their webviews (WebKitGTK, WKWebView) have no WebUSB, so DFU
+ * goes through the native transport (TauriDfuTransport, src-tauri/src/dfu.rs). Windows'
+ * WebView2 is Chromium and keeps WebUSB.
+ *
+ * @returns Whether DFU uses the native Tauri transport rather than WebUSB.
+ */
+export function usesNativeDfu(): boolean {
+    return isTauri() && !detectableNavigator().usb;
+}
+
+/**
  * @returns Whether running inside a Tauri desktop shell (macOS, Linux or Windows).
  */
 export function isTauriDesktop(): boolean {
@@ -322,6 +333,9 @@ export function checkUsbSupport(): boolean {
         // Native USB DFU, as the Android system webview has no WebUSB.
         result = true;
     } else if (detectableNavigator().usb) {
+        result = true;
+    } else if (usesNativeDfu()) {
+        // Native USB DFU, as WebKitGTK and WKWebView have no WebUSB.
         result = true;
     } else if (isIOS()) {
         // Not implemented yet

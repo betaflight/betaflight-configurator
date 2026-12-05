@@ -3,10 +3,10 @@
 
 # Betaflight App
 
-[![Latest version](https://img.shields.io/github/v/release/betaflight/betaflight-configurator)](https://github.com/betaflight/betaflight-configurator/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/betaflight/betaflight-configurator/deploy.yml?branch=master)](https://github.com/betaflight/betaflight-configurator/actions/workflows/deploy.yml)
+[![Latest version](https://img.shields.io/github/v/release/betaflight/betaflight-app)](https://github.com/betaflight/betaflight-app/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/betaflight/betaflight-app/deploy.yml?branch=master)](https://github.com/betaflight/betaflight-app/actions/workflows/deploy.yml)
 [![Crowdin](https://d322cqt584bo4o.cloudfront.net/betaflight-configurator/localized.svg)](https://crowdin.com/project/betaflight-configurator)
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=betaflight_betaflight-configurator&metric=alert_status)](https://sonarcloud.io/dashboard?id=betaflight_betaflight-configurator)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=betaflight_betaflight-app&metric=alert_status)](https://sonarcloud.io/dashboard?id=betaflight_betaflight-app)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Join us on Discord!](https://img.shields.io/discord/868013470023548938)](https://discord.gg/n4E6ak4u3c)
 
@@ -21,7 +21,7 @@ Various types of aircraft are supported by the tool and by Betaflight, e.g. quad
 
 ## Historical Releases
 
-These are still available under different operating systems and allows you to configure the Betaflight software running on any supported Betaflight target. [Downloads are available in Releases.](https://github.com/betaflight/betaflight-configurator/releases)
+These are still available under different operating systems and allows you to configure the Betaflight software running on any supported Betaflight target. [Downloads are available in Releases.](https://github.com/betaflight/betaflight-app/releases)
 
 ## Installation
 
@@ -29,7 +29,7 @@ These are still available under different operating systems and allows you to co
 
 We provide a standalone program for Windows, Linux, Mac and Android.
 
-Download the installer from [Releases.](https://github.com/betaflight/betaflight-configurator/releases)
+Download the installer from [Releases.](https://github.com/betaflight/betaflight-app/releases)
 
 ### Notes
 
@@ -45,7 +45,7 @@ Changes to the security model used in the latest versions of MacOS X 10.14 (Moja
 
 First step is to download the installer and keep it in your working directory, which can be done with the following command:
 ```
-wget https://github.com/betaflight/betaflight-configurator/releases/download/10.10.0/betaflight-configurator_10.10.0_amd64.deb
+wget https://github.com/betaflight/betaflight-app/releases/download/10.10.0/betaflight-configurator_10.10.0_amd64.deb
 ```
 
 In most Linux distributions your user won't have access to serial interfaces by default. To add this access right type the following command in a terminal, log out your user and log in again:
@@ -180,7 +180,7 @@ Any change make in the code will reload the app in the Android device.
 
 `npm run lint` runs ESLint and the TypeScript checker (`vue-tsc`); CI runs the same checks. `npm run lint:fix` and `npm run format` fix what they can.
 
-The App is written in TypeScript ([#5542](https://github.com/betaflight/betaflight-configurator/issues/5542)):
+The App is written in TypeScript ([#5542](https://github.com/betaflight/betaflight-app/issues/5542)):
 
 - New files are `.ts`, and components use `<script setup lang="ts">`. Lint rejects a `.js` file under `src/`; the only exceptions are the dev-only `src/js/msp/debug/` and the vendored `src/js/utils/three/`, each typed by a `.d.ts`.
 - `strict` is on and `allowJs` is off, so everything the App imports is type-checked.
@@ -206,7 +206,7 @@ Etiquette: Don't ask to ask and please wait around long enough for a reply - som
 
 For Betaflight App issues raise them here
 
-https://github.com/betaflight/betaflight-configurator/issues
+https://github.com/betaflight/betaflight-app/issues
 
 For Betaflight Firmware issues raise them here
 
@@ -218,4 +218,4 @@ We accept clean and reasonable patches, submit them!
 
 ## Credits
 
-For the full details of the contributions made to the Betaflight App (and its predecessors) please check out the [Github contributors page](https://github.com/betaflight/betaflight-configurator/graphs/contributors).
+For the full details of the contributions made to the Betaflight App (and its predecessors) please check out the [Github contributors page](https://github.com/betaflight/betaflight-app/graphs/contributors).

@@ -27,7 +27,7 @@ import { useAppInfoStore } from "../../src/stores/appInfo";
 import BFClipboard from "../../src/js/Clipboard";
 import { useConnectionStore } from "../../src/stores/connection";
 
-// Reproduction harness for betaflight/betaflight-configurator#5445: "outputHistory can contain a
+// Reproduction harness for betaflight/betaflight-app#5445: "outputHistory can contain a
 // leaked/duplicated fragment of the CLI welcome banner when the firmware's serial output is split
 // across read() events around cliValid's flip to true."
 //
