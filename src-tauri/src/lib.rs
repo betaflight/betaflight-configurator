@@ -14,6 +14,34 @@ use tauri::{App, WebviewUrl, WebviewWindowBuilder};
 
 const POPUP_LABEL_PREFIX: &str = "popup-";
 
+#[cfg(target_os = "windows")]
+fn remove_wbem_from_path() {
+    let Some(path) = std::env::var_os("PATH") else {
+        return;
+    };
+    let Some(windows_dir) = std::env::var_os("WINDIR").or_else(|| std::env::var_os("SystemRoot")) else {
+        return;
+    };
+    let wbem_dir = std::path::PathBuf::from(windows_dir)
+        .join("System32")
+        .join("Wbem");
+    let filtered = std::env::split_paths(&path)
+        .filter(|entry| {
+            !entry
+                .to_string_lossy()
+                .trim_end_matches(['\\', '/'])
+                .eq_ignore_ascii_case(&wbem_dir.to_string_lossy())
+        })
+        .collect::<Vec<_>>();
+    let Ok(filtered_path) = std::env::join_paths(filtered) else {
+        return;
+    };
+    if filtered_path != path {
+        // SAFETY: called at the start of run(), before Tauri spawns threads that may read PATH.
+        unsafe { std::env::set_var("PATH", filtered_path) };
+    }
+}
+
 // Without an on_new_window handler wry rejects every window.open, so popups (log, radio emulator)
 // would silently never open. The main window is therefore built here rather than from config.
 fn build_main_window(app: &App) -> tauri::Result<()> {
@@ -51,6 +79,9 @@ fn build_main_window(app: &App) -> tauri::Result<()> {
 }
 
 pub fn run() {
+    #[cfg(target_os = "windows")]
+    remove_wbem_from_path();
+
     // WebKitGTK's DMA-BUF renderer leaves some composited layers unpainted on several Linux
     // GPU/driver setups: the fixed bottom toolbar stays clickable but is never drawn (#5655).
     // Disable it unless the user already chose a value, before the webview is created.
